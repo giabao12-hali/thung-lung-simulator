@@ -2,7 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { SIZE } from '../sim/config';
-import { SHADOW_LAYER, shared } from './atmosphere';
+import { SHADOW_LAYER, shared, sky } from './atmosphere';
 
 const RESOLUTION = 2048;
 const REACH = 120;
@@ -40,6 +40,8 @@ export function Shadows() {
     // Khung bóng ôm vừa vùng đang nhìn: nhìn gần thì bóng nét, nhìn xa thì phủ cả thung lũng.
     center.copy(controls?.target ?? center.set(0, 0, 0));
     const extent = THREE.MathUtils.clamp(camera.position.distanceTo(center) * 1.15, 14, 76);
+    // Nhìn toàn cảnh thì bóng nhích rất ít, vẽ lại cách khung hình là đủ.
+    if (extent > 60 && sky.frame % 2 && shared.uShadowMap.value === target.depthTexture) return;
     if (extent > 60) center.multiplyScalar(1 - (extent - 60) / 16);
     sun.left = sun.bottom = -extent;
     sun.right = sun.top = extent;
@@ -52,10 +54,12 @@ export function Shadows() {
     shared.uShadowMap.value = blank;
     const { background } = scene;
     scene.background = null;
+    shared.uDepthOnly.value = 1;
     gl.setRenderTarget(target);
     gl.clear();
     gl.render(scene, sun);
     gl.setRenderTarget(null);
+    shared.uDepthOnly.value = 0;
     scene.background = background;
 
     shared.uShadowMap.value = target.depthTexture;

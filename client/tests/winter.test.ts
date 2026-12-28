@@ -65,28 +65,28 @@ describe('mặt hồ mùa đông', () => {
 });
 
 describe('nguyên nhân thời tiết', () => {
-  it('giông nhiệt chỉ nổ ra buổi chiều khi trời nóng ẩm; bão kia do khí lạnh', () => {
+  it('giông nhiệt chỉ nổ ra buổi chiều khi trời nóng ẩm; bão kia do vùng áp thấp mang tới', () => {
     const w = worldAt(42, 0);
     let since = -1;
     let heat = 0;
-    let front = 0;
-    run(w, 5 * DAYS_PER_YEAR, () => {
+    let brought = 0;
+    run(w, 7 * DAYS_PER_YEAR, () => {
       const now = w.weather;
       if (now.since === since) return;
       since = now.since;
       if (now.kind !== 'storm') return;
-      if (now.cause === 'front') {
-        front++;
-        expect(now.chill).toBeGreaterThan(0);
+      if (now.cause !== 'heat') {
+        brought++;
+        expect(['low', 'sea', 'front']).toContain(now.cause);
+        expect(now.pressure).toBeLessThan(1010);
       } else {
         heat++;
-        expect(now.cause).toBe('heat');
         const hour = hourFraction(dayOf(w.tick)) * 24;
         expect(hour).toBeGreaterThanOrEqual(12.9);
         expect(hour).toBeLessThanOrEqual(21.1);
       }
     });
     expect(heat).toBeGreaterThan(2);
-    expect(front).toBeGreaterThan(2);
+    expect(brought).toBeGreaterThan(2);
   }, 60_000);
 });

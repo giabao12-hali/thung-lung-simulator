@@ -11,6 +11,7 @@ import {
   move,
   openWay,
   setTarget,
+  warded,
   zoneOf,
   type HunterAnimal,
   type Index,
@@ -22,6 +23,7 @@ import { repelled } from './flock';
 import { goDrink, keepWarm, leaveIce, onIce } from './ice';
 import { caught, escaped } from './lineage';
 import { mudAt } from './marsh';
+import { hunterSight } from './water';
 import { record } from './chronicle';
 import { flowField, tileAt } from './terrain';
 import { State, type Animal, type DeathCause, type Hunt, type Reason, type World } from './types';
@@ -147,9 +149,9 @@ function chooseDeer(w: World, pack: Animal[], index: Index, season: number): Cho
   let best: Choice | null = null;
   const seen = new Set<number>();
   for (const wolf of pack) {
-    const { vision } = SPECIES.wolf;
+    const vision = SPECIES.wolf.vision * hunterSight(w);
     index.near('deer', wolf.x, wolf.y, vision, (d) => {
-      if (seen.has(d.id)) return;
+      if (seen.has(d.id) || warded(w, d)) return;
       const far = distance(wolf, d);
       if (zoneOf(w, d) === Zone.Forest && far > vision * ZONES.hunterSightInForest) return;
       if (!landBetween(w, wolf, d)) return;
@@ -160,7 +162,7 @@ function chooseDeer(w: World, pack: Animal[], index: Index, season: number): Cho
     if (repelled(w, wolf)) continue;
     if (w.marsh) {
       index.near('buffalo', wolf.x, wolf.y, vision, (b, d2) => {
-        if (seen.has(b.id) || !landBetween(w, wolf, b)) return;
+        if (seen.has(b.id) || warded(w, b) || !landBetween(w, wolf, b)) return;
         seen.add(b.id);
         const choice = judgeBuffalo(b, index, Math.sqrt(d2));
         if (!best || choice.score > best.score) best = choice;
@@ -168,7 +170,7 @@ function chooseDeer(w: World, pack: Animal[], index: Index, season: number): Cho
     }
     if (w.alpine) {
       index.near('goat', wolf.x, wolf.y, vision, (g, d2) => {
-        if (seen.has(g.id) || !landBetween(w, wolf, g)) return;
+        if (seen.has(g.id) || warded(w, g) || !landBetween(w, wolf, g)) return;
         seen.add(g.id);
         // Con đang ở trên vách thì đói mấy cũng đừng phí sức.
         if (w.alpine!.toCliff.dist[tileAt(g.x, g.y)] < 2) return;
@@ -178,7 +180,7 @@ function chooseDeer(w: World, pack: Animal[], index: Index, season: number): Cho
     }
     if (!w.flock) continue;
     index.near('sheep', wolf.x, wolf.y, vision, (s, d2) => {
-      if (seen.has(s.id) || !landBetween(w, wolf, s)) return;
+      if (seen.has(s.id) || warded(w, s) || !landBetween(w, wolf, s)) return;
       seen.add(s.id);
       const choice = judgeSheep(w, s, index, Math.sqrt(d2));
       if (!best || choice.score > best.score) best = choice;
@@ -210,6 +212,10 @@ export function updateHunts(w: World, index: Index) {
     };
     if (!active.length) return false;
     if (!prey) return stop(true);
+    if (warded(w, prey)) {
+      escaped(w, prey, 'wolf');
+      return stop(false);
+    }
     const nearest = Math.min(...active.map((a) => distance(a, prey)));
     if (h.phase === 'chase') {
       if (w.tick - h.since <= HUNT.wolf.maxChaseTicks) return true;
@@ -343,11 +349,11 @@ export function judgeRabbit(w: World, r: Animal, far: number): Choice {
 
 function chooseRabbit(w: World, a: HunterAnimal, index: Index): Choice | null {
   let best: Choice | null = null;
-  const { vision } = SPECIES[a.species];
+  const vision = SPECIES[a.species].vision * hunterSight(w);
   index.near('rabbit', a.x, a.y, vision, (r, d2) => {
     const t = tileAt(r.x, r.y);
     const far = Math.sqrt(d2);
-    if (w.burrow[t]) return;
+    if (w.burrow[t] || warded(w, r)) return;
     // Rừng che khuất; con thỏ nằm im cũng khó thấy.
     const sight = (w.terrain.zone[t] === Zone.Forest ? ZONES.hunterSightInForest : 1) * (r.state === State.Alert ? 0.6 : 1) * (buried(r) && r.state === State.Hide ? ALPINE.hearing : camouflage(w, r));
     if (far > vision * sight) return;
@@ -357,7 +363,7 @@ function chooseRabbit(w: World, a: HunterAnimal, index: Index): Choice | null {
   // Ở đầm lầy cáo bắt thêm ếch, miễn là nó chưa xuống nước.
   if (w.marsh && a.species === 'fox') {
     index.near('frog', a.x, a.y, vision * 0.5, (f, d2) => {
-      if (f.state === State.Hide || w.blocked[tileAt(f.x, f.y)]) return;
+      if (f.state === State.Hide || warded(w, f) || w.blocked[tileAt(f.x, f.y)]) return;
       const score = 0.1 - Math.sqrt(d2) * 0.06;
       if ((!best || score > best.score) && landBetween(w, a, f)) best = { prey: f, score, reasons: ['near'] };
     });
@@ -484,6 +490,10 @@ export function pursue(w: World, a: HunterAnimal, index: Index, dead: Map<number
   const prey = index.byId.get(a.targetId);
   if (!prey || dead.has(prey.id)) return giveUp();
   if (a.chase > h.maxChaseTicks) {
+    escaped(w, prey, a.species);
+    return giveUp();
+  }
+  if (warded(w, prey)) {
     escaped(w, prey, a.species);
     return giveUp();
   }

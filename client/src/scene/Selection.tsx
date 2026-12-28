@@ -2,9 +2,11 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { SIZE } from '../sim/config';
+import { powerOf } from '../sim/powerlist';
 import { sim } from '../worker/client';
 import { drawn } from './Animals';
 import { shared } from './atmosphere';
+import { groundUnder } from './ground';
 
 const CLICK_SLOP = 6;
 const PICK_RADIUS = 34;
@@ -61,11 +63,22 @@ export function Selection() {
     const onUp = (e: PointerEvent) => {
       if (down?.button === 0 && e.isPrimary && !moved(e)) {
         const r = el.getBoundingClientRect();
-        sim.select(pick(e.clientX - r.left, e.clientY - r.top, camera, r.width, r.height));
+        const [x, y] = [e.clientX - r.left, e.clientY - r.top];
+        const { aiming, world } = sim.getState();
+        if (!aiming || !world) sim.select(pick(x, y, camera, r.width, r.height));
+        else {
+          const at = groundUnder(world, camera, (x / r.width) * 2 - 1, 1 - (y / r.height) * 2);
+          if (powerOf(aiming).aim === 'animal') sim.cast(at?.x ?? -1, at?.y ?? -1, pick(x, y, camera, r.width, r.height) ?? undefined);
+          else if (at) sim.cast(at.x, at.y);
+        }
       }
       down = null;
     };
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && sim.select(null);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (sim.getState().aiming) sim.aim(null);
+      else sim.select(null);
+    };
     el.addEventListener('pointerdown', onDown);
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);

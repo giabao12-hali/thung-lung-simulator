@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { SIZE } from '../sim/config';
 import type { WorldInfo } from '../worker/client';
 
@@ -41,4 +42,32 @@ export function riverY(world: WorldInfo, x: number, y: number): number {
     }
   }
   return best;
+}
+
+const ray = new THREE.Raycaster();
+const at = new THREE.Vector3();
+
+/** Điểm trên mặt đất hoặc mặt nước nằm dưới con trỏ (tọa độ -1..1), hoặc null nếu trỏ ra ngoài bản đồ. */
+export function groundUnder(world: WorldInfo, camera: THREE.Camera, px: number, py: number): { x: number; y: number } | null {
+  ray.setFromCamera(new THREE.Vector2(px, py), camera);
+  const { origin, direction } = ray.ray;
+  const half = SIZE / 2;
+  const above = (t: number) => {
+    at.copy(origin).addScaledVector(direction, t);
+    return at.y - Math.max(0, groundY(world, at.x + half, at.z + half));
+  };
+  const inside = () => Math.abs(at.x) < half && Math.abs(at.z) < half;
+  // Bước dọc theo tia tới khi chui xuống đất, rồi chia đôi cho chính xác.
+  for (let t = 1; t < 400; t += 0.5) {
+    if (above(t) > 0 || !inside()) continue;
+    let [lo, hi] = [t - 0.5, t];
+    for (let k = 0; k < 8; k++) {
+      const mid = (lo + hi) / 2;
+      if (above(mid) > 0) lo = mid;
+      else hi = mid;
+    }
+    above(hi);
+    return inside() ? { x: at.x + half, y: at.z + half } : null;
+  }
+  return null;
 }

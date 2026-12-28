@@ -9,7 +9,10 @@ import { background, easeWeather, shared, updateAtmosphere } from './atmosphere'
 import { Carrion } from './Carrion';
 import { Fold } from './Fold';
 import { Overview } from './Overview';
+import { Details } from './Details';
 import { Plants } from './Plants';
+import { Powers } from './Powers';
+import { Reflection } from './Reflection';
 import { RiverWater } from './RiverWater';
 import { Selection } from './Selection';
 import { Shadows } from './Shadows';
@@ -57,14 +60,17 @@ export function Valley({ world, overview }: { world: WorldInfo; overview: boolea
             <Terrain world={world} />
             <RiverWater world={world} />
             <Plants world={world} />
+            <Details world={world} />
             <Animals world={world} />
             {world.biome === 'snow' && <Carrion world={world} />}
             {world.fold !== null && <Fold world={world} fold={world.fold} />}
             <Selection />
             <Zones world={world} />
             <Weather world={world} />
+            <Powers world={world} />
           </group>
           <Shadows />
+          <Reflection />
         </>
       )}
       <ResetView of={overview ? null : world} />

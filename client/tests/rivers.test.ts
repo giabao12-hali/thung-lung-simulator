@@ -37,7 +37,8 @@ describe('sông', () => {
   });
 
   it('con vật lội qua chỗ cạn, không đứng giữa lòng sông; cây không mọc dưới nước', () => {
-    const w = worldAt(42, 0);
+    // Xuân đầu của thế giới này không có nước lớn chặn đường.
+    const w = worldAt(7, 0);
     const crossed = new Set<number>();
     for (let k = 0; k < DAYS_PER_SEASON * TICKS_PER_DAY; k++) {
       step(w);

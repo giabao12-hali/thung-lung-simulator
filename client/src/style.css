@@ -50,6 +50,24 @@ h1 { font-size: 13px; font-weight: 400; color: var(--muted); }
 .skypanel dl { display: grid; grid-template-columns: 1fr auto; gap: 2px 16px; color: var(--muted); }
 .skypanel dd { margin: 0; color: var(--ink); text-align: right; font-variant-numeric: tabular-nums; }
 
+.region { flex: none; width: 340px; padding: 10px 12px; pointer-events: auto; }
+.left > .region.small { width: 276px; background: rgb(24 32 25 / 0.95); z-index: 1; }
+.to-region { pointer-events: auto; min-height: 28px; padding: 0 6px; margin: 2px 0 0 -6px; color: var(--muted); }
+.to-region u { text-underline-offset: 3px; }
+.region .map { position: relative; border-radius: 4px; overflow: hidden; }
+.region svg { display: block; width: 100%; }
+.region p { margin-top: 8px; font-size: 12px; color: var(--muted); }
+.region .isobars { fill: none; stroke: rgb(243 239 226 / 0.45); stroke-width: 2; }
+.region .wind path { fill: none; stroke: #ffe6a8; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.region circle { stroke: none; }
+.region .wind circle { fill: #ffe6a8; }
+.region text { font-size: 46px; font-weight: 700; text-anchor: middle; fill: #fff; stroke: rgb(24 32 25 / 0.8); stroke-width: 7; paint-order: stroke; }
+.region text.cold { fill: #b8dcff; }
+.region text.ridge { fill: #ffc46b; }
+.region text.low, .region text.sea { fill: #ffd9cf; }
+.region button { position: absolute; transform: translate(-50%, 7px); min-height: 22px; padding: 0 8px; border-radius: 4px; font-size: 12px; white-space: nowrap; background: rgb(24 32 25 / 0.82); }
+.region button[aria-pressed='true'] { background: var(--ink); color: #182019; }
+
 .census { top: 16px; right: 16px; width: 248px; padding: 6px 16px; }
 .row {
   display: grid;
@@ -149,10 +167,27 @@ h1 { font-size: 13px; font-weight: 400; color: var(--muted); }
 .gauge.low i { background: #ff8a5c; }
 .actions { display: flex; gap: 4px; margin: 10px 0 0 -4px; }
 
-.debug { top: 16px; right: 16px; width: 330px; max-height: calc(100vh - 100px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgb(243 239 226 / 0.35) transparent; padding: 10px 8px 10px 16px; pointer-events: auto; }
+.debug, .powers { top: 16px; right: 16px; width: 330px; max-height: calc(100vh - 100px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgb(243 239 226 / 0.35) transparent; padding: 10px 8px 10px 16px; pointer-events: auto; }
 .debug h2 { font-size: 13px; font-weight: 400; color: var(--muted); margin-top: 8px; }
 .debug h2:first-child { margin-top: 0; }
 .debug button { min-height: 28px; padding: 0 8px; }
+.powers { padding: 12px 16px; }
+.powers h2 { display: flex; justify-content: space-between; align-items: baseline; font-size: 18px; font-weight: 600; }
+.powers h2 span { font-size: 14px; font-weight: 400; color: var(--muted); }
+.powers .pool { height: 6px; margin: 6px 0 4px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.powers .pool i { display: block; height: 100%; background: #a9e3c9; }
+.powers p { color: var(--muted); }
+.powers ul { list-style: none; padding: 0; margin: 8px -8px 0; }
+.powers .power { display: grid; grid-template-columns: 1fr auto; width: 100%; padding: 6px 8px; text-align: left; white-space: normal; line-height: 1.4; }
+.powers .power strong { font-weight: 600; }
+.powers .power span { grid-column: 1 / -1; color: var(--muted); }
+.powers .power[aria-pressed='true'] span { color: #3d4a40; font-weight: 400; }
+.herds { display: flex; flex-wrap: wrap; padding: 4px 0; }
+.herds button { min-height: 32px; }
+.spirit strong { font-variant-numeric: tabular-nums; }
+.notices .aim { display: flex; align-items: center; background: var(--panel); border-radius: 6px; padding: 0 4px 0 16px; pointer-events: auto; }
+.notices .aim.no { color: #ffb494; }
+.notices .aim button { background: none; text-decoration: underline; text-underline-offset: 3px; }
 .skips { display: flex; flex-wrap: wrap; margin-left: -8px; }
 .activity { display: grid; grid-template-columns: 1fr auto 42px 42px; align-items: center; }
 .activity .count { font-weight: 600; font-variant-numeric: tabular-nums; padding-right: 6px; }
@@ -239,6 +274,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .actions { flex-wrap: wrap; }
   .kinrow { grid-template-columns: 1fr; }
   .loved { max-width: 210px; padding: 6px 12px; }
+  .left > .region, .left > .region.small { width: min(340px, calc(100vw - 16px)); background: rgb(24 32 25 / 0.95); z-index: 1; }
   .zones { width: 216px; padding: 6px 8px; font-size: 11px; }
   /* Bảy loài không vừa cạnh bảng số lượng: nằm ngay dưới bảng đó. */
   .zones:has(th:nth-child(8)) { position: fixed; top: 266px; left: 8px; right: 8px; width: auto; }
@@ -248,8 +284,8 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .gauge { grid-template-columns: 52px 1fr 34px; gap: 6px; font-size: 13px; }
   .chronicle { left: 8px; bottom: 104px; width: calc(100vw - 16px); font-size: 13px; }
   .chronicle:not(.whole) li:not(:nth-last-child(-n + 2)) { display: none; }
-  .debug ~ .chronicle, .debug ~ .notices { display: none; }
-  .debug { top: auto; bottom: 104px; left: 8px; right: 8px; width: auto; max-height: 38vh; }
+  .debug ~ .chronicle, .debug ~ .notices, .powers ~ .chronicle { display: none; }
+  .debug, .powers { top: auto; bottom: 104px; left: 8px; right: 8px; width: auto; max-height: 38vh; }
   .hud > .notices { top: auto; bottom: 250px; width: calc(100vw - 16px); }
   .notices button { white-space: normal; padding: 6px 12px; }
   .notices .news:not(:last-child) { display: none; }
@@ -260,4 +296,10 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .land-card .blurb, .land-card .counts { display: none; }
   nav { left: 8px; right: 8px; bottom: 8px; flex-wrap: wrap; gap: 4px; justify-content: space-between; padding: 6px; }
   button { padding: 0 9px; }
+  nav { font-size: 13px; column-gap: 0; }
+  nav button { padding: 0 6px; }
+  /* Bảng ở nửa dưới: thẻ con vật và thông báo nhường chỗ. */
+  .hud:has(.debug, .powers) > .left { max-height: calc(62vh - 124px); }
+  .hud:has(.powers) > .notices { bottom: calc(38vh + 112px); }
+  .hud:has(.aim) > .notices button:not(.aim button) { display: none; }
 }

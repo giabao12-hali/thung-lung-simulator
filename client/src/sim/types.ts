@@ -5,7 +5,7 @@ import type { Rng } from './rng';
 export const ALL_SPECIES = ['rabbit', 'fox', 'deer', 'wolf', 'sheep', 'dog', 'frog', 'heron', 'buffalo', 'goat'] as const;
 export type Species = (typeof ALL_SPECIES)[number];
 export type Hunter = 'fox' | 'wolf';
-export type DeathCause = 'hunger' | 'thirst' | 'hunted' | 'age' | 'fire' | 'ice';
+export type DeathCause = 'hunger' | 'thirst' | 'hunted' | 'age' | 'fire' | 'ice' | 'meteor';
 
 export const enum State {
   Wander,
@@ -160,7 +160,7 @@ export interface Sample {
 
 export interface ChronicleEntry {
   day: number;
-  kind: 'extinction' | 'migration' | 'year' | 'boom' | 'weather' | 'fire' | 'life';
+  kind: 'extinction' | 'migration' | 'year' | 'boom' | 'weather' | 'fire' | 'life' | 'power';
   text: string;
   /** Con vật được nhắc tới, để bấm vào xem */
   who?: number;
@@ -171,7 +171,7 @@ export interface LifeEvent {
   day: number;
   /** Số lần liên tiếp, với chuyện lặp lại */
   times: number;
-  kind: 'birth' | 'escape' | 'kill' | 'loss' | 'spared' | 'fire' | 'ice' | 'ford' | 'lead' | 'guard' | 'death';
+  kind: 'birth' | 'escape' | 'kill' | 'loss' | 'spared' | 'fire' | 'ice' | 'ford' | 'lead' | 'guard' | 'blessing' | 'death';
   text: string;
 }
 
@@ -230,10 +230,10 @@ export interface Terrain extends Rivers {
   treeSpot: Float32Array;
 }
 
-/** Vì sao trời như thế này: yên, mây giông đang dồn, giông nhiệt, khí lạnh tràn về, hơi ẩm, khối khí khô, gọi từ Debug */
-export type SkyCause = 'calm' | 'brewing' | 'heat' | 'front' | 'humid' | 'ridge' | 'forced';
-/** Lửa bắt đầu từ đâu: sét, than âm ỉ trong thân cây, hoặc châm từ Debug */
-export type FireCause = 'lightning' | 'ember' | 'forced';
+/** Vì sao trời như thế này: yên, mây giông đang dồn, giông nhiệt, khí lạnh gặp khí ẩm, áp thấp đi qua, bão từ biển, áp cao nóng khô, gọi từ Debug. 'humid' chỉ còn trong bản lưu cũ. */
+export type SkyCause = 'calm' | 'brewing' | 'heat' | 'front' | 'humid' | 'low' | 'sea' | 'ridge' | 'forced';
+/** Lửa bắt đầu từ đâu: sét, than âm ỉ trong thân cây, châm từ Debug, sét hoặc sao băng do người chơi gọi */
+export type FireCause = 'lightning' | 'ember' | 'forced' | 'called' | 'meteor';
 
 export type Sky = 'clear' | 'rain' | 'storm' | 'drought' | 'snow';
 
@@ -255,8 +255,22 @@ export interface Weather {
   heat: number;
   /** Mực hồ: -1 = cạn nhất, 0 = bình thường, dương = dâng */
   lake: number;
+  /** Mực sông, cùng thang với mực hồ; dâng sau mưa vài giờ */
+  river: number;
+  /** Nước còn trên sườn dốc, chưa chảy tới sông */
+  runoff: number;
+  /** Tuyết đang đọng, tính theo lượng nước khi tan */
+  pack: number;
+  /** Đang có nước lớn */
+  flood: boolean;
+  /** Độ dày sương mù 0..1, và sương gọi từ Debug kéo tới tick nào */
+  fog: number;
+  fogUntil: number;
   /** °C */
   temp: number;
+  /** Áp suất quy về mực biển, hPa, và mức mây mưa vùng đang mang tới (1 = đủ để mưa) */
+  pressure: number;
+  lift: number;
   /** Phần độ bị khối khí lạnh kéo xuống */
   chill: number;
   /** Độ ẩm không khí */
@@ -279,6 +293,15 @@ export interface Blaze {
   burnt: number;
   /** Số ô đã cháy theo vùng */
   zones: number[];
+}
+
+/** Phép của người chơi đang có hiệu lực tại một chỗ, tới tick `until`. Sao băng: `until` là lúc chạm đất. */
+export interface Miracle {
+  kind: 'rain' | 'ward' | 'meteor';
+  x: number;
+  y: number;
+  r: number;
+  until: number;
 }
 
 export interface World {
@@ -340,6 +363,9 @@ export interface World {
   history: Sample[];
   deaths: Record<Species, Record<DeathCause, number>>;
   extinct: Record<Species, boolean>;
+  /** Linh Khí người chơi đang có ở bản đồ này */
+  spirit: number;
+  miracles: Miracle[];
   /** Những con vừa chết trong tick này và lý do */
   justDied: Map<number, DeathCause>;
 }

@@ -10,6 +10,7 @@ import { drove } from './lineage';
 import { HAY, TROUGH, YARD, besideYardThing, inYard, restingSpot } from './obstacles';
 import { bestFood, habitOf, seekMate, thirsty, wander } from './needs';
 import { flowField, tileAt } from './terrain';
+import { hunterSight } from './water';
 import { State, type Animal, type Flock, type World } from './types';
 
 const centreOf = (tile: number) => ({ x: (tile % SIZE) + 0.5, y: Math.floor(tile / SIZE) + 0.5 });
@@ -216,7 +217,7 @@ export const repelled = (w: World, wolf: Animal) => wolf.alarmUntil > w.tick;
 /** Con sói đáng lo nhất: ở gần đàn, chưa bị đuổi, và chưa có chó khác lo. */
 function threat(w: World, a: Animal, index: Index, f: Flock, light: number): Animal | null {
   // Đêm tối và mưa che mắt, át mùi: chó chỉ phát hiện sói khi nó đã tới gần.
-  const keen = (light < 0.3 ? FLOCK.nightSight : 1) * (1 - w.weather.rain * 0.4) * (a.state === State.Rest ? 0.6 : 1);
+  const keen = (light < 0.3 ? FLOCK.nightSight : 1) * (1 - w.weather.rain * 0.4) * hunterSight(w) * (a.state === State.Rest ? 0.6 : 1);
   let best: Animal | null = null;
   let score = Infinity;
   index.near('wolf', a.x, a.y, SPECIES.dog.vision, (wolf, d2) => {
@@ -255,7 +256,12 @@ function confront(w: World, a: Animal, wolf: Animal, index: Index, f: Flock) {
   let count = 0;
   for (const b of w.animals) {
     if (b.species !== 'wolf' || (b !== wolf && (b.leader !== wolf.leader || distance(b, wolf) > (all ? 16 : 2.5)))) continue;
-    const to = openWay(w, b, Math.atan2(b.y - f.y, b.x - f.x) + w.rng.range(-0.3, 0.3), 12);
+    // Sói đang ở trong sân thì phải thoát ra cổng trước.
+    const home = centreOf(f.fold);
+    const inside = inYard(w, b);
+    const from = inside ? { ...b, x: home.x + Math.cos(YARD.gate) * 5, y: home.y + Math.sin(YARD.gate) * 5 } : b;
+    const away = inside ? YARD.gate : Math.atan2(b.y - f.y, b.x - f.x);
+    const to = openWay(w, from, away + w.rng.range(-0.3, 0.3), 12);
     setTarget(b, State.Flee, to.x, to.y, 'repelled');
     b.chase = 0;
     b.alarmUntil = w.tick + FLOCK.scaredFor;

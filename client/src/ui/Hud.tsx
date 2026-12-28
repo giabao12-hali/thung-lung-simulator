@@ -7,6 +7,8 @@ import { sim, type UiState } from '../worker/client';
 import { AnimalCard } from './AnimalCard';
 import { DebugPanel } from './DebugPanel';
 import { LovedList } from './LifePanel';
+import { AimHint, PowerPanel } from './PowerPanel';
+import { RegionMap } from './RegionMap';
 import { SkyPanel, fireCause } from './SkyPanel';
 import { SAVE_TROUBLE, ValleyPanel } from './ValleyPanel';
 import { ZonePanel } from './ZonePanel';
@@ -57,6 +59,7 @@ export function Hud({ state }: { state: UiState }) {
   const time = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:00`;
   const last = state.history.at(-1);
   const { overview, world } = state;
+  const [region, setRegion] = useState(false);
   const [wholeStory, setWholeStory] = useState(false);
   const life = state.life?.id === state.selected?.id ? state.life : null;
 
@@ -71,21 +74,29 @@ export function Hud({ state }: { state: UiState }) {
           <p className="time">
             Ngày {(Math.floor(day) % DAYS_PER_SEASON) + 1}/{DAYS_PER_SEASON} của mùa, {time}
           </p>
-          {!overview && <SkyPanel state={state} season={seasonOf(day)} />}
+          {!overview && world && <SkyPanel state={state} season={seasonOf(day)} />}
+          {world && (
+            <button className="to-region" aria-expanded={region} onClick={() => setRegion(!region)}>
+              <u>{region ? 'Ẩn bản đồ vùng' : 'Bản đồ vùng'}</u>
+            </button>
+          )}
         </header>
+
+        {region && world && !state.selected && <RegionMap state={state} small={overview} />}
 
         {state.selected ? (
           <AnimalCard detail={state.selected} biome={world!.biome} life={life} following={state.following} />
         ) : (
           <>
             {state.loved.length > 0 && <LovedList loved={state.loved} />}
-            {state.showZones && world && !overview && <ZonePanel world={world} season={seasonOf(day)} />}
+            {state.showZones && !region && world && !overview && <ZonePanel world={world} season={seasonOf(day)} />}
           </>
         )}
       </div>
 
       {state.debug && !overview && <DebugPanel state={state} />}
-      {!state.debug && !overview && last && world && (
+      {state.showPowers && !overview && <PowerPanel state={state} />}
+      {!state.debug && !state.showPowers && !overview && last && world && (
         <section className="census" aria-label="Quần thể, ba năm gần nhất">
           {SERIES.filter((s) => !s.species || residents(world!.biome).includes(s.species)).map(({ key, species, label, read, format }) => (
             <div key={key} className={`row ${key}`}>
@@ -100,6 +111,7 @@ export function Hud({ state }: { state: UiState }) {
       {state.showValleys && <ValleyPanel state={state} />}
 
       <div className="notices">
+        <AimHint state={state} />
         {state.saving !== 'ok' && <p className="trouble">{SAVE_TROUBLE[state.saving]}.</p>}
         {state.burning && !overview && (
           <button className="blaze" onClick={() => sim.lookAt(sim.live.weather.fireAt)}>
@@ -160,6 +172,9 @@ export function Hud({ state }: { state: UiState }) {
           <>
             <button aria-pressed={state.showZones} onClick={() => sim.toggleZones()}>
               Vùng sống
+            </button>
+            <button className="spirit" aria-pressed={state.showPowers} onClick={() => sim.togglePowers()}>
+              Linh Khí <strong>{state.spirit}</strong>
             </button>
             <button aria-pressed={state.debug} onClick={() => sim.toggleDebug()}>
               Debug

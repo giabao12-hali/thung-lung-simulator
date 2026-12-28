@@ -68,6 +68,8 @@ function trunkGap(w: World, x: number, y: number): number {
 export const YARD = { rail: 3.4, panels: 14, gate: (4 / 14) * Math.PI * 2, open: (1 / 14) * Math.PI * 2 };
 /** Các vật trong sân, tính từ tâm lán */
 export const HAY = { x: -1.9, y: 0.6 };
+/** Đống cỏ đầy vẫn phải chừa khe cho con cừu lọt qua giữa nó và rào */
+const HAY_WIDE = 0.64;
 export const TROUGH = { x: 1.9, y: 0.9 };
 const BARN = { half: 1.16, back: -2.02, front: -0.4 };
 /** Vách lán và máng: đoạn thẳng có bề dày */
@@ -104,7 +106,7 @@ function foldGap(w: World, x: number, y: number): number {
     const t = Math.min(1, Math.max(0, ((dx - ax) * (bx - ax) + (dy - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)));
     gap = Math.min(gap, Math.hypot(ax + (bx - ax) * t - dx, ay + (by - ay) * t - dy) - thick);
   }
-  if (w.flock.hay > 0.02) gap = Math.min(gap, Math.hypot(dx - HAY.x, dy - HAY.y) - (0.35 + w.flock.hay * 0.65) * 0.8);
+  if (w.flock.hay > 0.02) gap = Math.min(gap, Math.hypot(dx - HAY.x, dy - HAY.y) - (0.35 + w.flock.hay * 0.65) * HAY_WIDE);
   return gap;
 }
 
@@ -121,6 +123,8 @@ export function bumps(w: World, a: Animal, x: number, y: number): boolean {
 }
 
 const inBarn = (x: number, y: number) => Math.abs(x) < BARN.half && y > BARN.back && y < BARN.front;
+/** Góc khuất sau đống cỏ khô, kẹp giữa vách lán và rào */
+const behindHay = (x: number, y: number) => x < -BARN.half && y < HAY.y + 0.6;
 
 /**
  * Muốn tới (x, y) thì trước mắt phải đi về đâu: vào sân và ra sân đều phải qua cổng, đi ngang thì vòng quanh rào,
@@ -143,7 +147,16 @@ export function routeTo(w: World, a: { x: number; y: number }, x: number, y: num
       if (ay < BARN.front + 0.1 && Math.abs(ax) >= BARN.half) return { x: c.x + Math.sign(ax) * 1.6, y: door.y };
       return Math.abs(ax) > BARN.half - 0.35 || ay > BARN.front + 0.7 ? door : direct;
     }
-    if (to < YARD.rail) return direct;
+    // Đống cỏ đầy thì chỉ còn khe sát rào: đi men theo rào.
+    if (behindHay(ax, ay) !== (to < YARD.rail && behindHay(bx, by))) {
+      const past = wrap((behindHay(ax, ay) ? YARD.gate : Math.PI) - angle);
+      return at(3, angle + Math.sign(past) * Math.min(0.35, Math.abs(past)));
+    }
+    if (to < YARD.rail) {
+      // Từ trước lán ra bên hông hay sau lán: vòng qua góc lán, không húc vào vách.
+      const corner = ay >= BARN.front && Math.abs(ax) <= BARN.half && by < BARN.front;
+      return corner ? { x: c.x + Math.sign(bx) * 1.6, y: c.y + BARN.front + 0.5 } : direct;
+    }
     return Math.abs(toGate) < 0.35 && from > 2 ? at(4.6, YARD.gate) : at(2.6, YARD.gate);
   }
   const round = (turn: number) => at(Math.max(4.5, Math.min(from, 5.5)), angle + Math.sign(turn) * Math.min(0.6, Math.abs(turn)));

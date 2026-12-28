@@ -2,7 +2,8 @@ import { TICKS_PER_SECOND } from '../sim/config';
 import type { Biome } from '../sim/biomes';
 import type { Life } from '../sim/lineage';
 import type { Activity, SkipTo } from '../sim/activities';
-import type { ChronicleEntry, Sample, Sky, Species } from '../sim/types';
+import type { Power } from '../sim/powerlist';
+import type { ChronicleEntry, Miracle, Sample, Sky, Species } from '../sim/types';
 import type { FlockFrame, AnimalDetail, FromWorker, LandPulse, LandShape, LovedOne, Saving, ToWorker, WeatherFrame } from './protocol';
 import type { ValleyInfo } from './storage';
 
@@ -67,6 +68,15 @@ export interface UiState {
   valley: string;
   saving: Saving;
   showValleys: boolean;
+  /** Linh Khí của bản đồ đang xem, làm tròn xuống, và phần thêm được mỗi ngày */
+  spirit: number;
+  spiritPerDay: number;
+  /** Bảng quyền năng đang mở, quyền năng đang nhắm, loài sẽ gọi */
+  showPowers: boolean;
+  aiming: Power | null;
+  calling: Species | null;
+  /** Vì sao lần vừa rồi không dùng được */
+  refused: string | null;
   /** Bảng Debug */
   debug: boolean;
   activities: Partial<Record<Activity, number>>;
@@ -74,7 +84,7 @@ export interface UiState {
   missing: Activity | null;
 }
 
-const CALM: WeatherFrame = { kind: 'clear', cause: 'calm', brewing: false, temp: 10, humid: 0.6, dryDays: 0, risk: 0, ice: 0, fireCause: 'lightning', rain: 0, snow: 0, cloud: 0.1, wind: 0.25, angle: 0.5, heat: 0, lake: 0, bolt: null, burning: 0, fireAt: null };
+const CALM: WeatherFrame = { kind: 'clear', cause: 'calm', brewing: false, temp: 10, humid: 0.6, dryDays: 0, risk: 0, ice: 0, fireCause: 'lightning', rain: 0, snow: 0, cloud: 0.1, wind: 0.25, angle: 0.5, heat: 0, lake: 0, river: 0, pack: 0, flood: false, fog: 0, fogCalled: false, pressure: 1013, bolt: null, burning: 0, fireAt: null };
 
 /**
  * Cầu nối với worker. Dữ liệu dày (vị trí, trường cỏ) nằm ở `live` để vòng vẽ đọc thẳng;
@@ -93,10 +103,13 @@ class SimClient {
     weather: CALM,
     flock: null as FlockFrame | null,
     carrion: [] as number[],
+    miracles: [] as Miracle[],
+    /** Các quyền năng vừa dùng, để vẽ vòng sáng lan ra */
+    casts: [] as { power: Power; x: number; y: number; at: number }[],
     /** Chỗ camera đang bay tới */
     goTo: null as { x: number; y: number } | null,
   };
-  private state: UiState = { world: null, lands: [], pulse: [], overview: false, clock: 0, history: [], chronicle: [], speed: 1, selected: null, life: null, loved: [], news: [], following: false, showZones: true, hunt: 0, quarry: null, sky: 'clear', weather: CALM, burning: false, valleys: [], valley: '', saving: 'ok', showValleys: false, debug: false, activities: {}, missing: null };
+  private state: UiState = { world: null, lands: [], pulse: [], overview: false, clock: 0, history: [], chronicle: [], speed: 1, selected: null, life: null, loved: [], news: [], following: false, showZones: true, hunt: 0, quarry: null, sky: 'clear', weather: CALM, burning: false, valleys: [], valley: '', saving: 'ok', showValleys: false, spirit: 0, spiritPerDay: 0, showPowers: false, aiming: null, calling: null, refused: null, debug: false, activities: {}, missing: null };
   private selectedId: number | null = null;
   /** Con cần chọn ngay khi bản đồ của nó mở ra */
   private waiting: number | null = null;
@@ -154,7 +167,7 @@ class SimClient {
   setOverview(overview: boolean) {
     if (overview) this.select(null);
     this.post({ type: 'overview', open: overview });
-    this.set({ overview, ...(overview && { showValleys: false }) });
+    this.set({ overview, aiming: null, refused: null, ...(overview && { showValleys: false }) });
   }
 
   toggleValleys() {
@@ -208,7 +221,27 @@ class SimClient {
   toggleDebug() {
     const debug = !this.state.debug;
     this.post({ type: 'debug', open: debug });
-    this.set({ debug, missing: null });
+    this.set({ debug, missing: null, ...(debug && { showPowers: false, aiming: null }) });
+  }
+
+  togglePowers() {
+    const showPowers = !this.state.showPowers;
+    if (showPowers && this.state.debug) this.toggleDebug();
+    this.set({ showPowers, aiming: null, refused: null });
+  }
+
+  /** Chọn quyền năng để nhắm; bấm lại lần nữa thì thôi */
+  aim(power: Power | null) {
+    this.set({ aiming: power === this.state.aiming ? null : power, refused: null });
+  }
+
+  callFor(calling: Species) {
+    this.set({ calling, refused: null });
+  }
+
+  cast(x: number, y: number, id?: number) {
+    const { aiming, calling } = this.state;
+    if (aiming) this.post({ type: 'cast', power: aiming, aim: { x, y, id, species: aiming === 'call' ? (calling ?? undefined) : undefined } });
   }
 
   /** Tới xem con kế tiếp đang làm việc này, hoặc bắt việc này xảy ra rồi tới xem. */
@@ -216,7 +249,7 @@ class SimClient {
     this.post({ type: 'activity', activity, force, after: this.selectedId ?? 0 });
   }
 
-  setWeather(kind: Sky | 'fire' | 'ice') {
+  setWeather(kind: Sky | 'fire' | 'ice' | 'fog') {
     this.post({ type: 'weather', kind });
     if (this.state.speed === 0) this.setSpeed(1);
   }
@@ -258,9 +291,10 @@ class SimClient {
       live.weather = msg.weather;
       live.flock = msg.flock;
       live.carrion = msg.carrion;
-      const next = { clock, hunt: msg.hunt, quarry: msg.quarry, weather: msg.weather, sky: msg.weather.kind, burning: msg.weather.burning > 0 };
+      live.miracles = msg.miracles;
+      const next = { clock, hunt: msg.hunt, quarry: msg.quarry, weather: msg.weather, sky: msg.weather.kind, burning: msg.weather.burning > 0, spirit: Math.floor(msg.spirit), spiritPerDay: msg.spiritPerDay };
       const { state } = this;
-      if (clock !== state.clock || next.hunt !== state.hunt || next.sky !== state.sky || next.burning !== state.burning) this.set(next);
+      if (clock !== state.clock || next.hunt !== state.hunt || next.sky !== state.sky || next.burning !== state.burning || next.spirit !== state.spirit) this.set(next);
     } else if (msg.type === 'lands') {
       this.set({ lands: msg.lands, pulse: [], news: [], overview: false });
       this.post({ type: 'overview', open: false });
@@ -276,7 +310,9 @@ class SimClient {
       const { biome, fresh, seed, height, waterLevel, land, zone, river, riverTop, downstream, fold } = msg;
       this.selectedId = null;
       live.goTo = null;
-      this.set({ world: { biome, seed, height, waterLevel, land, zone, river, riverTop, downstream, fold }, selected: null, life: null, following: false });
+      live.miracles = [];
+      live.casts = [];
+      this.set({ world: { biome, seed, height, waterLevel, land, zone, river, riverTop, downstream, fold }, aiming: null, calling: null, refused: null, selected: null, life: null, following: false });
       if (fresh) this.setOverview(true);
       if (this.waiting !== null) this.select(this.waiting);
       this.waiting = null;
@@ -294,6 +330,14 @@ class SimClient {
       const fresh = msg.news.slice(-MAX_NEWS).map((n) => ({ ...n, biome: msg.biome, key: ++this.newsKey }));
       this.set({ news: [...this.state.news, ...fresh].slice(-MAX_NEWS) });
       for (const n of fresh) setTimeout(() => this.dismiss(n.key), NEWS_MS);
+    } else if (msg.type === 'cast') {
+      this.set({ refused: msg.refused, ...(!msg.refused && { aiming: null }) });
+      if (msg.refused) return;
+      live.casts = [...live.casts.slice(-5), { power: msg.power, x: msg.x, y: msg.y, at: performance.now() }];
+      // Mở thẻ của nó để thấy đúng con nào vừa được chữa.
+      if (msg.id !== null) this.select(msg.id);
+      // Đang dừng thì phép không diễn ra; tua nhanh thì không kịp thấy.
+      if (this.state.speed === 0 || this.state.speed > 1) this.setSpeed(1);
     } else if (msg.type === 'spot') {
       this.lookAt(msg);
     } else if (msg.type === 'activities') {

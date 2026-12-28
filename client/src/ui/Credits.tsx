@@ -23,7 +23,7 @@ const link = (id: string, text: string) => (
 export function Credits() {
   return (
     <details className="credits">
-      <summary>Tác giả các model động vật</summary>
+      <summary>Tác giả các model</summary>
       <ul>
         {CREDITS.map((c) => (
           <li key={c.id}>
@@ -46,6 +46,13 @@ export function Credits() {
           </span>
         ))}{' '}
         của Quaternius (CC0). Tất cả lấy từ Poly Pizza.
+      </p>
+      <p>
+        Cây, đá, hoa và nấm:{' '}
+        <a href="https://quaternius.com/packs/stylizednaturemegakit.html" target="_blank" rel="noreferrer">
+          Stylized Nature MegaKit
+        </a>{' '}
+        của Quaternius (CC0), đã rút gọn.
       </p>
     </details>
   );

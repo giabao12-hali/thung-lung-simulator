@@ -133,6 +133,7 @@ const DIED: Record<DeathCause, string> = {
   age: 'Đã chết già',
   fire: 'Đã chết cháy',
   ice: 'Đã chết vì sụt băng',
+  meteor: 'Đã chết vì sao băng',
 };
 
 function age(days: number) {

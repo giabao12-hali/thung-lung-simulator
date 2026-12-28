@@ -11,6 +11,7 @@ import { decideGoat, updateAlpine } from './alpine';
 import { catchInsects, decideBuffalo, decideFrog, decideHeron, strike, updateMarsh } from './marsh';
 import { inYard } from './obstacles';
 import { eat } from './needs';
+import { updatePowers } from './powers';
 import { flowField, tileAt } from './terrain';
 import { State, type Animal, type DeathCause, type Species, type World } from './types';
 
@@ -74,6 +75,7 @@ export function updateAnimals(w: World) {
   updateFlock(w);
   updateMarsh(w);
   updateAlpine(w);
+  updatePowers(w, dead);
 
   // Con mới sinh được nối vào cuối mảng và chỉ bắt đầu sống từ tick sau.
   const count = w.animals.length;

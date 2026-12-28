@@ -1,4 +1,5 @@
-import { ALARM, FOOD, SIZE, SPECIES, STALK, WEATHER } from './config';
+import { ALARM, FOOD, SIZE, SPECIES, STALK } from './config';
+import { preySight } from './water';
 import { cellAt, arrived, distance, followField, isAdult, landBetween, openWay, setTarget, type Index } from './body';
 import { bestFood, fording, habitOf, seekMate, shelter, thirsty, travel, wander } from './needs';
 import { fleeFire } from './fire';
@@ -17,8 +18,7 @@ function exposure(h: Animal): number {
 }
 
 export function spotEnemy(w: World, a: Animal, index: Index, sight: number): Animal | null {
-  // Tiếng mưa át tiếng bước chân.
-  const clear = 1 - w.weather.rain * WEATHER.rainSight;
+  const clear = preySight(w);
   const seen = (h: Animal) => distance(a, h) < sight * clear * exposure(h) * w.rng.range(0.8, 1.2);
   return (
     index.nearest('wolf', a.x, a.y, sight, seen) ??

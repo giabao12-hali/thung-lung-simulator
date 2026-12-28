@@ -129,7 +129,7 @@ export function Animals({ world }: { world: WorldInfo }) {
       // Trên hồ thì đứng trên mặt băng chứ không phải dưới đáy.
       const onRiver = world.river[Math.floor(z) * SIZE + Math.floor(x)] === 1;
       const ground = groundY(world, x, z);
-      let y = Math.max(ground, shared.uLake.value + 0.03, onRiver ? riverY(world, x, z) + 0.03 : 0);
+      let y = Math.max(ground, shared.uLake.value + 0.03, onRiver ? riverY(world, x, z) + shared.uRiver.value + 0.03 : 0);
       // Trâu ngâm mình ngang bụng, diệc lội tới gối.
       if (ground < -0.1 && (kind === BUFFALO || kind === HERON)) y = Math.max(ground, y - (kind === BUFFALO ? 0.55 : 0.4) * size);
       let aloft = 0;

@@ -4,14 +4,19 @@ export const LIGHTING = /* glsl */ `
   uniform vec3 uSunColor;
   uniform vec3 uSkyColor;
   uniform float uSnow;
+  uniform float uMist;
+  uniform vec3 uMistColor;
 
   uniform highp sampler2D uShadowMap;
   uniform mat4 uShadowMatrix;
   uniform float uShadowTexel;
   uniform float uShadowGrain;
+  /** 1 khi đang vẽ bản đồ bóng: chỉ cần độ sâu nên bỏ qua mọi phép tính màu */
+  uniform float uDepthOnly;
 
   /** 0 = trong bóng, 1 = ngoài nắng. p là vị trí trong thung lũng. */
   float sunlight(vec3 p, vec3 n) {
+    if (uDepthOnly > 0.5) return 1.0;
     float slant = 1.0 - max(dot(n, uSunDir), 0.0);
     vec3 s = (uShadowMatrix * vec4(p + n * (0.03 + uShadowGrain * (1.0 + 2.0 * slant)), 1.0)).xyz;
     if (s.x < 0.0 || s.y < 0.0 || s.x > 1.0 || s.y > 1.0) return 1.0;
@@ -27,10 +32,30 @@ export const LIGHTING = /* glsl */ `
     return mix(lit / 9.0, 1.0, smoothstep(0.85, 1.0, max(border.x, border.y)));
   }
 
+  /** Bản rẻ cho lá cây: lá chồng nhiều lớp và vốn lốm đốm nên một mẫu là đủ. */
+  float sunlightOnLeaf(vec3 p) {
+    vec3 s = (uShadowMatrix * vec4(p + uSunDir * (0.12 + uShadowGrain * 2.0), 1.0)).xyz;
+    if (s.x < 0.0 || s.y < 0.0 || s.x > 1.0 || s.y > 1.0) return 1.0;
+    vec2 border = abs(s.xy * 2.0 - 1.0);
+    return mix(step(s.z - 0.0004, textureLod(uShadowMap, s.xy, 0.0).r), 1.0, smoothstep(0.85, 1.0, max(border.x, border.y)));
+  }
+
   vec3 shade(vec3 albedo, vec3 n, float lit) {
     float sun = clamp(dot(n, uSunDir) * 0.85 + 0.15, 0.0, 1.0) * lit;
     float sky = 0.65 + 0.35 * n.y;
     return albedo * (uSunColor * sun + uSkyColor * sky);
+  }
+
+  /** Sương đọng ở chỗ thấp và loãng dần theo độ cao, nên đỉnh đồi nhô lên khỏi lớp sương. */
+  vec3 misty(vec3 color, vec3 p) {
+    if (uMist < 0.01) return color;
+    // Gốc của thung lũng nằm lệch nửa bản đồ so với gốc của cảnh.
+    vec3 eye = cameraPosition + vec3(48.0, 0.0, 48.0);
+    float y = max(p.y, 0.0) / 2.6;
+    float rise = max(eye.y, 0.0) / 2.6 - y;
+    float thick = exp(-y) * (abs(rise) < 0.01 ? 1.0 : (1.0 - exp(-rise)) / rise);
+    float patches = 0.8 + 0.2 * sin(p.x * 0.21 + uMist * 3.0) * sin(p.z * 0.17 + 1.3) + 0.12 * sin(p.x * 0.09 - p.z * 0.13);
+    return mix(color, uMistColor, 1.0 - exp(-uMist * 0.3 * patches * thick * distance(eye, p)));
   }
 `;
 
@@ -48,9 +73,17 @@ export const NOISE = /* glsl */ `
   }
 `;
 
+/** Đặt đầu main(): lượt vẽ bóng chỉ cần độ sâu, tính màu là phí. */
+const DEPTH_ONLY = /* glsl */ `if (uDepthOnly > 0.5) {
+      gl_FragColor = vec4(1.0);
+      return;
+    }`;
 const OUTPUT = /* glsl */ `
   #include <colorspace_fragment>
 `;
+
+/** Lớp sương phủ lên màu cuối cùng */
+const MIST = /* glsl */ `gl_FragColor.rgb = misty(gl_FragColor.rgb, vPos);`;
 
 export const terrainVertex = /* glsl */ `
   attribute float aRiver;
@@ -83,6 +116,7 @@ export const terrainFragment = /* glsl */ `
   ${NOISE}
 
   void main() {
+    ${DEPTH_ONLY}
     vec3 n = normalize(vNormal);
     vec4 field = texture2D(uFields, vPos.xz / uSize);
     float grain = noise(vPos.xz * 1.7) * 0.6 + noise(vPos.xz * 5.0) * 0.4;
@@ -147,6 +181,7 @@ export const terrainFragment = /* glsl */ `
     gl_FragColor = vec4(shade(color, n, sunlight(vPos, n)), 1.0);
     float ember = smoothstep(0.35, 0.75, noise(vPos.xz * 6.0 + uTime * 0.8));
     gl_FragColor.rgb += vec3(1.5, 0.36, 0.05) * scar.r * ember * 0.8;
+    ${MIST}
     ${OUTPUT}
   }
 `;
@@ -162,6 +197,7 @@ export const skirtFragment = /* glsl */ `
     vec3 color = mix(vec3(0.17, 0.11, 0.065), vec3(0.27, 0.18, 0.105), step(0.5, fract(layer * 0.42)));
     color *= 0.85 + 0.3 * noise(vec2(along * 2.0, vPos.y * 3.0));
     gl_FragColor = vec4(shade(color, normalize(vNormal), 1.0), 1.0);
+    ${MIST}
     ${OUTPUT}
   }
 `;
@@ -191,14 +227,49 @@ const ICE = /* glsl */ `
   }
 `;
 
+/** Trời và mây mà mặt nước soi thấy theo hướng r */
+const SKY = /* glsl */ `
+  uniform vec3 uBackdrop;
+  uniform float uCloud;
+  uniform vec2 uDrift;
+  vec3 skyAt(vec2 p, vec3 r) {
+    // Mây ở trên cao nên bóng mây trôi chậm và trải rộng.
+    vec2 c = (p + r.xz / max(r.y, 0.25) * 14.0 - uDrift * 0.5) * 0.055;
+    float puff = noise(c) * 0.6 + noise(c * 2.7 + 5.0) * 0.4;
+    float cloud = smoothstep(0.72 - uCloud * 0.45, 0.95 - uCloud * 0.2, puff);
+    vec3 white = uSkyColor * 1.5 + uSunColor * 0.45;
+    return mix(uBackdrop * mix(1.0, 0.5, max(r.y, 0.0)), white, cloud * 0.75);
+  }
+`;
+
+/** Gợn kéo dài theo dòng chảy */
+const CURRENT = /* glsl */ `
+  float ripple(vec2 p, vec2 dir) {
+    vec2 q = vec2(dot(p, dir) * 1.5, dot(p, vec2(-dir.y, dir.x)) * 4.5);
+    return noise(q) * 0.6 + noise(q * 2.3 + 7.0) * 0.4;
+  }
+
+  /** Hai lớp gợn trôi so le rồi hòa vào nhau, để chảy mãi mà không bị kéo giãn ở khúc quanh. */
+  float current(vec2 p, vec2 dir, vec2 flow) {
+    float t = uTime * 0.55;
+    float a = fract(t), b = fract(t + 0.5);
+    float first = ripple(p - flow * a * 1.7, dir);
+    float second = ripple(p - flow * b * 1.7 + 13.0, dir);
+    return mix(first, second, abs(a * 2.0 - 1.0));
+  }
+`;
+
 export const waterVertex = /* glsl */ `
   attribute float aDepth;
+  attribute vec2 aCurrent;
+  varying vec2 vCurrent;
   uniform float uLake;
   varying float vDepth;
   varying vec3 vPos;
   varying vec3 vView;
   void main() {
     vDepth = aDepth + uLake;
+    vCurrent = aCurrent;
     vPos = position + vec3(0.0, uLake, 0.0);
     vec4 world = modelMatrix * vec4(vPos, 1.0);
     vView = cameraPosition - world.xyz;
@@ -211,19 +282,46 @@ export const waterFragment = /* glsl */ `
   uniform vec3 uDeep;
   uniform float uTime;
   uniform float uRain;
+  uniform float uMud;
   uniform float uWind;
+  uniform vec2 uWindDir;
   uniform sampler2D uScars;
   uniform float uSize;
+  uniform sampler2D uMirror;
+  uniform mat4 uMirrorMatrix;
+  uniform float uMirrorOn;
+  varying vec2 vCurrent;
   varying float vDepth;
   varying vec3 vPos;
   varying vec3 vView;
   ${LIGHTING}
   ${NOISE}
+  ${ICE}
+  ${SKY}
+  ${CURRENT}
 
-${ICE}
-  float waves(vec2 p) {
-    return noise(p * 0.9 + uTime * 0.25) * 0.6 + noise(p * 2.3 - uTime * 0.35) * 0.4
-         + noise(p * 8.0 + vec2(uTime * 3.1, -uTime * 2.7)) * 0.07 * uRain;
+  /**
+   * Một đợt sóng thẳng. Hướng của mỗi đợt cố định, gió chỉ quyết định đợt nào nổi lên,
+   * nên gió đổi chiều thì sóng đổi dần chứ mặt hồ không xoay theo.
+   */
+  void wave(vec2 p, vec2 dir, float k, float speed, float small, float force, inout vec2 slope, inout float h) {
+    float along = 0.5 + 0.5 * dot(dir, uWindDir);
+    // Gió nhẹ chỉ có gợn nhỏ, gió mạnh mới dựng được sóng dài.
+    float a = along * along * along * along * mix(smoothstep(0.25, 1.0, force), 1.0, small);
+    float t = dot(p, dir) * k - uTime * speed;
+    slope += dir * cos(t) * a;
+    h += sin(t) * a;
+  }
+
+  /** Vòng tròn lan ra ở chỗ giọt mưa rơi */
+  vec2 drops(vec2 p) {
+    vec2 q = p * 1.6;
+    vec2 cell = floor(q);
+    float beat = uTime * 1.3 + hash(cell + 3.0) * 7.0;
+    vec2 at = 0.3 + 0.4 * vec2(hash(cell + floor(beat)), hash(cell + floor(beat) + 9.0));
+    vec2 d = q - cell - at;
+    float r = length(d), t = fract(beat);
+    return d / max(r, 0.01) * sin((r - t * 0.3) * 40.0) * smoothstep(0.07, 0.0, abs(r - t * 0.3)) * (1.0 - t);
   }
 
   void main() {
@@ -232,25 +330,72 @@ ${ICE}
     float rough = noise(p * 1.3) * 0.6 + noise(p * 4.0) * 0.4;
     // Băng lan thành từng mảng lởm chởm chứ không theo ô vuông.
     float iced = smoothstep(0.06, 0.2, thick + (rough - 0.5) * 0.14 * step(0.01, thick));
-    float firm = smoothstep(0.3, 0.8, thick);
-    float e = 0.12;
-    float h = waves(p);
-    vec3 n = normalize(vec3(h - waves(p + vec2(e, 0)), e * 2.6 / (0.8 + uWind * 0.8), h - waves(p + vec2(0, e))));
-    n = normalize(mix(n, vec3(0, 1, 0), iced * 0.93));
+    float open = 1.0 - iced;
+
+    // Gió giật thành từng luồng: chỗ sẫm gợn, chỗ phẳng như gương. Sát bờ thì khuất gió.
+    float gust = noise((p - uDrift) * 0.1) * 0.65 + noise((p - uDrift) * 0.27 + 4.0) * 0.35;
+    float force = uWind * mix(0.25, 1.3, smoothstep(0.3, 0.68, gust)) * mix(0.45, 1.0, smoothstep(0.0, 1.0, vDepth));
+    vec2 q = p + (vec2(noise(p * 0.3), noise(p * 0.3 + 31.0)) - 0.5) * 2.4;
+    vec2 slope = vec2(0.0);
+    float h = 0.0;
+    wave(q, vec2(1.0000, 0.0000), 1.000, 1.549, 0.000, force, slope, h);
+    wave(q, vec2(-0.7374, 0.6755), 1.290, 1.760, 0.111, force, slope, h);
+    wave(q, vec2(0.0874, -0.9962), 1.664, 1.998, 0.222, force, slope, h);
+    wave(q, vec2(0.6084, 0.7936), 2.147, 2.270, 0.333, force, slope, h);
+    wave(q, vec2(-0.9847, -0.1742), 2.769, 2.578, 0.444, force, slope, h);
+    wave(q, vec2(0.8438, -0.5367), 3.572, 2.928, 0.556, force, slope, h);
+    wave(q, vec2(-0.2596, 0.9657), 4.608, 3.326, 0.667, force, slope, h);
+    wave(q, vec2(-0.4609, -0.8874), 5.945, 3.777, 0.778, force, slope, h);
+    wave(q, vec2(0.9393, 0.3430), 7.669, 4.290, 0.889, force, slope, h);
+    wave(q, vec2(-0.9243, 0.3816), 9.893, 4.873, 1.000, force, slope, h);
+    slope *= 0.04 + force * 0.13;
+    if (uRain > 0.03) slope += drops(p) * uRain * 0.3;
+
+    // Nước sông còn đà chảy ra hồ.
+    float push = length(vCurrent);
+    float stream = 0.0;
+    if (push > 0.03) {
+      vec2 dir = vCurrent / push;
+      stream = current(p, dir, vCurrent * 1.6);
+      slope += vec2(-dir.y, dir.x) * (stream - 0.5) * min(push, 1.0) * 0.5;
+    }
+    vec3 n = normalize(vec3(-slope.x * open, 1.0, -slope.y * open));
     vec3 view = normalize(vView);
+    float lit = sunlight(vPos, vec3(0.0, 1.0, 0.0));
 
     vec3 color = mix(uShallow, uDeep, smoothstep(0.0, 2.6, vDepth));
-    float fresnel = pow(1.0 - max(dot(n, view), 0.0), 3.0);
-    float lit = sunlight(vPos, vec3(0.0, 1.0, 0.0));
-    color = shade(color, n, lit) + uSkyColor * fresnel * 1.1;
-    float glint = pow(max(dot(reflect(-uSunDir, n), view), 0.0), 120.0);
-    color += uSunColor * glint * 0.8 * lit * (1.0 - iced * 0.8);
-    float foam = smoothstep(0.22, 0.0, vDepth + (h - 0.5) * 0.25);
-    color = mix(color, shade(vec3(0.75, 0.82, 0.8), n, lit), foam * 0.55 * (1.0 - iced));
+    // Mưa cuốn đất theo sông làm đục vùng cửa sông.
+    color = mix(color, vec3(0.25, 0.2, 0.12), min(push, 1.0) * uMud * 0.75);
+    color = shade(color, n, lit);
 
-    vec3 ice = iceColor(p, rough, thick);
-    color = mix(color, shade(ice, n, lit), iced * 0.95);
-    gl_FragColor = vec4(color, mix(0.82, 0.97, max(iced, smoothstep(0.0, 1.5, vDepth))));
+    vec3 r = reflect(-view, n);
+    vec3 seen = skyAt(p, r);
+    vec4 m = uMirrorMatrix * vec4(vPos, 1.0);
+    vec2 uv = m.xy / m.w + n.xz * vec2(0.09, 0.16);
+    vec4 image = texture2D(uMirror, clamp(uv, 0.002, 0.998)) * uMirrorOn;
+    // Mặt nước càng gợn thì bóng càng vỡ, chỉ còn màu trời.
+    image *= mix(1.0, 0.45, smoothstep(0.3, 1.0, force));
+    seen = seen * (1.0 - image.a) + image.rgb;
+    float grazing = 1.0 - max(dot(n, view), 0.0);
+    // Bóng núi và cây được nhấn đậm hơn thật một chút, vì người chơi thường nhìn từ trên cao.
+    float gloss = min(0.92, mix(0.1, 0.9, pow(grazing, 2.2)) + image.a * 0.3) * open;
+    color = mix(color, seen, gloss);
+
+    float glint = pow(max(dot(reflect(-uSunDir, n), view), 0.0), 140.0);
+    color += uSunColor * glint * 0.9 * lit * open;
+
+    // Sóng vỗ: mép nước lấn lên rồi rút xuống.
+    float lap = sin(uTime * 1.1 + noise(p * 0.7) * 9.0) * (0.03 + 0.05 * uWind);
+    float edge = vDepth + lap + (rough - 0.5) * 0.16;
+    float foam = smoothstep(0.2, 0.0, edge) * 0.6;
+    // Gió lớn thì đầu sóng bạc.
+    foam += smoothstep(0.55, 0.95, force) * smoothstep(0.7, 1.5, h) * smoothstep(0.35, 0.7, noise(p * 3.0 - uDrift)) * 0.75;
+    foam += smoothstep(0.62, 0.8, stream) * min(push, 1.0) * 0.45;
+    color = mix(color, shade(vec3(0.75, 0.82, 0.8), n, lit), min(foam, 0.9) * open);
+
+    if (iced > 0.01) color = mix(color, shade(iceColor(p, rough, thick), n, lit), iced * 0.95);
+    gl_FragColor = vec4(color, mix(0.8, 0.97, max(iced, max(gloss, smoothstep(0.0, 1.5, vDepth)))));
+    ${MIST}
     ${OUTPUT}
   }
 `;
@@ -259,18 +404,19 @@ export const riverVertex = /* glsl */ `
   attribute vec2 aFlow;
   attribute float aDepth;
   attribute float aRapid;
-  uniform float uLake;
+  uniform float uRiver;
+  uniform float uMud;
   varying vec2 vFlow;
   varying float vDepth;
   varying float vRapid;
   varying vec3 vPos;
   varying vec3 vView;
   void main() {
-    // Hạn thì sông cạn bớt, mưa thì dâng.
-    float level = uLake * 0.55 + 0.02;
+    // Hạn thì sông cạn bớt; nước từ sườn dồn về thì dâng tràn qua chỗ cạn.
+    float level = uRiver + 0.02;
     vFlow = aFlow;
     vDepth = aDepth + level;
-    vRapid = aRapid;
+    vRapid = aRapid + uMud * 0.05;
     vPos = position + vec3(0.0, level, 0.0);
     vec4 world = modelMatrix * vec4(vPos, 1.0);
     vView = cameraPosition - world.xyz;
@@ -280,7 +426,7 @@ export const riverVertex = /* glsl */ `
 
 export const riverFragment = /* glsl */ `
   uniform float uTime;
-  uniform float uRain;
+  uniform float uMud;
   uniform float uLake;
   uniform sampler2D uScars;
   uniform float uSize;
@@ -293,27 +439,15 @@ export const riverFragment = /* glsl */ `
   ${NOISE}
   ${ICE}
 
-  /** Gợn kéo dài theo dòng chảy */
-  float ripple(vec2 p, vec2 dir) {
-    vec2 q = vec2(dot(p, dir) * 1.5, dot(p, vec2(-dir.y, dir.x)) * 4.5);
-    return noise(q) * 0.6 + noise(q * 2.3 + 7.0) * 0.4;
-  }
-
-  /** Hai lớp gợn trôi so le rồi hòa vào nhau, để chảy mãi mà không bị kéo giãn ở khúc quanh. */
-  float current(vec2 p, vec2 dir) {
-    float t = uTime * 0.55;
-    float a = fract(t), b = fract(t + 0.5);
-    float first = ripple(p - vFlow * a * 1.7, dir);
-    float second = ripple(p - vFlow * b * 1.7 + 13.0, dir);
-    return mix(first, second, abs(a * 2.0 - 1.0));
-  }
+  ${SKY}
+  ${CURRENT}
 
   void main() {
     vec2 p = vPos.xz;
     vec2 dir = normalize(vFlow + 1e-4);
     float e = 0.08;
-    float h = current(p, dir);
-    vec3 n = normalize(vec3(h - current(p + vec2(e, 0.0), dir), 0.3, h - current(p + vec2(0.0, e), dir)));
+    float h = current(p, dir, vFlow);
+    vec3 n = normalize(vec3(h - current(p + vec2(e, 0.0), dir, vFlow), 0.3, h - current(p + vec2(0.0, e), dir, vFlow)));
     float thick = texture2D(uScars, p / uSize).b;
     float rough = noise(p * 1.3) * 0.6 + noise(p * 4.0) * 0.4;
     float iced = smoothstep(0.06, 0.2, thick + (rough - 0.5) * 0.14 * step(0.01, thick));
@@ -322,17 +456,22 @@ export const riverFragment = /* glsl */ `
 
     vec3 clear = mix(vec3(0.16, 0.36, 0.34), vec3(0.05, 0.19, 0.23), smoothstep(0.0, 0.6, vDepth));
     // Mưa to cuốn đất xuống làm nước đục.
-    vec3 color = mix(clear, vec3(0.27, 0.21, 0.13), uRain * 0.6);
-    float fresnel = pow(1.0 - max(dot(n, normalize(vView)), 0.0), 3.0);
-    color = shade(color, n, lit) + uSkyColor * fresnel * 0.8;
+    vec3 color = mix(clear, vec3(0.27, 0.21, 0.13), uMud * 0.75);
+    // Vệt sáng tối kéo theo dòng, để nhìn từ xa vẫn thấy nước đang chảy.
+    color *= 0.7 + 0.6 * smoothstep(0.25, 0.75, h);
+    vec3 view = normalize(vView);
+    float gloss = mix(0.16, 0.8, pow(1.0 - max(dot(n, view), 0.0), 2.2)) * (1.0 - iced);
+    color = mix(shade(color, n, lit), skyAt(p, reflect(-view, n)), gloss);
+    color += uSunColor * pow(max(dot(reflect(-uSunDir, n), view), 0.0), 60.0) * 0.5 * lit * (1.0 - iced);
     float white = smoothstep(0.78 - vRapid * 0.42, 0.95 - vRapid * 0.3, h) * (0.35 + vRapid * 0.6);
     white = max(white, smoothstep(0.10, 0.0, vDepth + (h - 0.5) * 0.12) * 0.4);
-    color = mix(color, shade(vec3(0.78, 0.85, 0.84), n, lit), white * (1.0 - iced));
+    color = mix(color, shade(mix(vec3(0.78, 0.85, 0.84), vec3(0.56, 0.46, 0.33), uMud * 0.8), n, lit), white * (1.0 - uMud * 0.3) * (1.0 - iced));
 
     color = mix(color, shade(iceColor(p, rough, thick), n, lit), iced * 0.95);
     // Ra tới hồ thì hòa vào mặt hồ.
     float mouth = smoothstep(0.02, 0.35, vPos.y - uLake);
     gl_FragColor = vec4(color, mix(0.62, 0.95, max(max(iced, white), smoothstep(0.0, 0.7, vDepth))) * mouth);
+    ${MIST}
     ${OUTPUT}
   }
 `;
@@ -346,6 +485,7 @@ export const grassVertex = /* glsl */ `
   uniform float uWind;
   uniform vec2 uWindDir;
   uniform float uBlade;
+  uniform float uBroad;
   varying float vStraw;
   varying float vTip;
   varying float vTint;
@@ -353,9 +493,10 @@ export const grassVertex = /* glsl */ `
   void main() {
     vec4 field = texture2D(uFields, aOffset.xz / uSize);
     float grow = smoothstep(0.12 + aRandom.y * 0.3, 0.75, field.r) * (1.0 - smoothstep(0.35, 0.8, field.g));
-    float height = grow * (0.45 + aRandom.y * 0.4) * uBlade;
+    // Cỏ quanh gốc thấp hơn, để thấy được mầm cây.
+    float height = grow * (0.45 + aRandom.y * 0.4) * uBlade * (1.0 - 0.6 * smoothstep(0.015, 0.05, field.g));
     float a = aRandom.x * 6.2831;
-    vec3 p = vec3(position.x * cos(a), position.y * height, position.x * sin(a)) ;
+    vec3 p = vec3(position.x * cos(a) * uBroad, position.y * height, position.x * sin(a) * uBroad);
     p.xz *= step(0.05, grow);
     float gust = sin(uTime * 1.6 + aOffset.x * 0.35 + aOffset.z * 0.22) * 0.5
                + sin(uTime * 3.1 + aOffset.x * 1.1) * 0.2;
@@ -380,21 +521,28 @@ export const grassFragment = /* glsl */ `
   void main() {
     vec3 color = mix(uGrassColor, vec3(0.42, 0.32, 0.12), vStraw * (1.0 - uSnow)) * (1.0 - 0.2 * uRain) * mix(0.6, 1.3, vTip) * (0.82 + vTint * 0.36);
     color = mix(color, vec3(0.55, 0.6, 0.66), uSnow * 0.55 * vTip);
-    gl_FragColor = vec4(shade(color, vec3(0.0, 1.0, 0.0), sunlight(vPos, vec3(0.0, 1.0, 0.0))), 1.0);
+    gl_FragColor = vec4(shade(color, vec3(0.0, 1.0, 0.0), sunlightOnLeaf(vPos)), 1.0);
+    ${MIST}
     ${OUTPUT}
   }
 `;
 
 export const treeVertex = /* glsl */ `
   attribute float aLeaf;
+  attribute vec4 aCentre;
+  /** Tọa độ trên ảnh lá, thứ tự của tấm lá, độ sáng */
+  attribute vec4 aLook;
+  uniform vec3 uLow;
+  uniform vec3 uSpan;
+  uniform float uCard;
+  uniform float uShare;
   attribute vec3 aOffset;
-  attribute vec2 aTile;
+  /** Tuổi cây và mức cháy của ô, gửi sẵn theo cây: đọc ảnh ở từng đỉnh lá thì rất chậm trên card tích hợp */
+  attribute vec2 aState;
   attribute vec3 aRandom;
-  uniform sampler2D uFields;
   uniform float uTime;
   uniform float uFoliage;
   uniform float uEvergreen;
-  uniform sampler2D uScars;
   uniform float uWind;
   uniform vec2 uWindDir;
   varying float vChar;
@@ -402,18 +550,26 @@ export const treeVertex = /* glsl */ `
   varying vec3 vNormal;
   varying float vLeaf;
   varying float vTint;
-  varying float vUp;
+  varying float vAge;
+  varying vec2 vUv;
+  varying float vShade;
   varying vec3 vPos;
   void main() {
-    float age = texture2D(uFields, aTile).g;
-    float scale = age < 0.03 ? 0.0 : mix(0.28, 1.25, age) * (0.8 + aRandom.y * 0.4);
-    vec3 p = position;
-    vec3 crown = vec3(0.0, 1.45, 0.0);
-    vFire = texture2D(uScars, aTile).r;
+    float age = aState.x;
+    float scale = age < 0.03 ? 0.0 : mix(0.3, 1.32, age) * (0.8 + aRandom.y * 0.4);
+    float young = 1.0 - smoothstep(0.05, 0.6, age);
+    vFire = aState.y;
     // Cháy tới đâu thì tán lá đen và rụng tới đó.
     vChar = step(0.004, vFire) * (1.0 - vFire * 0.8);
-    float full = mix(uFoliage, 1.0, uEvergreen) * (1.0 - 0.7 * vChar);
-    p = mix(p, crown + (p - crown) * full, aLeaf);
+    // Lá là những tấm rời: mùa rụng lá, cây cháy hay cây còn non thì chỉ hiện một phần, tấm sắp rụng thì nhỏ lại.
+    float amount = mix(smoothstep(0.34, 0.95, uFoliage + (aRandom.z - 0.5) * 0.06), 1.0, uEvergreen);
+    amount *= (1.0 - 0.9 * vChar) * mix(1.0, 0.5, young * (1.0 - uEvergreen)) * 1.15;
+    float show = smoothstep(0.0, 0.15, amount - aLook.z / uShare) * uCard * mix(1.0, 1.55, young * (1.0 - uEvergreen));
+    vec3 middle = uLow + aCentre.xyz * uSpan;
+    vec3 p = uLow + position.xyz * uSpan;
+    p = mix(p, middle + (p - middle) * show, aLeaf);
+    // Cây non mảnh mai, càng già tán và gốc càng xòe.
+    p.xz *= mix(1.0, 0.55, young);
     float a = aRandom.x * 6.2831;
     mat2 turn = mat2(cos(a), -sin(a), sin(a), cos(a));
     p.xz = turn * p.xz;
@@ -422,7 +578,9 @@ export const treeVertex = /* glsl */ `
     vNormal.xz = turn * vNormal.xz;
     vLeaf = aLeaf;
     vTint = aRandom.z;
-    vUp = position.y;
+    vAge = age;
+    vUv = aLook.xy;
+    vShade = aLook.w;
     vPos = p * scale + aOffset;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(vPos, 1.0);
   }
@@ -430,6 +588,9 @@ export const treeVertex = /* glsl */ `
 
 export const treeFragment = /* glsl */ `
   uniform vec3 uLeafColor;
+  uniform vec3 uBark;
+  uniform sampler2D uLeaves;
+  uniform vec3 uLeafKind;
   uniform float uEvergreen;
   uniform vec4 uFocus;
   uniform vec2 uFocusDir;
@@ -439,10 +600,15 @@ export const treeFragment = /* glsl */ `
   varying vec3 vNormal;
   varying float vLeaf;
   varying float vTint;
-  varying float vUp;
+  varying float vAge;
+  varying vec2 vUv;
+  varying float vShade;
   varying vec3 vPos;
   ${LIGHTING}
+  ${NOISE}
   void main() {
+    if (vLeaf > 0.5 && dot(texture2D(uLeaves, vUv).rgb, uLeafKind) < 0.4) discard;
+    ${DEPTH_ONLY}
     vec3 n = normalize(vNormal);
     // Đục lưới những cây nằm giữa camera và con vật đang chọn.
     vec2 off = vPos.xz - uFocus.xz;
@@ -452,12 +618,105 @@ export const treeFragment = /* glsl */ `
 
     vec3 leaf = mix(uLeafColor * mix(vec3(0.8, 0.9, 0.8), vec3(1.2, 1.05, 0.95), vTint),
                     vec3(0.055, 0.15, 0.085) * (0.8 + vTint * 0.6), uEvergreen);
-    leaf *= 0.72 + 0.2 * vUp;
-    vec3 color = mix(vec3(0.13, 0.08, 0.05), leaf, vLeaf);
-    color = mix(color, vec3(0.60, 0.67, 0.76), uSnow * smoothstep(0.25, 0.7, n.y) * vLeaf * 0.9);
+    // Lá non tươi và sáng, cây già sẫm lại.
+    leaf *= mix(vec3(1.45, 1.4, 1.05), vec3(0.94), smoothstep(0.1, 0.75, vAge));
+    leaf *= 0.35 + 1.15 * vShade;
+    // Thớ vỏ cây chạy dọc thân.
+    vec3 color = leaf;
+    if (vLeaf < 0.5) color = uBark * (0.6 + 0.4 * vShade) * (0.72 + 0.5 * noise(vec2(atan(n.z, n.x) * 5.0, vPos.y * 2.5)));
+    color = mix(color, vec3(0.60, 0.67, 0.76), uSnow * smoothstep(0.25, 0.7, n.y) * mix(0.75, 0.9, vLeaf));
     color = mix(color, vec3(0.02, 0.018, 0.016), vChar);
-    gl_FragColor = vec4(shade(color, n, sunlight(vPos, n)), 1.0);
+    gl_FragColor = vec4(shade(color, n, vLeaf > 0.5 ? sunlightOnLeaf(vPos) : sunlight(vPos, n)), 1.0);
     gl_FragColor.rgb += vec3(1.1, 0.3, 0.04) * vFire * vLeaf * (0.35 + 0.25 * sin(uTime * 9.0 + vPos.x * 5.0 + vPos.y * 7.0));
+    ${MIST}
+    ${OUTPUT}
+  }
+`;
+
+/** Đá, bụi, hoa, nấm, lau sậy */
+export const detailVertex = /* glsl */ `
+  attribute vec4 aColour;
+  /** Tọa độ ảnh lá, và 1 nếu là tấm lá của bụi cây */
+  attribute vec4 aLook;
+  /** Chỗ đặt và cỡ */
+  attribute vec4 aPlace;
+  /** Tâm ô, hướng quay, số ngẫu nhiên */
+  attribute vec4 aTile;
+  uniform sampler2D uFields;
+  uniform sampler2D uScars;
+  uniform float uYear;
+  uniform float uFoliage;
+  uniform float uTime;
+  uniform float uWind;
+  uniform vec2 uWindDir;
+  uniform vec2 uBloom;
+  uniform float uNeedsGrass;
+  uniform float uInShade;
+  uniform float uFree;
+  uniform float uSway;
+  varying vec4 vColour;
+  varying vec3 vLook;
+  varying vec3 vNormal;
+  varying vec3 vPos;
+  varying float vTint;
+  varying float vRise;
+  void main() {
+    vec4 field = texture2D(uFields, aTile.xy);
+    vec4 scar = texture2D(uScars, aTile.xy);
+    // Mỗi cây nở sớm muộn khác nhau một chút.
+    float year = uYear + (aTile.w - 0.5) * 0.25;
+    float size = smoothstep(uBloom.x, uBloom.x + 0.2, year) * (1.0 - smoothstep(uBloom.y - 0.2, uBloom.y, year));
+    float place = mix(1.0 - smoothstep(0.03, 0.2, field.g), smoothstep(0.3, 0.6, field.g), uInShade);
+    place *= uNeedsGrass > 0.0 ? smoothstep(uNeedsGrass, uNeedsGrass + 0.15, field.r) : 1.0;
+    // Cháy tới thì mất, tro phai rồi mọc lại; miệng hang thỏ thì để trống.
+    float gone = max(smoothstep(0.0, 0.05, scar.r), max(smoothstep(0.1, 0.4, scar.g), step(0.5, field.a)));
+    size *= mix(place * (uSway > 0.0 || uInShade > 0.5 ? 1.0 - gone : 1.0), 1.0, uFree);
+    // Bụi rụng bớt lá vào mùa đông.
+    if (aLook.z > 0.5) size *= 0.62 + 0.38 * uFoliage;
+    float c = cos(aTile.z), s = sin(aTile.z);
+    vec3 p = position * size * aPlace.w;
+    p.xz = mat2(c, -s, s, c) * p.xz;
+    p.xz += uWindDir * (sin(uTime * 1.7 + aPlace.x * 0.5 + aPlace.z * 0.3) * 0.06 * (0.6 + uWind) + max(0.0, uWind - 0.3) * 0.25) * uSway * p.y * p.y;
+    vNormal = normal;
+    vNormal.xz = mat2(c, -s, s, c) * vNormal.xz;
+    vColour = aColour;
+    vLook = aLook.xyz;
+    vTint = aTile.w;
+    vRise = position.y;
+    vPos = p + aPlace.xyz;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(vPos, 1.0);
+  }
+`;
+
+export const detailFragment = /* glsl */ `
+  uniform vec3 uLeafColor;
+  uniform vec3 uGrassColor;
+  uniform sampler2D uLeaves;
+  uniform float uSway;
+  uniform float uFree;
+  uniform float uInShade;
+  varying vec4 vColour;
+  varying vec3 vLook;
+  varying vec3 vNormal;
+  varying vec3 vPos;
+  varying float vTint;
+  varying float vRise;
+  ${LIGHTING}
+  void main() {
+    if (vLook.z > 0.5 && texture2D(uLeaves, vLook.xy).b < 0.4) discard;
+    ${DEPTH_ONLY}
+    vec3 n = normalize(vNormal);
+    vec3 color = pow(vColour.rgb, vec3(2.2));
+    // Lá bụi theo màu lá của mùa; cuống hoa, dương xỉ, lau sậy ngả theo màu cỏ.
+    if (vLook.z > 0.5) color *= uLeafColor * mix(0.8, 1.15, vTint);
+    else if (vColour.a > 0.25) color = mix(color, uGrassColor * (0.45 + 0.6 * min(vRise, 1.0)), uFree > 0.5 ? 0.88 : 0.6);
+    // Đá trong ảnh gốc ngả xanh rêu, kéo về xám cho hợp đất ở đây.
+    else if (uSway < 0.01 && uInShade < 0.5) color = mix(color, dot(color, vec3(0.3, 0.6, 0.1)) * vec3(1.08, 1.0, 0.9), 0.75) * mix(0.9, 1.3, vTint);
+    color = mix(color, vec3(0.60, 0.67, 0.76), uSnow * smoothstep(0.3, 0.75, n.y) * 0.85);
+    // Cây cỏ mỏng nhận sáng từ mọi phía như thảm cỏ, đá thì có mặt sáng mặt tối.
+    vec3 facing = uSway > 0.0 && vLook.z < 0.5 ? vec3(0.0, 1.0, 0.0) : n;
+    gl_FragColor = vec4(shade(color, facing, sunlightOnLeaf(vPos)), 1.0);
+    ${MIST}
     ${OUTPUT}
   }
 `;
@@ -513,6 +772,7 @@ export const animalFragment = /* glsl */ `
   varying vec3 vPos;
   ${LIGHTING}
   void main() {
+    ${DEPTH_ONLY}
     // Sáng hơn cảnh vật một chút để dễ dõi theo, nhất là ban đêm.
     #ifdef FLAT
     // Mỗi tam giác một mặt phẳng, khỏi phải lưu pháp tuyến cho từng tư thế.
@@ -521,6 +781,7 @@ export const animalFragment = /* glsl */ `
     vec3 n = normalize(vNormal);
     #endif
     gl_FragColor = vec4(shade(vColor, n, sunlight(vPos, n)) * 1.15 + vColor * 0.06, 1.0);
+    ${MIST}
     ${OUTPUT}
   }
 `;

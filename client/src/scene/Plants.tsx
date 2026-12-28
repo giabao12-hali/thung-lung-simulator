@@ -1,7 +1,6 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Biome } from '../sim/biomes';
 import { SIZE } from '../sim/config';
 import { treeSpots } from '../sim/obstacles';
@@ -9,7 +8,8 @@ import { Rng } from '../sim/rng';
 import { sim, type WorldInfo } from '../worker/client';
 import { SHADOW_LAYER, shared } from './atmosphere';
 import { groundY, riverY, tileY } from './ground';
-import { grassFragment, grassVertex, treeFragment, treeVertex } from './shaders';
+import { grassFragment, grassVertex } from './shaders';
+import { treeAt, useTrees, type Tree, type TreeModel } from './trees';
 
 const BLADES = 70_000;
 /** Cao hơn mức này thì cây lá rộng nhường chỗ cho cây lá kim */
@@ -17,44 +17,14 @@ const CONIFER_LINE: Record<Biome, number> = { forest: 5.5, steppe: 8, marsh: 99,
 const size = { uSize: { value: SIZE } };
 
 const grassMaterial = new THREE.ShaderMaterial({
-  uniforms: { ...shared, ...size },
+  uniforms: { ...shared, ...size, uBroad: { value: 1 } },
   vertexShader: grassVertex,
   fragmentShader: grassFragment,
   side: THREE.DoubleSide,
 });
-const treeMaterial = (evergreen: number) =>
-  new THREE.ShaderMaterial({
-    uniforms: { ...shared, uEvergreen: { value: evergreen } },
-    vertexShader: treeVertex,
-    fragmentShader: treeFragment,
-  });
-const broadleafMaterial = treeMaterial(0);
-const coniferMaterial = treeMaterial(1);
-
-function part(geometry: THREE.BufferGeometry, leaf: number, y: number, x = 0, z = 0) {
-  const g = geometry.index ? geometry.toNonIndexed() : geometry;
-  g.translate(x, y, z);
-  g.deleteAttribute('uv');
-  g.computeVertexNormals();
-  g.setAttribute(
-    'aLeaf',
-    new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(leaf), 1),
-  );
-  return g;
-}
-
-const broadleaf = mergeGeometries([
-  part(new THREE.CylinderGeometry(0.07, 0.12, 1.3, 5, 1, true), 0, 0.55),
-  part(new THREE.IcosahedronGeometry(0.62, 1), 1, 1.45),
-  part(new THREE.IcosahedronGeometry(0.42, 0), 1, 1.2, 0.42, 0.15),
-  part(new THREE.IcosahedronGeometry(0.4, 0), 1, 1.75, -0.25, -0.22),
-]);
-const conifer = mergeGeometries([
-  part(new THREE.CylinderGeometry(0.06, 0.1, 0.7, 5, 1, true), 0, 0.25),
-  part(new THREE.ConeGeometry(0.62, 1.0, 7), 1, 0.95),
-  part(new THREE.ConeGeometry(0.48, 0.9, 7), 1, 1.5),
-  part(new THREE.ConeGeometry(0.32, 0.8, 7), 1, 2.05),
-]);
+/** Cây xa hơn mức này thì vẽ bản ít chi tiết */
+const FAR = 34;
+const HALF = SIZE / 2;
 
 function instanced(base: THREE.BufferGeometry, attributes: Record<string, [number[], number]>) {
   const g = new THREE.InstancedBufferGeometry();
@@ -81,50 +51,81 @@ interface TreeSlots {
   /** Ô của từng cây tiềm năng, cùng thứ tự với các mảng bên dưới */
   tiles: number[];
   aOffset: number[];
-  aTile: number[];
   aRandom: number[];
+  /** Khoảng cách tới camera, tính lại mỗi lần sắp thứ tự vẽ */
+  away: number[];
 }
 
-const newSlots = (): TreeSlots => ({ tiles: [], aOffset: [], aTile: [], aRandom: [] });
+/** Một dáng cây với bản gần và bản xa, mỗi bản là một lượt vẽ chung cho mọi cây cùng dáng. */
+function grove(model: TreeModel, slots: TreeSlots) {
+  const copy = (base: THREE.BufferGeometry) => {
+    const g = new THREE.InstancedBufferGeometry();
+    g.index = base.index;
+    for (const [name, a] of Object.entries(base.attributes)) g.setAttribute(name, a);
+    const room = slots.tiles.length;
+    for (const [name, n] of [['aOffset', 3], ['aState', 2], ['aRandom', 3]] as const) {
+      g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(room * n), n).setUsage(THREE.DynamicDrawUsage));
+    }
+    g.instanceCount = 0;
+    return g;
+  };
+  return { slots, near: copy(model.geometry), far: copy(model.far), model };
+}
+type Grove = ReturnType<typeof grove>;
 
 /**
  * Mỗi ô đất có sẵn vị trí và dáng cho một cây, nhưng chỉ những cây đang sống
  * mới được đưa lên GPU. Kích thước do shader đọc tuổi cây từ texture.
  */
-function showLivingTrees(g: THREE.InstancedBufferGeometry, slots: TreeSlots, fields: Uint8Array) {
-  const { aOffset, aTile, aRandom } = g.attributes as Record<string, THREE.InstancedBufferAttribute>;
-  let n = 0;
+function showLivingTrees({ slots, near, far }: Grove, fields: Uint8Array, scars: Uint8Array, eye: THREE.Vector3) {
+  const count = [0, 0];
+  const into = [near, far].map((g) => g.attributes as Record<string, THREE.InstancedBufferAttribute>);
+  const away = slots.away;
+  const alive: number[] = [];
   slots.tiles.forEach((tile, k) => {
     if (fields[tile * 4 + 1] < 7) return;
+    away[k] = Math.hypot(slots.aOffset[k * 3] - HALF - eye.x, slots.aOffset[k * 3 + 1] - eye.y, slots.aOffset[k * 3 + 2] - HALF - eye.z);
+    alive.push(k);
+  });
+  // Vẽ cây gần trước, để lá bị che phía sau khỏi phải tô màu.
+  alive.sort((a, b) => away[a] - away[b]);
+  for (const k of alive) {
+    const which = away[k] > FAR ? 1 : 0;
+    const { aOffset, aState, aRandom } = into[which];
+    const n = count[which]++;
     for (let c = 0; c < 3; c++) aOffset.array[n * 3 + c] = slots.aOffset[k * 3 + c];
     for (let c = 0; c < 3; c++) aRandom.array[n * 3 + c] = slots.aRandom[k * 3 + c];
-    for (let c = 0; c < 2; c++) aTile.array[n * 2 + c] = slots.aTile[k * 2 + c];
-    n++;
+    aState.array[n * 2] = fields[slots.tiles[k] * 4 + 1] / 255;
+    aState.array[n * 2 + 1] = scars[slots.tiles[k] * 4] / 255;
+  }
+  [near, far].forEach((g, w) => {
+    g.instanceCount = count[w];
+    for (const a of [into[w].aOffset, into[w].aState, into[w].aRandom]) {
+      a.clearUpdateRanges();
+      a.addUpdateRange(0, count[w] * a.itemSize);
+      if (count[w]) a.needsUpdate = true;
+    }
   });
-  g.instanceCount = n;
-  aOffset.needsUpdate = aTile.needsUpdate = aRandom.needsUpdate = true;
 }
 
 function plant(world: WorldInfo) {
   const rng = new Rng(world.seed ^ 0x77ee);
   const three = () => [rng.next(), rng.next(), rng.next()];
   const spots = treeSpots(world.seed);
-  const low = newSlots();
-  const high = newSlots();
+  const kinds = new Map<Tree, TreeSlots>();
   for (const i of world.land) {
     const tx = i % SIZE;
     const ty = Math.floor(i / SIZE);
     const x = spots[i * 2];
     const z = spots[i * 2 + 1];
-    const group = tileY(world, tx, ty) + rng.range(-1.5, 1.5) > CONIFER_LINE[world.biome] ? high : low;
+    const high = tileY(world, tx, ty) + rng.range(-1.5, 1.5) > CONIFER_LINE[world.biome];
+    const tree = treeAt(world.biome, high, rng.next(), rng.next());
+    let group = kinds.get(tree);
+    if (!group) kinds.set(tree, (group = { tiles: [], aOffset: [], aRandom: [], away: [] }));
     group.tiles.push(i);
     group.aOffset.push(x, groundY(world, x, z) - 0.05, z);
-    group.aTile.push((tx + 0.5) / SIZE, (ty + 0.5) / SIZE);
     group.aRandom.push(...three());
   }
-  const trees = (base: THREE.BufferGeometry, d: TreeSlots) =>
-    instanced(base, { aOffset: [d.aOffset, 3], aTile: [d.aTile, 2], aRandom: [d.aRandom, 3] });
-
   const aOffset: number[] = [];
   const aRandom: number[] = [];
   for (let k = 0; k < BLADES; k++) {
@@ -137,35 +138,46 @@ function plant(world: WorldInfo) {
     aRandom.push(...three());
   }
   return {
-    low,
-    high,
-    broadleaves: trees(broadleaf, low),
-    conifers: trees(conifer, high),
+    kinds,
     grass: instanced(blade(), { aOffset: [aOffset, 3], aRandom: [aRandom, 3] }),
   };
 }
 
 export function Plants({ world }: { world: WorldInfo }) {
-  const g = useMemo(() => plant(world), [world]);
-  const shown = useRef({ g: null as typeof g | null, version: -1 });
-  useFrame(() => {
-    const { fields, fieldsVersion } = sim.live;
-    if (!fields || (shown.current.g === g && shown.current.version === fieldsVersion)) return;
-    shown.current = { g, version: fieldsVersion };
-    showLivingTrees(g.broadleaves, g.low, fields);
-    showLivingTrees(g.conifers, g.high, fields);
+  const { kinds, grass } = useMemo(() => plant(world), [world]);
+  const models = useTrees();
+  const groves = useMemo(() => (models ? [...kinds].map(([tree, slots]) => grove(models[tree], slots)) : []), [kinds, models]);
+  const shown = useRef({ groves: [] as Grove[], version: -1, eye: new THREE.Vector3() });
+  useFrame(({ camera, controls }) => {
+    // Nhìn toàn cảnh thì mỗi ngọn cỏ nhỏ hơn một điểm ảnh: vẽ một nửa số ngọn, mỗi ngọn to bản hơn.
+    const target = (controls as unknown as { target: THREE.Vector3 } | null)?.target;
+    const thin = target ? THREE.MathUtils.smoothstep(camera.position.distanceTo(target), 55, 95) : 0;
+    grass.instanceCount = Math.round(grass.attributes.aOffset.count * (1 - thin * 0.5));
+    grassMaterial.uniforms.uBroad.value = 1 + thin * 0.8;
+    const { fields, scars, fieldsVersion } = sim.live;
+    const last = shown.current;
+    if (!fields || !scars || (last.groves === groves && last.version === fieldsVersion && last.eye.distanceTo(camera.position) < 2)) return;
+    last.groves = groves;
+    last.version = fieldsVersion;
+    last.eye.copy(camera.position);
+    for (const g of groves) showLivingTrees(g, fields, scars, camera.position);
   });
+  useEffect(() => () => grass.dispose(), [grass]);
   useEffect(
     () => () => {
-      for (const x of [g.grass, g.broadleaves, g.conifers]) x.dispose();
+      for (const g of groves) for (const x of [g.near, g.far]) x.dispose();
     },
-    [g],
+    [groves],
   );
   return (
     <>
-      <mesh geometry={g.grass} material={grassMaterial} frustumCulled={false} />
-      <mesh ref={(m) => void m?.layers.enable(SHADOW_LAYER)} geometry={g.broadleaves} material={broadleafMaterial} frustumCulled={false} />
-      <mesh ref={(m) => void m?.layers.enable(SHADOW_LAYER)} geometry={g.conifers} material={coniferMaterial} frustumCulled={false} />
+      <mesh geometry={grass} material={grassMaterial} frustumCulled={false} />
+      {groves.map((g, k) => (
+        <group key={k}>
+          <mesh ref={(m) => void m?.layers.enable(SHADOW_LAYER)} geometry={g.near} material={g.model.material} frustumCulled={false} />
+          <mesh ref={(m) => void m?.layers.enable(SHADOW_LAYER)} geometry={g.far} material={g.model.farMaterial} frustumCulled={false} />
+        </group>
+      ))}
     </>
   );
 }

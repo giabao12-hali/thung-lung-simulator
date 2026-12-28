@@ -121,8 +121,29 @@ Bên trong từng bản đồ:
   - [x] Cáo tuyết: đổi lông, nhảy bổ đầu xuống tuyết bắt thỏ và chuột, bám theo sói và ăn phần mồi sói bỏ lại
   - [x] Nhóm Núi tuyết trong Debug, thế giới lưu từ trước tự có thêm dê
 
+## V4: Quyền năng của người chơi (hoàn thành)
+
+- [x] Linh Khí: mỗi bản đồ có riêng, tối đa 100; đủ loài và đất càng xanh thì đầy càng nhanh
+- [x] Giúp đỡ: Mưa lành (ẩm đất, dập lửa), Gieo mầm, Chữa lành một con vật, Kết giới che con mồi, Gọi đàn (đưa loài đã tuyệt chủng trở lại)
+- [x] Thử thách: Gọi sét, Sao băng
+- [x] Vòng nhắm bám theo mặt đất, hiệu ứng riêng cho từng quyền năng; nhắm sai chỗ thì báo vì sao và không mất Linh Khí
+- [x] Biên niên sử và chuyện đời ghi lại việc người chơi làm; phép đang dở được lưu cùng thế giới
+- [x] Không dùng quyền năng thì thế giới diễn ra y như trước
+- [x] Nhìn thấy cây lớn lên: mầm một chỏm lá, cây non thân mảnh, cây lớn mọc thêm tán; lá ra dần vào xuân, rụng dần vào thu
+
+## Nâng cấp đồ họa
+
+- [x] Thay cây vẽ bằng code bằng 11 dáng cây của Quaternius, có bản gần và bản xa; vẫn lớn dần, đổi màu, rụng lá, phủ tuyết và cháy
+- [x] Bỏ phần tính màu thừa trong lượt vẽ bóng để giữ tốc độ
+- [x] Đá, bụi cây, hoa, dương xỉ, nấm, lau sậy trên mặt đất, theo mùa và theo từng bản đồ
+- [x] Vẽ mặt đất sau cây cỏ, bớt ngọn cỏ và cập nhật bóng thưa hơn khi nhìn xa để giữ tốc độ
+- [x] Mặt nước: sóng theo gió, dòng chảy ở cửa sông, soi bóng núi và cây, sóng bạc đầu khi bão
+- [x] Vòng nước: mưa và tuyết tan dồn về sông, sông dâng trễ rồi đổ vào hồ; sương mù lúc gần sáng
+- [x] Áp suất và bản đồ vùng: bốn bản đồ chung một vùng, bão đi từ nơi này sang nơi khác, có dự báo
+- [x] Sửa lỗi con vật kẹt sau đống cỏ khô trong sân lán, khiến cả đàn cừu có thể chết đói
+- [ ] Bóng mềm hơn ở gốc cây, thêm vân cho đất và vách núi
+
 ## Các giai đoạn sau (đề xuất, chưa chốt)
 
-- **V4** Quyền năng của người chơi và Linh Khí
 - **V5** .NET Web API và PostgreSQL: lưu, tải và so sánh các thế giới
 - **V6** Di truyền: tốc độ, tầm nhìn, độ dày lông tiến hóa qua các đời

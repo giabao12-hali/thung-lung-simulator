@@ -61,6 +61,8 @@ export const isHunter = (a: Animal): a is HunterAnimal => a.species === 'fox' ||
 
 export const zoneOf = (w: World, a: Animal): Zone => w.terrain.zone[tileAt(a.x, a.y)];
 export const distance = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+/** Con vật đang đứng trong kết giới của người chơi */
+export const warded = (w: World, a: { x: number; y: number }) => w.miracles.some((m) => m.kind === 'ward' && Math.hypot(a.x - m.x, a.y - m.y) < m.r);
 export const isAdult = (a: Animal) => a.age >= SPECIES[a.species].adultAge;
 
 export function setTarget(a: Animal, state: State, x: number, y: number, intent: Intent | null = null) {
@@ -127,7 +129,7 @@ export function footing(w: World, a: Animal) {
     if (w.marsh.mud[here]) return 1 - w.marsh.mud[here] * MARSH.slow[a.species];
   }
   if (w.terrain.water[here]) return ICE.slip[a.species];
-  if (w.terrain.river[here]) return RIVER.wade[a.species] * (1 - w.weather.rain * RIVER.flood);
+  if (w.terrain.river[here]) return RIVER.wade[a.species] * (1 - Math.max(0, w.weather.river) * RIVER.flood);
   if (!w.alpine) return 1;
   const deep = w.terrain.zone[here] === Zone.Forest ? 0 : snowCover(BIOMES[w.biome].cover, dayOf(w.tick)) * ALPINE.sink[a.species];
   return 1 - w.alpine.cliff[here] * ALPINE.slow[a.species] - deep;

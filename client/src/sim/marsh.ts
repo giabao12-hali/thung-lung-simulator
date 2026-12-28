@@ -1,5 +1,5 @@
 import { FOOD, MARSH, SIZE, SPECIES, TICKS_PER_DAY, TILES } from './config';
-import { arrived, distance, followField, isAdult, landBetween, openWay, setTarget, zoneOf, type Index } from './body';
+import { arrived, distance, followField, isAdult, landBetween, openWay, setTarget, warded, zoneOf, type Index } from './body';
 import { dayOf, hourFraction, seasonOf } from './calendar';
 import { record } from './chronicle';
 import { fleeFire } from './fire';
@@ -210,7 +210,7 @@ export function strike(w: World, a: Animal, index: Index, dead: Map<number, Deat
     a.energy = Math.min(1, a.energy + MARSH.fish);
   }
   if (a.cooldown < 0 || w.tick < a.alarmUntil || a.energy > 0.95) return;
-  const frog = index.nearest('frog', a.x, a.y, MARSH.beak, (f) => f.state !== State.Hide && !dead.has(f.id));
+  const frog = index.nearest('frog', a.x, a.y, MARSH.beak, (f) => f.state !== State.Hide && !dead.has(f.id) && !warded(w, f));
   if (!frog) return;
   a.alarmUntil = w.tick + MARSH.recover;
   if (!w.rng.chance(a.state === State.Alert ? MARSH.strikeStill : MARSH.strikeMoving)) {

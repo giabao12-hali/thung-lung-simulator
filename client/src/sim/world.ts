@@ -4,6 +4,7 @@ import {
   DAYS_PER_YEAR,
   SPECIES,
   SIZE,
+  SPIRIT,
   TICKS_PER_DAY,
   TILES,
 } from './config';
@@ -24,6 +25,7 @@ import { ALL_SPECIES, type DeathCause, type Sample, type Species, type World } f
 import { updateVegetation } from './vegetation';
 import { updateFire } from './fire';
 import { findSprings, updateIce } from './ice';
+import { updateWater } from './water';
 import { clearSky, seasonTemp, updateWeather } from './weather';
 
 const MAX_HISTORY = DAYS_PER_YEAR * 100;
@@ -34,6 +36,7 @@ const noDeaths = (): Record<DeathCause, number> => ({
   age: 0,
   fire: 0,
   ice: 0,
+  meteor: 0,
 });
 
 const NONE_EXTINCT: Record<Species, boolean> = { rabbit: false, fox: false, deer: false, wolf: false, sheep: false, dog: false, frog: false, heron: false, buffalo: false, goat: false };
@@ -88,6 +91,8 @@ export function emptyWorld(seed: number, biome: Biome = 'forest'): World {
     history: [],
     deaths: Object.fromEntries(ALL_SPECIES.map((s) => [s, noDeaths()])) as World['deaths'],
     extinct: { ...NONE_EXTINCT },
+    spirit: SPIRIT.start,
+    miracles: [],
     justDied: new Map(),
   };
 }
@@ -186,10 +191,11 @@ function settleAlpine(w: World) {
 /** Bổ sung cho thế giới lưu từ trước khi có các loài riêng của từng bản đồ. */
 export function upgrade(w: World): World {
   w.terrain.treeSpot ??= treeSpots(w.seed);
+  w.weather = { ...clearSky(), ...w.weather };
   for (const a of w.animals) a.veer ??= 0;
   for (const s of w.history) s.counts = { ...NO_ONE, ...s.counts };
   w.extinct = { ...NONE_EXTINCT, ...w.extinct };
-  w.deaths = Object.fromEntries(ALL_SPECIES.map((s) => [s, w.deaths[s] ?? noDeaths()])) as World['deaths'];
+  w.deaths = Object.fromEntries(ALL_SPECIES.map((s) => [s, { ...noDeaths(), ...w.deaths[s] }])) as World['deaths'];
   w.saga.lineage = { ...NO_ONE, ...w.saga.lineage };
   if (BIOMES[w.biome].start.sheep && !w.flock) {
     settleFlock(w);
@@ -234,6 +240,7 @@ export function sample(w: World): Sample {
 export function step(w: World) {
   w.tick++;
   updateWeather(w);
+  updateWater(w);
   updateFire(w);
   updateIce(w);
   updateVegetation(w);
@@ -278,6 +285,7 @@ export const CAUSES: Record<DeathCause, string> = {
   age: 'già yếu mà không có lứa kế tục',
   fire: 'chết cháy',
   ice: 'sụt băng',
+  meteor: 'sao băng rơi trúng',
 };
 
 function endOfDay(w: World) {

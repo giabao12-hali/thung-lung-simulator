@@ -6,9 +6,12 @@ import { forceFire } from '../sim/fire';
 import { freezeLake } from '../sim/ice';
 import { packOf } from '../sim/hunters';
 import { lifeStory, lovedOnes, rename, setLoved } from '../sim/lineage';
+import { forceFog } from '../sim/water';
 import { setWeather } from '../sim/weather';
 import { leap } from '../sim/alpine';
 import { mudAt } from '../sim/marsh';
+import { cast, spiritPerDay } from '../sim/powers';
+import { spawn } from '../sim/animals';
 import { ALL_SPECIES, State, type Animal, type DeathCause, type World } from '../sim/types';
 import { ALL_BIOMES, type Biome } from '../sim/biomes';
 import { SAVE_VERSION, unpack, type SavedWorld } from '../sim/save';
@@ -48,7 +51,7 @@ const send = (msg: FromWorker, transfer: Transferable[] = []) =>
 const place = (i: number) => ({ x: (i % SIZE) + 0.5, y: Math.floor(i / SIZE) + 0.5 });
 
 function weatherOf(w: World): WeatherFrame {
-  const { kind, cause, brewing, temp, humid, dryDays, risk, rain, snow, cloud, wind, angle, heat, lake, bolt } = w.weather;
+  const { kind, cause, brewing, temp, humid, dryDays, risk, rain, snow, cloud, wind, angle, heat, lake, river, pack, flood, fog, bolt, pressure } = w.weather;
   const n = w.burning.length;
   let wet = 0;
   let firm = 0;
@@ -60,7 +63,7 @@ function weatherOf(w: World): WeatherFrame {
     }
   }
   const ice = wet ? firm / wet : 0;
-  return { kind, cause, brewing, temp, humid, dryDays, risk, ice, fireCause: w.blaze.cause, rain, snow, cloud, wind, angle, heat, lake, bolt, burning: n, fireAt: n ? place(w.burning[n >> 1]) : null };
+  return { kind, cause, brewing, temp, humid, dryDays, risk, ice, fireCause: w.blaze.cause, rain, snow, cloud, wind, angle, heat, lake, river, pack, flood, fog, fogCalled: w.tick < w.weather.fogUntil, pressure, bolt, burning: n, fireAt: n ? place(w.burning[n >> 1]) : null };
 }
 
 function sendFrame(w: World) {
@@ -81,7 +84,7 @@ function sendFrame(w: World) {
   const hunt = w.hunts[0];
   const quarry = hunt ? (w.kin.get(hunt.prey)?.species ?? null) : null;
   const flock = w.flock && { out: w.flock.out, hay: w.flock.hay };
-  send({ type: 'frame', tick: w.tick, animals: out, hunt: hunt?.leader ?? 0, quarry, weather: weatherOf(w), flock, carrion: w.alpine?.carrion.flatMap((c) => [c.x, c.y, c.meat]) ?? [] }, [out.buffer]);
+  send({ type: 'frame', tick: w.tick, animals: out, hunt: hunt?.leader ?? 0, quarry, weather: weatherOf(w), flock, carrion: w.alpine?.carrion.flatMap((c) => [c.x, c.y, c.meat]) ?? [], spirit: w.spirit, spiritPerDay: spiritPerDay(w), miracles: w.miracles }, [out.buffer]);
 }
 
 function sendFields(w: World) {
@@ -343,11 +346,22 @@ self.onmessage = ({ data }: MessageEvent<ToWorker>) => {
     advance(world, ticksUntil(world, data.to));
     refresh(world);
     touched();
+  } else if (data.type === 'cast') {
+    const { power, aim } = data;
+    const target = world.animals.find((a) => a.id === aim.id);
+    const refused = cast(world, power, aim, spawn);
+    send({ type: 'cast', power, x: target?.x ?? aim.x, y: target?.y ?? aim.y, id: target?.id ?? null, refused });
+    if (refused) return;
+    refresh(world);
+    sendDay(world);
+    sendNews(world);
+    touched();
   } else if (data.type === 'weather') {
     // Đang mưa mà đòi đốt rừng thì phải cho tạnh trước.
     if (data.kind === 'fire' && world.weather.rain > 0.05) setWeather(world, 'clear', 1.5);
     const tile = data.kind === 'fire' ? forceFire(world) : null;
     if (data.kind === 'ice') freezeLake(world);
+    else if (data.kind === 'fog') forceFog(world, 0.5);
     else if (data.kind !== 'fire') setWeather(world, data.kind, 1.5);
     refresh(world);
     sendDay(world);

@@ -60,7 +60,12 @@ export function updateFire(w: World) {
   }
   w.burning = alive;
   for (const j of caught) ignite(w, j);
-  if (w.burning.length || w.blaze.burnt < FIRE.worthTelling) return;
+  if (!w.burning.length) endBlaze(w);
+}
+
+/** Lửa vừa tắt hẳn: kể lại nếu đám cháy đủ lớn. */
+export function endBlaze(w: World) {
+  if (w.blaze.burnt < FIRE.worthTelling) return;
   const main = w.blaze.zones.indexOf(Math.max(...w.blaze.zones));
   const share = Math.max(1, Math.round((w.blaze.burnt / w.terrain.land.length) * 100));
   record(w, 'fire', `${origin(w)}, thiêu ${share}% ${BIOMES[w.biome].place}, nặng nhất ở ${BIOMES[w.biome].zones[main].toLowerCase()}.`);
@@ -72,6 +77,8 @@ const slope = (rise: number) => 1 + Math.max(-0.5, Math.min(1, rise * 20)) * FIR
 function origin(w: World) {
   const { cause, dryDays } = w.blaze;
   if (cause === 'forced') return 'Lửa châm từ bảng Debug';
+  if (cause === 'called') return 'Sét bạn gọi xuống làm bùng lửa';
+  if (cause === 'meteor') return 'Sao băng bạn gọi xuống làm bùng lửa';
   if (cause === 'ember') return 'Than âm ỉ trong thân cây bị sét đánh bùng lên';
   const days = Math.floor(dryDays);
   return days >= 1 ? `Sét đánh vào cây cỏ khô sau ${days} ngày không mưa` : 'Sét đánh vào chỗ đất khô';

@@ -31,15 +31,16 @@ export const VEG = {
 };
 
 export const WEATHER = {
-  /** Trọng số chọn đợt thời tiết kế tiếp theo mùa: xuân, hạ, thu, đông */
-  odds: [
-    { clear: 5, rain: 5, storm: 1, drought: 0, snow: 0 },
-    { clear: 5, rain: 2.5, storm: 1.5, drought: 0.7, snow: 0 },
-    { clear: 5, rain: 4, storm: 1, drought: 0.12, snow: 0 },
-    { clear: 5, rain: 0, storm: 0, drought: 0, snow: 5 },
-  ],
-  /** Mỗi đợt kéo dài bao nhiêu ngày */
+  /** Đợt gọi từ bảng Debug và giông nhiệt kéo dài bao nhiêu ngày */
   days: { clear: [0.5, 1.5], rain: [0.3, 0.8], storm: [0.25, 0.5], drought: [2.5, 4.5], snow: [0.4, 1] },
+  /** Trời do vùng mang tới: giữ ít nhất mấy ngày, xét lại mỗi mấy tick, và lùi xuống dưới ngưỡng bao nhiêu mới tạnh */
+  atLeast: 0.15,
+  every: 10,
+  ease: 0.8,
+  /** Khí lạnh hơn chừng này độ thì coi như đang tràn về; mùa lạnh hơn `snowMean` có thể có tuyết, dưới `snowBelow` độ thì là tuyết */
+  frontFrom: 1.5,
+  snowMean: 8,
+  snowBelow: 5,
   /** Độ ẩm thêm mỗi ngày khi mưa hết cỡ, và phần từng vùng giữ lại: ven hồ, đồng cỏ, rừng, sườn núi (nước trôi xuống) */
   rainPerDay: 0.6,
   rainKept: [1, 1, 0.85, 0.7],
@@ -55,6 +56,75 @@ export const WEATHER = {
   /** Mưa át tiếng động nên con mồi khó phát hiện thú săn, và xóa mùi nên thú săn khó lần ra mồi */
   rainSight: 0.35,
   rainScent: 0.5,
+};
+
+/** Vùng chung chứa bốn bản đồ, 1000 × 760 km. Mỗi dãy hai số là khoảng để rút ngẫu nhiên. */
+export const REGION = {
+  width: 1000,
+  height: 760,
+  /** Bờ biển ở phía đông; bão biển đi sâu vào đất liền chừng `inland` km thì yếu đi gần ba lần */
+  coast: 850,
+  inland: 450,
+  /** Áp suất trung bình (hPa) */
+  normal: 1013,
+  /** Áp cao làm tan mây: mỗi hPa trừ đi bao nhiêu mưa */
+  dries: 0.5,
+  /** Khí lạnh tràn về làm giảm nhiều nhất bao nhiêu độ */
+  chill: 4.5,
+  /** Gió lệch khỏi hướng áp cao → áp thấp bao nhiêu radian, và độ dốc áp suất (hPa/km) ứng với gió thường gặp */
+  turn: 1.05,
+  slope: 0.035,
+  /** Khối khí sống lâu nhất mấy ngày */
+  longest: 6,
+  kinds: {
+    /** Áp thấp đi từ tây sang đông */
+    low: { perDay: [0.95, 0.6, 0.9, 0.95], life: [2.2, 3], x: [-250, -100], y: [0, 760], vx: [400, 620], vy: [-70, 70], ay: 0, amp: [10, 26], r: [110, 190] },
+    /** Bão sinh ngoài biển, đi vào đất liền rồi cong lên phía bắc */
+    sea: { perDay: [0.06, 0.32, 0.24, 0], life: [3, 4], x: [1150, 1300], y: [420, 900], vx: [-380, -260], vy: [-90, 0], ay: -18, amp: [28, 44], r: [100, 160] },
+    /** Khối khí lạnh tràn xuống từ tây bắc */
+    cold: { perDay: [0.25, 0, 0.3, 0.45], life: [2.5, 3.5], x: [-200, 200], y: [-350, -150], vx: [120, 260], vy: [180, 300], ay: 0, amp: [14, 24], r: [200, 320] },
+    /** Áp cao nóng khô đứng gần như yên một chỗ */
+    ridge: { perDay: [0, 0.16, 0.05, 0], life: [3, 5.5], x: [0, 700], y: [150, 760], vx: [-25, 25], vy: [-25, 25], ay: 0, amp: [11, 18], r: [180, 300] },
+  },
+} as const;
+
+/** Vòng nước. Mực sông và mực hồ: -1 = cạn, 0 = bình thường, 1 = cao nhất */
+export const WATER = {
+  /** Mưa hết cỡ đổ xuống sườn dốc bao nhiêu mỗi ngày, và phần chảy tiếp ra sông mỗi ngày */
+  runoffPerDay: 2.1,
+  drain: 2.2,
+  /** Nước trên sườn dốc nâng sông lên bao nhiêu; sông và hồ đuổi theo nhanh cỡ nào mỗi ngày */
+  rise: 0.95,
+  /** Đầm lầy trũng và rộng: nước tràn ra bãi nên sông dâng ít hơn */
+  marshRise: 0.5,
+  follow: 3.2,
+  fill: 0.55,
+  lakeFollow: 1.2,
+  /** Tuyết đọng thêm mỗi ngày tuyết rơi, nhiều nhất bao nhiêu, và tan mỗi ngày cho mỗi độ dương */
+  packPerDay: 0.7,
+  packMost: 1.6,
+  meltPerDegree: 0.09,
+  floodFrom: 0.55,
+  floodEnds: 0.35,
+};
+
+export const FOG = {
+  /** Giờ bắt đầu, dày nhất, bắt đầu tan, tan hết */
+  hours: [1, 5, 7.5, 10],
+  /** Độ ẩm bắt đầu có sương và đủ để dày đặc; mới mưa xong thì cộng thêm */
+  damp: [0.84, 1.08],
+  afterRain: 0.16,
+  /** Trời ấm trên nền tuyết đang tan: hơi ẩm gặp mặt đất lạnh */
+  overSnow: 0.3,
+  /** Không khí ấm giữ được nhiều hơi nước hơn: mỗi độ trên mức này làm sương khó thành hơn */
+  mildAt: 12,
+  perDegree: 0.015,
+  /** Gió dưới mức đầu thì sương đứng yên, trên mức sau thì không có sương */
+  wind: [0.28, 0.42],
+  follow: 14,
+  /** Phần tầm nhìn bị che khi sương dày nhất; thú săn còn mũi để lần theo mùi */
+  preySight: 0.3,
+  hunterSight: 0.3,
 };
 
 export const RIVER = {
@@ -79,9 +149,9 @@ export const RIVER = {
   scout: 12,
   crossChance: { rabbit: 0.15, fox: 0.4, deer: 0.5, wolf: 0.4, sheep: 0, dog: 0, frog: 0, heron: 0, buffalo: 0.4, goat: 0.3 },
   greener: 0.04,
-  /** Mưa hơn mức này thì nước lớn, không con nào dám lội */
-  tooHigh: 0.6,
-  /** Tốc độ còn lại khi lội, và phần giảm thêm lúc mưa to nước lớn */
+  /** Mực sông hơn mức này thì nước lớn, không con nào dám lội */
+  tooHigh: 0.55,
+  /** Tốc độ còn lại khi lội, và phần giảm thêm lúc sông dâng */
   wade: { rabbit: 0.55, fox: 0.65, deer: 0.8, wolf: 0.75, sheep: 0.6, dog: 0.75, frog: 1, heron: 1, buffalo: 0.9, goat: 0.65 },
   flood: 0.4,
   /** Nước chảy đóng băng chậm hơn nước hồ */
@@ -93,9 +163,6 @@ export const CLIMATE = {
   temp: [14, 26, 13, -7],
   dayNight: 5,
   droughtHeat: 7,
-  /** Khối không khí lạnh làm giảm bao nhiêu độ và kéo dài bao lâu */
-  frontChill: 7,
-  frontDays: 1.2,
   /** Dưới 5 °C con vật tốn thêm sức giữ ấm: phần thêm ở mỗi độ */
   coldPerDegree: 0.017,
   /** Phần cái lạnh còn lại khi nằm dưới hang, khi nằm sát nhau, khi có tán rừng che */
@@ -159,6 +226,28 @@ export const FIRE = {
   fearRadius: 5,
   /** Sức lực mất mỗi tick khi đứng trong lửa */
   burn: 0.02,
+};
+
+/** Linh Khí và các quyền năng của người chơi; giá và tầm của từng quyền năng ở powerlist.ts */
+export const SPIRIT = {
+  start: 50,
+  max: 100,
+  /** Mỗi ngày luôn được chừng này, cộng thêm tối đa `thriving` khi đủ loài và đất phủ xanh từ mức `lush` */
+  base: 2,
+  thriving: 6,
+  lush: 0.5,
+  rainDays: 0.5,
+  /** Độ ẩm mà mưa lành đưa đất tới */
+  soaked: 0.75,
+  wardDays: 2,
+  /** Từ lúc gọi tới lúc sao băng chạm đất */
+  meteorTicks: 25,
+  /** Phần bán kính bị san phẳng; vành ngoài chỉ bốc cháy */
+  crush: 0.55,
+  /** Đất phải dễ cháy từ mức này thì sét gọi xuống mới bén lửa */
+  boltDry: 0.12,
+  /** Loài đã đông gấp chừng này lần lúc đầu thì không gọi thêm được */
+  crowded: 1.5,
 };
 
 export const ZONES = {

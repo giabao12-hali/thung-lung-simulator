@@ -9,7 +9,9 @@ fieldTexture.magFilter = fieldTexture.minFilter = THREE.LinearFilter;
 const scarTexture = new THREE.DataTexture(new Uint8Array(SIZE * SIZE * 4), SIZE, SIZE);
 scarTexture.magFilter = scarTexture.minFilter = THREE.LinearFilter;
 
-/** Vật thể ở lớp này đổ bóng. */
+export const background = new THREE.Color();
+
+/** Vật thể ở lớp này đổ bóng và soi bóng xuống hồ. */
 export const SHADOW_LAYER = 1;
 
 /** Mọi shader dùng chung đúng các object này nên chỉ cần cập nhật một lần mỗi khung hình. */
@@ -45,18 +47,37 @@ export const shared = {
   uShadowTexel: { value: 1 / 2048 },
   /** Bề rộng một điểm ảnh bóng, tính theo ô đất */
   uShadowGrain: { value: 0.05 },
+  uDepthOnly: { value: 0 },
   /** Mỗi ô: lửa đang cháy, tro còn lại, độ dày băng */
   uScars: { value: scarTexture },
   uRain: { value: 0 },
   uSnowfall: { value: 0 },
   uWind: { value: 0.25 },
   uWindDir: { value: new THREE.Vector2(0.87, 0.49) },
+  /** Thời điểm trong năm: 0 = đầu xuân, 1 = đầu hạ, 4 = hết đông */
+  uYear: { value: 0 },
+  /** Lượng mây 0..1 và màu trời, cho mặt nước soi */
+  uCloud: { value: 0 },
+  uBackdrop: { value: background },
+  /** Quãng đường gió đã thổi: luồng gió giật trên mặt hồ và bóng mây trôi theo số này */
+  uDrift: { value: new THREE.Vector2() },
+  /** Ảnh soi bóng, và ma trận từ tọa độ thung lũng sang tọa độ ảnh đó */
+  uMirror: { value: null as THREE.Texture | null },
+  uMirrorMatrix: { value: new THREE.Matrix4() },
+  uMirrorOn: { value: 0 },
   /** Mực hồ so với bình thường, theo đơn vị cảnh */
   uLake: { value: 0 },
+  /** Mực sông, và độ đục do đất đá nước cuốn theo */
+  uRiver: { value: 0 },
+  uMud: { value: 0 },
+  /** Sương nằm sát đất: độ dày và màu */
+  uMist: { value: 0 },
+  uMistColor: { value: new THREE.Color() },
 };
 
 /** Phần thời tiết ảnh hưởng tới ánh sáng; Environment kéo dần các số này theo mô phỏng. */
-export const sky = { cloud: 0, heat: 0, flash: 0 };
+/** frame: số thứ tự khung hình, để bóng đổ và bóng soi thay phiên nhau vẽ lại */
+export const sky = { cloud: 0, heat: 0, flash: 0, frame: 0 };
 let lastFlash = -10;
 const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -69,19 +90,21 @@ export function strikeFlash() {
 }
 
 /** Kéo thời tiết đang vẽ về phía thời tiết trong mô phỏng, để tua mùa cũng không bị giật. */
-export function easeWeather(to: { rain: number; snow: number; cloud: number; wind: number; angle: number; heat: number; lake: number }, dt: number) {
+export function easeWeather(to: { rain: number; snow: number; cloud: number; wind: number; angle: number; heat: number; lake: number; river: number; fog: number }, dt: number) {
   const ease = 1 - Math.exp(-dt * 3);
   const pull = (from: number, goal: number) => from + (goal - from) * ease;
   shared.uRain.value = pull(shared.uRain.value, to.rain);
   shared.uSnowfall.value = pull(shared.uSnowfall.value, to.snow);
   shared.uWind.value = pull(shared.uWind.value, to.wind);
   shared.uWindDir.value.set(Math.cos(to.angle), Math.sin(to.angle));
-  shared.uLake.value = pull(shared.uLake.value, to.lake * 0.6);
+  shared.uLake.value = pull(shared.uLake.value, to.lake * (to.lake > 0 ? 0.42 : 0.6));
+  shared.uRiver.value = pull(shared.uRiver.value, to.river * (to.river > 0 ? 0.22 : 0.33));
+  shared.uMud.value = pull(shared.uMud.value, Math.max(0, to.river));
+  shared.uMist.value = pull(shared.uMist.value, to.fog);
   sky.cloud = pull(sky.cloud, to.cloud);
   sky.heat = pull(sky.heat, to.heat);
   sky.flash *= Math.exp(-dt * 7);
 }
-export const background = new THREE.Color();
 const scattered = new THREE.Color();
 
 const palette = (...hex: string[]) => hex.map((h) => new THREE.Color(h));
@@ -122,7 +145,13 @@ const LOOKS: Record<Biome, Look> = {
     blade: 0.8,
   },
 };
-const FOLIAGE = [0.85, 1, 0.9, 0.38];
+/** Độ sum suê ở đầu và giữa mỗi mùa: xuân đâm chồi, hạ xanh kín, thu rụng dần, đông trơ cành */
+const FOLIAGE = [0.42, 0.78, 0.96, 1, 1, 0.94, 0.62, 0.38];
+function foliageAt(season: number) {
+  const at = (season * 2) % 8;
+  const k = Math.floor(at);
+  return THREE.MathUtils.lerp(FOLIAGE[k], FOLIAGE[(k + 1) % 8], at - k);
+}
 const DAY_SKY = new THREE.Color('#b9d5dc');
 const DUSK_SKY = new THREE.Color('#d99a78');
 const NIGHT_SKY = new THREE.Color('#16233a');
@@ -146,17 +175,23 @@ export function seasonLook(biome: Biome, day: number, grass: THREE.Color, leaf: 
   const blend = smooth(0.72, 1, part);
   grass.lerpColors(look.grass[from], look.grass[to], blend);
   leaf.lerpColors(look.leaf[from], look.leaf[to], blend);
-  return { snow: snowCover(BIOMES[biome].cover, day), foliage: THREE.MathUtils.lerp(FOLIAGE[from], FOLIAGE[to], blend) };
+  return { snow: snowCover(BIOMES[biome].cover, day), foliage: foliageAt(s) };
 }
 
 export function updateAtmosphere(biome: Biome, tick: number, seconds: number) {
   const day = tick / TICKS_PER_DAY;
+  sky.frame++;
+  // Cộng dồn chứ không nhân gió với thời gian, nếu không gió đổi là cả mặt hồ nhảy chỗ.
+  const passed = Math.min(0.1, Math.max(0, seconds - shared.uTime.value));
+  shared.uDrift.value.addScaledVector(shared.uWindDir.value, passed * (0.3 + shared.uWind.value * 3));
+  shared.uCloud.value = sky.cloud;
   shared.uTime.value = seconds;
 
   const { shallow, deep, blade } = LOOKS[biome];
   const { snow, foliage } = seasonLook(biome, day, shared.uGrassColor.value, shared.uLeafColor.value);
   shared.uSnow.value = snow;
   shared.uFoliage.value = foliage;
+  shared.uYear.value = (day / DAYS_PER_SEASON) % 4;
   shared.uSnowline.value = BIOMES[biome].snowline * 21;
   shared.uAlpine.value = biome === 'snow' ? 1 : 0;
   shared.uShallow.value.setRGB(...shallow);
@@ -184,6 +219,7 @@ export function updateAtmosphere(biome: Biome, tick: number, seconds: number) {
   // Phần nắng đã tắt được trả lại dưới dạng ánh trời tản, để cảnh không tối sầm lúc giao thời.
   shared.uSkyColor.value.add(scattered.copy(shared.uSunColor.value).multiplyScalar((1 - aboveHorizon) * 0.45));
   shared.uSunColor.value.multiplyScalar(aboveHorizon);
+  shared.uMistColor.value.copy(background).multiplyScalar(0.8).addScalar(0.04 * light + 0.012).add(scattered.copy(shared.uSunColor.value).multiplyScalar(0.12));
   if (sky.flash > 0.01) {
     background.add(scattered.copy(FLASH).multiplyScalar(sky.flash * 0.35));
     shared.uSkyColor.value.add(scattered.copy(FLASH).multiplyScalar(sky.flash * 0.7));

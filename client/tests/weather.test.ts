@@ -49,7 +49,7 @@ describe('thời tiết', () => {
     expect(lost[1]).toBeGreaterThan(lost[0] * 1.5);
     expect(dry.weather.lake).toBeLessThan(-0.5);
     expect(moisture(wet, Zone.Meadow)).toBeGreaterThan(before[1]);
-  });
+  }, 20_000);
 
   it('bão thì thú trú; hạn thì tìm về nước', () => {
     const seen = (kind: Sky, days: number, intent: string) => {

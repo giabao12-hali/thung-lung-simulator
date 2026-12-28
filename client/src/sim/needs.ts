@@ -35,7 +35,7 @@ function grassAround(w: World, tile: number) {
 
 /** Đang đi loanh quanh mà phía trước có chỗ cạn: thú ăn cỏ sang nếu bờ kia nhiều cỏ hơn, thú săn sang để dò mồi. */
 function seekFord(w: World, a: Animal): boolean {
-  if (w.weather.rain > RIVER.tooHigh) return false;
+  if (w.weather.river > RIVER.tooHigh) return false;
   for (const ford of w.terrain.fords) {
     const at = centre(ford);
     if (distance(a, at) > RIVER.scout) continue;

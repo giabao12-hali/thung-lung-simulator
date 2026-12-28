@@ -3,7 +3,9 @@ import type { Zone } from '../sim/habits';
 import type { ValleyInfo } from './storage';
 import type { Life, Relative } from '../sim/lineage';
 import type { Activity, SkipTo } from '../sim/activities';
-import type { ChronicleEntry, DeathCause, FireCause, Food, Intent, Reason, Sample, Sky, Species, State, Weather } from '../sim/types';
+import type { Aim } from '../sim/powers';
+import type { Power } from '../sim/powerlist';
+import type { ChronicleEntry, DeathCause, FireCause, Food, Intent, Miracle, Reason, Sample, Sky, Species, State, Weather } from '../sim/types';
 
 /** Mỗi con vật chiếm ANIMAL_STRIDE số trong `animals`: id, loài (thứ tự trong ALL_SPECIES), x, y, hướng, trạng thái, cỡ, hươu: có gạc, diệc: đang bay (0/1), cáo tuyết: cú nhảy đang tới đâu (0..1) */
 export const ANIMAL_STRIDE = 8;
@@ -31,11 +33,15 @@ export type ToWorker =
   | { type: 'rename'; id: number; name: string }
   | { type: 'love'; id: number; loved: boolean }
   | { type: 'skip'; to: SkipTo }
-  /** Đổi thời tiết ngay, đốt một góc rừng, hoặc đóng băng hồ */
-  | { type: 'weather'; kind: Sky | 'fire' | 'ice' };
+  /** Dùng một quyền năng ở bản đồ đang xem */
+  | { type: 'cast'; power: Power; aim: Aim }
+  /** Đổi thời tiết ngay, đốt một góc rừng, đóng băng hồ, hoặc gọi sương */
+  | { type: 'weather'; kind: Sky | 'fire' | 'ice' | 'fog' };
 
 /** Thời tiết gửi kèm mỗi khung hình */
-export type WeatherFrame = Pick<Weather, 'cause' | 'brewing' | 'temp' | 'humid' | 'dryDays' | 'risk' | 'kind' | 'rain' | 'snow' | 'cloud' | 'wind' | 'angle' | 'heat' | 'lake' | 'bolt'> & {
+export type WeatherFrame = Pick<Weather, 'cause' | 'brewing' | 'temp' | 'humid' | 'dryDays' | 'risk' | 'kind' | 'rain' | 'snow' | 'cloud' | 'wind' | 'angle' | 'heat' | 'lake' | 'river' | 'pack' | 'flood' | 'fog' | 'bolt' | 'pressure'> & {
+  /** Sương này do gọi từ bảng Debug */
+  fogCalled: boolean;
   /** Số ô đang cháy và một ô trong số đó */
   burning: number;
   fireCause: FireCause;
@@ -120,9 +126,11 @@ export type FromWorker =
   /** fresh: thế giới vừa tạo */
   | { type: 'world'; fresh: boolean; biome: Biome; seed: number; height: Float32Array; waterLevel: number; land: Int32Array; zone: Uint8Array; river: Uint8Array; riverTop: Float32Array; downstream: Int32Array; fold: number | null }
   /** hunt: id con đầu đàn của cuộc săn đang diễn ra, 0 = không có */
-  | { type: 'frame'; tick: number; animals: Float32Array; hunt: number; /** Cuộc săn đó nhắm vào loài nào */ quarry: Species | null; weather: WeatherFrame; flock: FlockFrame | null; /** Xác mồi trên núi tuyết: x, y, phần thịt còn lại */ carrion: number[] }
+  | { type: 'frame'; tick: number; animals: Float32Array; hunt: number; /** Cuộc săn đó nhắm vào loài nào */ quarry: Species | null; weather: WeatherFrame; flock: FlockFrame | null; /** Xác mồi trên núi tuyết: x, y, phần thịt còn lại */ carrion: number[]; spirit: number; /** Linh Khí thêm được mỗi ngày */ spiritPerDay: number; miracles: Miracle[] }
   /** RGBA mỗi ô: cỏ, cây, độ ẩm, hang */
   | { type: 'fields'; data: Uint8Array; /** Bốn số mỗi ô: lửa, tro, băng, bỏ trống */ scars: Uint8Array }
+  /** Trả lời cho 'cast'; refused = lý do không dùng được */
+  | { type: 'cast'; power: Power; x: number; y: number; /** Con vật vừa được chữa lành */ id: number | null; refused: string | null }
   /** Chỗ vừa châm lửa, để camera tới xem */
   | { type: 'spot'; x: number; y: number }
   | { type: 'detail'; detail: AnimalDetail }

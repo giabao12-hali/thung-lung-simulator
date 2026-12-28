@@ -1,8 +1,11 @@
-import { CLIMATE, SPECIES, WEATHER, ZONES } from './config';
-import { ALL_SPECIES, type Sky, type Species } from './types';
+import { CLIMATE, SPECIES, ZONES } from './config';
+import { ALL_SPECIES, type Species } from './types';
 
 export const ALL_BIOMES = ['forest', 'steppe', 'marsh', 'snow'] as const;
 export type Biome = (typeof ALL_BIOMES)[number];
+
+type Four = readonly [number, number, number, number];
+export const NEVER = Infinity;
 
 /** Những gì làm một bản đồ khác bản đồ kia. Luật chơi còn lại dùng chung ở config.ts. */
 export interface BiomeSettings {
@@ -35,7 +38,15 @@ export interface BiomeSettings {
   /** Phần đất phủ tuyết theo mùa; cao hơn `snowline` (cùng thang với highlandFrom) thì có tuyết quanh năm */
   cover: readonly [number, number, number, number];
   snowline: number;
-  odds: readonly Record<Sky, number>[];
+  /** Chỗ của bản đồ trên vùng chung (km, x về đông, y về nam) */
+  geo: { x: number; y: number };
+  /** Vùng phải mang tới bao nhiêu mây mưa thì ở đây mới mưa (tuyết), và bao nhiêu thì thành bão, theo mùa; NEVER = không bao giờ */
+  rainAt: Four;
+  stormAt: Four;
+  /** Áp cao nóng khô mạnh chừng nào thì thành hạn */
+  droughtAt: Four;
+  /** Mỗi ngày hè, khả năng có giông nhiệt lúc chiều */
+  heatStorm: number;
   start: Record<Species, number>;
 }
 
@@ -63,7 +74,11 @@ export const BIOMES: Record<Biome, BiomeSettings> = {
     temp: CLIMATE.temp,
     cover: [0, 0, 0, 1],
     snowline: 13.5 / 21,
-    odds: WEATHER.odds,
+    geo: { x: 640, y: 230 },
+    rainAt: [8.5, 9, 10.3, 7.7],
+    stormAt: [21.5, 20, 23, NEVER],
+    droughtAt: [NEVER, 8, 10, NEVER],
+    heatStorm: 0.12,
     start: { rabbit: SPECIES.rabbit.start, fox: SPECIES.fox.start, deer: SPECIES.deer.start, wolf: SPECIES.wolf.start, sheep: 0, dog: 0, frog: 0, heron: 0, buffalo: 0, goat: 0 },
   },
   steppe: {
@@ -86,15 +101,14 @@ export const BIOMES: Record<Biome, BiomeSettings> = {
     seedling: 0.45,
     grass: 1.15,
     damp: 0.02,
-    temp: [13, 28, 11, -10],
+    temp: [13, 28, 11, -11],
     cover: [0, 0, 0, 0.85],
     snowline: 9,
-    odds: [
-      { clear: 6, rain: 4, storm: 1, drought: 0, snow: 0 },
-      { clear: 5, rain: 1.8, storm: 1.6, drought: 1, snow: 0 },
-      { clear: 6, rain: 3, storm: 0.8, drought: 0.2, snow: 0 },
-      { clear: 6, rain: 0, storm: 0, drought: 0, snow: 4 },
-    ],
+    geo: { x: 270, y: 560 },
+    rainAt: [10, 7.5, 9.5, 8.3],
+    stormAt: [19.5, 15, 18, NEVER],
+    droughtAt: [NEVER, 7, 12, NEVER],
+    heatStorm: 0.14,
     start: { rabbit: 100, fox: 10, deer: 50, wolf: 7, sheep: 24, dog: 3, frog: 0, heron: 0, buffalo: 0, goat: 0 },
   },
   marsh: {
@@ -117,15 +131,14 @@ export const BIOMES: Record<Biome, BiomeSettings> = {
     seedling: 1,
     grass: 1.1,
     damp: 0.12,
-    temp: [18, 27, 17, 1],
+    temp: [17, 26.4, 16, -0.4],
     cover: [0, 0, 0, 0.2],
     snowline: 9,
-    odds: [
-      { clear: 4, rain: 6, storm: 1.2, drought: 0, snow: 0 },
-      { clear: 4, rain: 5, storm: 2.5, drought: 0.3, snow: 0 },
-      { clear: 4, rain: 6, storm: 1.2, drought: 0.05, snow: 0 },
-      { clear: 6, rain: 0, storm: 0, drought: 0, snow: 1.5 },
-    ],
+    geo: { x: 720, y: 590 },
+    rainAt: [7.2, 7, 9.8, 14],
+    stormAt: [20.5, 24, 28, NEVER],
+    droughtAt: [NEVER, 15, 15, NEVER],
+    heatStorm: 0.2,
     start: { rabbit: 80, fox: 9, deer: 36, wolf: 6, sheep: 0, dog: 0, frog: 70, heron: 7, buffalo: 14, goat: 0 },
   },
   snow: {
@@ -148,15 +161,14 @@ export const BIOMES: Record<Biome, BiomeSettings> = {
     seedling: 0.9,
     grass: 1.1,
     damp: 0.05,
-    temp: [6, 15, 4, -13],
+    temp: [7, 15.3, 4.6, -12.4],
     cover: [0.5, 0, 0.35, 1],
     snowline: 7 / 21,
-    odds: [
-      { clear: 5, rain: 2.5, storm: 0.5, drought: 0, snow: 2.5 },
-      { clear: 6, rain: 3, storm: 1, drought: 0, snow: 0 },
-      { clear: 5, rain: 2, storm: 0.4, drought: 0, snow: 3 },
-      { clear: 4, rain: 0, storm: 0, drought: 0, snow: 7 },
-    ],
+    geo: { x: 230, y: 180 },
+    rainAt: [4.6, 6.8, 3.4, 2.8],
+    stormAt: [23, 19, 21.5, NEVER],
+    droughtAt: [NEVER, NEVER, NEVER, NEVER],
+    heatStorm: 0.05,
     start: { rabbit: 90, fox: 9, deer: 40, wolf: 6, sheep: 0, dog: 0, frog: 0, heron: 0, buffalo: 0, goat: 16 },
   },
 };

@@ -51,6 +51,8 @@ client/src/
     animals.ts      Vòng đời: đói, khát, già, sinh con; gọi bộ não của từng loài
     obstacles.ts    Vật cản đặc: thân cây, hàng rào, vách lán, máng, đống cỏ; đường vòng qua cổng; các con vật không chồng lên nhau
     hunters.ts      Bộ não sói và cáo: chấm điểm con mồi, vây, rình, rượt
+    powerlist.ts    Danh sách quyền năng: giá, tầm, mô tả
+    powers.ts       Linh Khí và tác động của từng quyền năng
     alpine.ts       Núi tuyết: vách đá, dê núi, lông đổi màu, thỏ vùi tuyết, cáo ăn phần mồi của sói
     grazers.ts      Bộ não hươu và thỏ: canh gác, báo động, chạy trốn, tìm chỗ ăn
     needs.ts        Nhu cầu chung: ăn, uống, chuyển vùng, tìm bạn đời
@@ -60,8 +62,10 @@ client/src/
   scene/    React Three Fiber và GLSL: địa hình, nước, cỏ, cây, động vật, ánh sáng, bóng đổ
   ui/       Bảng thông tin
 client/scripts/models.py   Tải và gói model động vật thành src/scene/animals.bin
+client/scripts/trees.py    Gói model cây thành src/scene/trees.bin và leaves.png
+client/scripts/details.py  Gói đá, bụi cây, hoa, nấm, lau sậy thành src/scene/details.bin
 client/tests/     Test cân bằng và test tính đúng đắn
-client/scripts/   sweep.ts: dò nhiều bộ tham số cùng lúc; flock.ts: đo đàn cừu, chó và sói ở thảo nguyên; marsh.ts: đo bùn, ếch, diệc và trâu ở đầm lầy; alpine.ts: đo thỏ tuyết, cáo tuyết, dê ở núi tuyết; solid.ts: đếm lần xuyên rào, lọt vào thân cây, kẹt đường; spin.ts: tìm con vật kẹt xoay vòng; hunts.ts: đo chiến thuật săn; seasons.ts: ai ở vùng nào, ăn gì, chết vì sao theo mùa; weather.ts: đo thời tiết, độ ẩm, các đám cháy
+client/scripts/   sweep.ts: dò nhiều bộ tham số cùng lúc; flock.ts: đo đàn cừu, chó và sói ở thảo nguyên; marsh.ts: đo bùn, ếch, diệc và trâu ở đầm lầy; alpine.ts: đo thỏ tuyết, cáo tuyết, dê ở núi tuyết; solid.ts: đếm lần xuyên rào, lọt vào thân cây, kẹt đường; spin.ts: tìm con vật kẹt xoay vòng; hunts.ts: đo chiến thuật săn; seasons.ts: ai ở vùng nào, ăn gì, chết vì sao theo mùa; weather.ts: đo thời tiết, độ ẩm, các đám cháy; water.ts: đo mực sông, mực hồ, sương và số con từng loài; region.ts: đo khí hậu theo mùa của bốn bản đồ
 ```
 
 Luồng dữ liệu: worker gửi vị trí động vật 10 lần/giây và một texture 96×96 (cỏ, cây, độ ẩm, hang)
@@ -106,15 +110,60 @@ Chỉnh ở `config.ts`: `STALK` (rình, vây), `ALARM` (canh gác, trí nhớ v
 
 Vì sao trời đổi (bấm **Vì sao?** trên màn hình để xem số đo lúc đó):
 
-- **Bão:** hoặc nắng nung không khí ẩm cả ngày rồi trút xuống buổi chiều (giông nhiệt), hoặc khối khí lạnh đâm vào khí ấm ẩm.
-- **Mưa, tuyết:** hơi nước bốc từ hồ và đất ẩm. Đất càng khô càng ít hơi nước, nên hạn dễ kéo theo hạn.
+- **Bão:** hoặc nắng nung không khí ẩm cả ngày rồi trút xuống buổi chiều (giông nhiệt), hoặc một vùng áp thấp hay bão biển đi ngang qua.
+- **Mưa, tuyết:** áp thấp hút không khí ẩm lên cao rồi trút xuống. **Hạn** thì do áp cao nằm lì một chỗ.
 - **Cháy:** cần mồi (lá rụng mùa thu, cỏ úa, cây), đất khô và nguồn lửa. Nguồn lửa là sét, hoặc thân cây bị sét đánh âm ỉ 1–4 ngày rồi bùng lên.
 
 Hồ mùa đông: băng dày dần từ bờ ra giữa. Hươu và sói phá được băng mỏng, con khác tìm mạch nước ấm hoặc ăn tuyết (tốn sức). Đi được trên băng dày, nhưng hươu trượt nhiều nhất và băng mỏng có thể sụt.
 
-Sông chắn đường, con vật chỉ qua được ở các chỗ cạn (lội chậm, mưa to thì chờ). Nước chảy nên sông đóng băng chậm hơn hồ, còn chỗ cạn thì không đóng băng.
+Sông chắn đường, con vật chỉ qua được ở các chỗ cạn (lội chậm, sông dâng cao thì chờ). Nước chảy nên sông đóng băng chậm hơn hồ, còn chỗ cạn thì không đóng băng.
 
-Chỉnh ở `config.ts`: `RIVER` (sông), `CLIMATE` (nhiệt độ), `ICE` (băng), `WEATHER.odds` (tần suất theo mùa), `WEATHER.days` (độ dài), `FIRE` (tốc độ lan, cỡ đám cháy).
+Chỉnh ở `config.ts`: `RIVER` (sông), `CLIMATE` (nhiệt độ), `ICE` (băng), `FIRE` (tốc độ lan, cỡ đám cháy). Ngưỡng mưa, bão, hạn theo mùa của từng bản đồ là `rainAt`, `stormAt`, `droughtAt` trong `biomes.ts`.
+
+## Áp suất và bản đồ vùng
+
+Bốn bản đồ nằm chung một vùng 1000 × 760 km, biển ở phía đông. Áp thấp, áp cao, khối khí lạnh và bão biển trôi qua vùng này, nên một cơn bão tới đầm lầy trước rồi mới tới thung lũng rừng. Bấm **Bản đồ vùng** ở góc trên bên trái để xem, bấm **Vì sao?** để xem áp suất và dự báo một ngày tới.
+
+- Nằm ở `client/src/sim/region.ts`, chỉnh ở `REGION` trong `config.ts`; vị trí từng bản đồ là `geo` trong `biomes.ts`.
+- Mọi thứ tính thẳng từ hạt giống và ngày, nên không cần lưu thêm gì và bốn bản đồ luôn thấy cùng một cơn bão.
+- Giông nhiệt mùa hè nổ ra tại chỗ nên không có trong dự báo. Thời tiết gọi từ bảng Debug hay bằng Linh Khí cũng chỉ ở một bản đồ, không hiện trên bản đồ vùng.
+
+## Vòng nước và sương mù
+
+Nằm ở `client/src/sim/water.ts`, chỉnh ở `WATER` và `FOG` trong `config.ts`.
+
+- **Mưa** đọng trên sườn dốc rồi chảy dần xuống sông, sông mới đổ đầy hồ. Vì vậy sông đạt đỉnh sau khi mưa tạnh, hồ dâng sau sông. Đất càng no nước thì mưa trôi đi càng nhiều.
+- **Tuyết** đọng lại suốt mùa đông, trời ấm lên thì tan và làm sông dâng dù không mưa.
+- **Nước lớn**: không con nào dám sang sông cho tới khi sông rút, kể cả khi trời đã tạnh.
+- **Sương mù** đọng ở chỗ thấp lúc gần sáng, khi không khí ẩm, trời quang và lặng gió; nắng lên thì tan. Hay gặp nhất vào mùa thu và ở đầm lầy. Thú săn và con mồi đều khó thấy nhau hơn.
+
+## Mặt nước
+
+Mặt nước đọc gió, mưa, mây và băng từ mô phỏng, nhưng chỉ là phần vẽ, không ảnh hưởng ngược lại:
+
+- **Sóng** chạy theo hướng gió, gió giật thành từng luồng; bão thì có sóng bạc đầu. Mười đợt sóng có hướng cố định, gió chỉ quyết định đợt nào nổi lên.
+- **Cửa sông** đẩy một dòng nước lan ra hồ (`lakeCurrent` trong `Terrain.tsx`); sông dâng thì dòng đó đục.
+- **Soi bóng** núi, cây và con vật bằng một ảnh nhỏ vẽ từ dưới mặt hồ lên (`Reflection.tsx`), chia khung hình với bóng đổ để nhẹ máy. Cỏ và hoa không soi bóng. Mặt sông dốc nên chỉ soi trời và mây.
+
+## Cây lớn lên
+
+Mầm mọc quanh cây lớn hoặc trên tro sau cháy, và cần khoảng một năm rưỡi trong game để trưởng thành. Cây lớn nhanh vào xuân và hạ, chậm lại vào thu, ngừng hẳn vào đông; đất khô hoặc cằn thì chậm hơn. Hươu có thể ăn trụi cây non, còn cây già thì đổ và nhường chỗ cho cỏ. Tốc độ lớn nằm ở `treeGrowth` và `treeSeason` trong `VEG` (`config.ts`).
+
+## Linh Khí và quyền năng
+
+Nút **Linh Khí** mở bảng quyền năng. Chọn một cái rồi bấm vào chỗ muốn dùng trên bản đồ; Esc hoặc **Thôi** để bỏ.
+
+| | Giá | Tác động |
+|---|---|---|
+| **Mưa lành** | 15 | Mưa nửa ngày tại một chỗ, đất ẩm lại, lửa tắt; trời dưới 0 độ thì không dùng được |
+| **Gieo mầm** | 20 | Cỏ dày lên ngay, thêm vài cây non |
+| **Chữa lành** | 8 | Một con vật no và hết khát |
+| **Kết giới** | 25 | Hai ngày không con mồi nào trong vòng bị săn |
+| **Gọi đàn** | 35 | Một đàn nhỏ của loài đã chọn; loài đang đông thì không gọi thêm được |
+| **Gọi sét** | 12 | Chỗ khô có cây cỏ thì bốc cháy, trừ mùa đông |
+| **Sao băng** | 50 | San phẳng tâm, đốt vành ngoài, để lại tro màu mỡ |
+
+Mỗi bản đồ có Linh Khí riêng, tối đa 100, mỗi ngày thêm từ 2 tới 8 tùy số loài còn sống và độ phủ cỏ. Giá và tầm ở `powerlist.ts`, các số còn lại ở `SPIRIT` trong `config.ts`.
 
 ## Bảng Debug
 
@@ -140,6 +189,12 @@ Theo giấy phép [CC-BY 3.0](https://creativecommons.org/licenses/by/3.0/):
 - Diệc bay: ["Flying Stork"](https://poly.pizza/m/iO3aMS7KK8) của Google Data Arts Team, tô lại màu
 
 CC0, của Quaternius: [cáo](https://poly.pizza/m/Bc97C66HKi), [hươu cái](https://poly.pizza/m/T6Cs7tmMHJ), [hươu đực](https://poly.pizza/m/tQdzbZ1Cmw), [sói](https://poly.pizza/m/P1gU3Qkr9r), [cừu](https://poly.pizza/m/C39AUXUUes) (thêm bước chân), [chó](https://poly.pizza/m/wcWiuEqwzq), [trâu](https://poly.pizza/m/a8PIIYwF7r) (thay sừng).
+
+## Model cây
+
+Cây lấy từ [Stylized Nature MegaKit](https://quaternius.com/packs/stylizednaturemegakit.html) của Quaternius (CC0): bốn cây lá rộng, ba cây thông, hai cây vặn và hai cây khô. `client/scripts/trees.py` rút gọn thân cành, tách lá thành từng tấm rời và làm thêm bản nhìn xa; cách chạy ghi ở đầu file. Tỉ lệ các loài trên từng bản đồ nằm ở bảng `MIX` trong `client/src/scene/trees.ts`.
+
+Đá, bụi cây, hoa, dương xỉ, nấm và lau sậy cũng từ bộ này. Chúng chỉ là hình vẽ, không cản đường và không ảnh hưởng tới mô phỏng, nên đá tảng chỉ đặt dưới nước, còn trên cạn chỉ có đá thấp bước qua được. Hoa nở từ xuân tới hạ ở chỗ cỏ đủ dày và mất khi bị gặm trụi; nấm mọc cạnh gốc cây vào mùa thu; bụi cây đổi màu theo mùa. Số lượng trên từng bản đồ ở bảng `AMOUNT`, mùa của từng loại ở bảng `KINDS` trong `client/src/scene/Details.tsx`.
 
 ## Muốn chỉnh thử
 

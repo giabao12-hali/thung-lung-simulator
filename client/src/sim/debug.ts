@@ -1,0 +1,187 @@
+import type { Activity, SkipTo } from './activities';
+import { Index, distance, isAdult, landBetween, setTarget, type HunterAnimal } from './body';
+import { dayOf, hourFraction, seasonOf } from './calendar';
+import { DAYS_PER_YEAR, SIZE, TICKS_PER_DAY } from './config';
+import { onIce } from './ice';
+import { judgeDeer, judgeRabbit, organisePacks, packOf } from './hunters';
+import { tileAt } from './terrain';
+import { State, type Animal, type Species, type World } from './types';
+
+/** Thời gian mang thai còn lại khi bấm "Tạo", đủ để camera kịp tới nơi */
+const BIRTH_IN = 0.3;
+
+const expecting = (species: Species) => (_: World, a: Animal) => a.species === species && a.pregnant > 0;
+const DOING: Record<Activity, (w: World, a: Animal) => boolean> = {
+  packHunt: (w, a) => a.species === 'wolf' && w.hunts.some((h) => h.leader === a.id),
+  foxHunt: (_, a) => a.species === 'fox' && (a.state === State.Stalk || a.state === State.Hunt),
+  foxWait: (_, a) => a.intent === 'wait',
+  sentinel: (_, a) => a.intent === 'sentinel',
+  herdFlee: (_, a) => a.intent === 'herdflee',
+  guard: (_, a) => a.intent === 'guard',
+  freeze: (_, a) => a.intent === 'freeze',
+  burrow: (_, a) => a.species === 'rabbit' && a.state === State.Flee && a.intent !== 'fire',
+  rabbitBirth: expecting('rabbit'),
+  foxBirth: expecting('fox'),
+  deerBirth: expecting('deer'),
+  wolfBirth: expecting('wolf'),
+  mate: (_, a) => a.state === State.Mate,
+  drink: (_, a) => a.state === State.Drink,
+  fleeFire: (_, a) => a.intent === 'fire',
+  shelter: (_, a) => a.intent === 'shelter',
+  ford: (w, a) => a.intent === 'ford' || a.intent === 'wade' || w.terrain.river[tileAt(a.x, a.y)] === 2,
+  openWater: (_, a) => a.intent === 'openwater',
+  breakIce: (_, a) => a.intent === 'breakice',
+  eatSnow: (_, a) => a.intent === 'snow',
+  onIce,
+  warm: (_, a) => a.intent === 'warm' || a.intent === 'huddle',
+  waterhole: (_, a) => a.intent === 'waterhole',
+  travel: (_, a) => a.state === State.Travel && a.intent !== 'follow',
+};
+
+export const countActivity = (w: World, activity: Activity) => w.animals.filter((a) => DOING[activity](w, a)).length;
+
+/** Con kế tiếp đang làm việc này; bấm nhiều lần thì lần lượt qua từng con. */
+export function findActivity(w: World, activity: Activity, after: number): number | null {
+  const ids = w.animals.filter((a) => DOING[activity](w, a)).map((a) => a.id).sort((a, b) => a - b);
+  // Sắp sinh thì con gần ngày nhất đáng xem nhất.
+  if (activity.endsWith('Birth')) {
+    const due = new Map(w.animals.map((a) => [a.id, a.pregnant]));
+    ids.sort((a, b) => due.get(a)! - due.get(b)!);
+    return ids[(ids.indexOf(after) + 1) % ids.length] ?? null;
+  }
+  return ids.find((id) => id > after) ?? ids[0] ?? null;
+}
+
+/** Bắt một hoạt động xảy ra ngay. Trả về id con vật nên xem, hoặc null nếu thiếu loài cần thiết. */
+export function forceActivity(w: World, activity: Activity): number | null {
+  const index = new Index();
+  index.rebuild(w.animals);
+  if (activity === 'packHunt') return forcePackHunt(w, index)?.leader ?? null;
+  if (activity === 'herdFlee') {
+    const hunt = forcePackHunt(w, index);
+    if (hunt) hunt.phase = 'chase';
+    return hunt?.prey ?? null;
+  }
+  if (activity === 'foxHunt') return forceFox(w, index, false)?.fox ?? null;
+  if (activity === 'burrow') return forceFox(w, index, true)?.rabbit ?? null;
+  if (activity === 'rabbitBirth') return forceBirth(w, 'rabbit');
+  if (activity === 'foxBirth') return forceBirth(w, 'fox');
+  if (activity === 'deerBirth') return forceBirth(w, 'deer');
+  if (activity === 'wolfBirth') return forceBirth(w, 'wolf');
+  return null;
+}
+
+const closest = <T extends Animal>(list: T[], to: { x: number; y: number }) =>
+  list.reduce<T | null>((best, a) => (!best || distance(a, to) < distance(best, to) ? a : best), null);
+
+/** Chỗ đất gần con vật nhất, cách con mồi trong khoảng cho trước và nhìn thẳng thấy nó. */
+function spotNear(w: World, a: Animal, prey: Animal, min: number, max: number) {
+  let best: { x: number; y: number } | null = null;
+  for (const i of w.terrain.land) {
+    const at = { x: (i % SIZE) + 0.5, y: Math.floor(i / SIZE) + 0.5 };
+    const d = distance(at, prey);
+    if (d < min || d > max || at.x < 1 || at.y < 1 || at.x > SIZE - 1 || at.y > SIZE - 1) continue;
+    if ((!best || distance(at, a) < distance(best, a)) && landBetween(w, prey, at)) best = at;
+  }
+  return best;
+}
+
+function wake(a: Animal, x: number, y: number) {
+  a.x = x;
+  a.y = y;
+  a.chase = 0;
+  // Đủ đói để muốn săn, đủ nước để không bỏ dở đi uống.
+  a.energy = Math.min(0.6, Math.max(0.45, a.energy));
+  a.water = Math.max(0.85, a.water);
+  setTarget(a, State.Wander, x, y);
+}
+
+function forcePackHunt(w: World, index: Index) {
+  organisePacks(w, index);
+  const wolves = w.animals.filter((a) => a.species === 'wolf');
+  const sizes = new Map<number, number>();
+  for (const a of wolves) sizes.set(a.leader, (sizes.get(a.leader) ?? 0) + 1);
+  const leader = wolves
+    .filter((a) => a.leader === a.id)
+    .sort((a, b) => sizes.get(b.id)! - sizes.get(a.id)! || a.id - b.id)[0];
+  if (!leader) return null;
+  const running = w.hunts.find((h) => h.leader === leader.id);
+  if (running) return running;
+
+  const season = seasonOf(dayOf(w.tick));
+  const judged = w.animals
+    .filter((a) => a.species === 'deer')
+    .map((d) => judgeDeer(w, d, index, distance(leader, d), season))
+    .sort((a, b) => b.score - a.score);
+  for (const { prey, reasons } of judged) {
+    const near = distance(leader, prey) < 16 && landBetween(w, leader, prey);
+    const spot = near ? leader : spotNear(w, leader, prey, 12, 15);
+    if (!spot) continue;
+    for (const a of packOf(w, leader.id)) {
+      // Bầy ở xa thì đưa cả bầy tới gần, mỗi con lệch nhau một chút.
+      const to = { x: spot.x + w.rng.range(-2, 2), y: spot.y + w.rng.range(-2, 2) };
+      const free = a !== leader && !w.blocked[tileAt(to.x, to.y)] && landBetween(w, prey, to);
+      const at = near ? a : free ? to : spot;
+      wake(a, Math.min(SIZE - 1.01, Math.max(1, at.x)), Math.min(SIZE - 1.01, Math.max(1, at.y)));
+    }
+    const hunt = { leader: leader.id, prey: prey.id, phase: 'encircle' as 'encircle' | 'chase', since: w.tick, reasons };
+    w.hunts.push(hunt);
+    return hunt;
+  }
+  return null;
+}
+
+function forceFox(w: World, index: Index, spooked: boolean) {
+  const foxes = w.animals.filter((a): a is HunterAnimal => a.species === 'fox');
+  const fox = foxes.filter(isAdult).sort((a, b) => b.energy - a.energy || a.id - b.id)[0] ?? foxes[0];
+  if (!fox) return null;
+  // Tránh chỗ có thú săn khác, kẻo nó cướp mất con mồi trước khi kịp xem.
+  const quiet = (a: Animal) =>
+    !index.nearest('wolf', a.x, a.y, 9, () => true) && !index.nearest('fox', a.x, a.y, 7, (b) => b !== fox);
+  const rabbits = w.animals.filter((r) => {
+    const home = w.burrowDist[tileAt(r.x, r.y)];
+    return r.species === 'rabbit' && home >= 2 && home <= 12;
+  });
+  const rabbit = closest(rabbits.filter(quiet), fox) ?? closest(rabbits, fox);
+  if (!rabbit) return null;
+  // Luôn bắt đầu từ đủ xa để xem trọn cảnh rình.
+  const far = distance(fox, rabbit);
+  const ready = !spooked && far > 6 && far < 9 && landBetween(w, fox, rabbit) && quiet(fox);
+  const spot = ready ? fox : spotNear(w, fox, rabbit, spooked ? 5 : 6.5, spooked ? 6.5 : 9);
+  if (!spot) return null;
+  wake(fox, spot.x, spot.y);
+  fox.targetId = rabbit.id;
+  fox.reasons = judgeRabbit(w, rabbit, distance(fox, rabbit)).reasons;
+  fox.since = w.tick;
+  if (spooked) {
+    fox.state = State.Hunt;
+    fox.intent = 'chase';
+    fox.chase = 1;
+  } else setTarget(fox, State.Stalk, rabbit.x, rabbit.y, 'stalk');
+  return { fox: fox.id, rabbit: rabbit.id };
+}
+
+function forceBirth(w: World, species: Species): number | null {
+  const adults = w.animals.filter((a) => a.species === species && a.female && isAdult(a));
+  // Bỏ qua con vừa được cho mang thai ở lần bấm trước, để mỗi lần bấm là một lứa mới.
+  const mother = adults.filter((a) => a.pregnant === 0 || a.pregnant > BIRTH_IN).sort((a, b) => b.energy - a.energy || a.id - b.id)[0];
+  if (!mother) return null;
+  mother.pregnant = BIRTH_IN;
+  mother.energy = Math.max(0.7, mother.energy);
+  mother.water = Math.max(0.6, mother.water);
+  mother.maxAge = Math.max(mother.maxAge, mother.age + 2);
+  return mother.id;
+}
+
+/** Số tick còn lại tới đích của nút tua. */
+export function ticksUntil(w: World, to: SkipTo): number {
+  const day = dayOf(w.tick);
+  if (typeof to === 'string') {
+    const hour = to === 'morning' ? 8 / 24 : 21 / 24;
+    const wait = (((hour - hourFraction(day)) % 1) + 1) % 1;
+    return Math.max(1, Math.round(wait * TICKS_PER_DAY));
+  }
+  const start = (to * DAYS_PER_YEAR) / 4;
+  const wait = (((start - (day % DAYS_PER_YEAR)) % DAYS_PER_YEAR) + DAYS_PER_YEAR) % DAYS_PER_YEAR;
+  return Math.max(1, Math.round((wait || DAYS_PER_YEAR) * TICKS_PER_DAY));
+}

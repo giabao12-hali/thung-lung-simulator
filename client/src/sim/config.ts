@@ -1,0 +1,358 @@
+/** Mọi con số cân bằng nằm ở đây. Sửa xong chạy `npm run balance` để xem hệ quả. */
+export const SIZE = 96;
+export const TILES = SIZE * SIZE;
+
+export const TICKS_PER_SECOND = 20;
+export const TICKS_PER_DAY = 200;
+export const DAYS_PER_SEASON = 6;
+export const DAYS_PER_YEAR = DAYS_PER_SEASON * 4;
+
+/** Thực vật được cập nhật luân phiên: mỗi tick xử lý 1/VEG_SLICES bản đồ. */
+export const VEG_SLICES = 20;
+export const DECIDE_INTERVAL = 6;
+
+export const VEG = {
+  grassGrowth: 0.62,
+  grassSeed: 0.006,
+  /** Theo mùa: xuân, hè, thu, đông */
+  grassSeason: [1.25, 1, 0.55, 0],
+  treeSeason: [1, 1, 0.4, 0],
+  treeGrowth: 0.045,
+  treeSpread: 0.045,
+  /** Đất bốc hơi mỗi ngày theo mùa; phần ẩm thêm vào đến từ mưa, xem WEATHER */
+  evaporation: [0.05, 0.05, 0.04, 0],
+  /** Vùng bốc hơi nhanh chậm: ven hồ, đồng cỏ, rừng, sườn núi mát */
+  evaporationOn: [1, 1, 1, 0.3],
+  /** Tro làm cỏ và cây con mọc lại nhanh hơn, rồi phai đi mỗi ngày */
+  ashGrass: 6,
+  ashSeedling: 0.12,
+  ashFade: 0.12,
+};
+
+export const WEATHER = {
+  /** Trọng số chọn đợt thời tiết kế tiếp theo mùa: xuân, hạ, thu, đông */
+  odds: [
+    { clear: 5, rain: 5, storm: 1, drought: 0, snow: 0 },
+    { clear: 5, rain: 2.5, storm: 1.5, drought: 0.7, snow: 0 },
+    { clear: 5, rain: 4, storm: 1, drought: 0.12, snow: 0 },
+    { clear: 5, rain: 0, storm: 0, drought: 0, snow: 5 },
+  ],
+  /** Mỗi đợt kéo dài bao nhiêu ngày */
+  days: { clear: [0.5, 1.5], rain: [0.3, 0.8], storm: [0.25, 0.5], drought: [2.5, 4.5], snow: [0.4, 1] },
+  /** Độ ẩm thêm mỗi ngày khi mưa hết cỡ, và phần từng vùng giữ lại: ven hồ, đồng cỏ, rừng, sườn núi (nước trôi xuống) */
+  rainPerDay: 0.6,
+  rainKept: [1, 1, 0.85, 0.7],
+  /** Hạn làm khô từng vùng khác nhau: ven hồ nhờ nước ngầm, rừng nhờ bóng cây */
+  droughtPerDay: 0.12,
+  droughtOn: [0.2, 1, 0.7, 1.2],
+  /** Số lần sét đánh mỗi ngày trong bão, và sét khan trong hạn hán */
+  stormStrikes: 7,
+  dryStrikes: 1.2,
+  /** Hạn làm khát nhanh hơn, gió tuyết làm lạnh hơn (độ C) */
+  droughtThirst: 0.35,
+  snowCold: 5,
+  /** Mưa át tiếng động nên con mồi khó phát hiện thú săn, và xóa mùi nên thú săn khó lần ra mồi */
+  rainSight: 0.35,
+  rainScent: 0.5,
+};
+
+export const RIVER = {
+  count: 2,
+  /** Độ cao của nguồn so với mặt hồ, cách rìa bản đồ và cách nhau ít nhất bao nhiêu ô */
+  source: [0.3, 0.75],
+  fromEdge: 7,
+  apart: 34,
+  climbCost: 260,
+  meander: 5,
+  /** Mặt nước thấp hơn mặt đất cũ; lòng sông và chỗ cạn sâu bao nhiêu; bờ cao hơn mặt nước (1 = 21 đơn vị cảnh) */
+  sunk: 0.012,
+  depth: 0.034,
+  fordDepth: 0.006,
+  bank: 0.007,
+  /** Bờ ở chỗ cạn thoai thoải nên nước tràn rộng ra */
+  fordBank: 0.0015,
+  /** Cứ chừng này ô sông thì có một chỗ cạn */
+  fordEvery: 7,
+  fordFromMouth: 4,
+  /** Để ý chỗ cạn trong tầm này; khả năng quyết định sang mỗi lần đổi hướng; cỏ bờ kia phải hơn bờ này chừng nào */
+  scout: 12,
+  crossChance: { rabbit: 0.15, fox: 0.4, deer: 0.5, wolf: 0.4 },
+  greener: 0.04,
+  /** Mưa hơn mức này thì nước lớn, không con nào dám lội */
+  tooHigh: 0.6,
+  /** Tốc độ còn lại khi lội, và phần giảm thêm lúc mưa to nước lớn */
+  wade: { rabbit: 0.55, fox: 0.65, deer: 0.8, wolf: 0.75 },
+  flood: 0.4,
+  /** Nước chảy đóng băng chậm hơn nước hồ */
+  freeze: 0.4,
+};
+
+export const CLIMATE = {
+  /** Nhiệt độ trung bình (°C): xuân, hạ, thu, đông, và mức chênh ngày đêm */
+  temp: [14, 26, 13, -7],
+  dayNight: 5,
+  droughtHeat: 7,
+  /** Khối không khí lạnh làm giảm bao nhiêu độ và kéo dài bao lâu */
+  frontChill: 7,
+  frontDays: 1.2,
+  /** Dưới 5 °C con vật tốn thêm sức giữ ấm: phần thêm ở mỗi độ */
+  coldPerDegree: 0.017,
+  /** Phần cái lạnh còn lại khi nằm dưới hang, khi nằm sát nhau, khi có tán rừng che */
+  inBurrow: 0.3,
+  huddled: 0.5,
+  inForest: 0.8,
+};
+
+export const ICE = {
+  every: 20,
+  /** Độ dày thêm mỗi ngày cho mỗi độ âm, và tan đi cho mỗi độ dương */
+  grow: 0.08,
+  deepSlower: 0.22,
+  melt: 0.05,
+  /** Độ dày 0..1: còn uống được, đi lên được, đi còn lo, thú lớn phá được */
+  open: 0.12,
+  walk: 0.4,
+  uneasy: 0.5,
+  breakable: 0.75,
+  breaking: 0.02,
+  springs: 3,
+  /** Chỉ đi tìm nước còn mở trong chừng này ô, xa hơn thì ăn tuyết */
+  worthWalk: 14,
+  parched: 0.12,
+  snowWater: 0.012,
+  snowEnergy: 0.0008,
+  /** Tốc độ còn lại khi chạy trên băng: móng guốc trượt nhiều nhất */
+  slip: { rabbit: 0.92, fox: 0.95, deer: 0.72, wolf: 0.9 },
+  /** Khả năng băng mỏng nứt mỗi tick, tùy cân nặng */
+  crack: { rabbit: 0, fox: 0.002, deer: 0.012, wolf: 0.006 },
+  coldShock: 0.25,
+  /** Bơi vào bờ được từ xa nhất bao nhiêu ô */
+  swim: 3,
+  huddleBelow: -4,
+};
+
+export const FIRE = {
+  /** Sét đánh vào cây lớn: khả năng lõi cây âm ỉ, và bao lâu sau thì có thể bùng lên */
+  smoulder: 0.5,
+  smoulderDays: [1, 4],
+  /** Lá khô quanh gốc cây chỉ cần chừng này ngày nắng là bén lửa được, dù đất bên dưới còn ẩm */
+  emberDry: 2.5,
+  /** Lá khô, cỏ úa tích lại làm chất đốt: phần thêm mỗi ngày và phần mục đi khi ẩm và ấm */
+  leafFall: [0.02, 0.03, 0.22, 0.02],
+  litterDecay: 0.25,
+  litterFuel: 0.5,
+  /** Lửa leo dốc nhanh hơn, và chậm lại khi không khí ẩm hoặc lạnh về đêm */
+  uphill: 0.7,
+
+  /** Đất ẩm hơn mức này thì không cháy */
+  wetAt: 0.42,
+  ignition: 1.2,
+  every: 4,
+  spread: 0.14,
+  grassTicks: 24,
+  treeTicks: 70,
+  survive: 0.2,
+  /** Đám cháy lớn tối đa bao nhiêu ô (thung lũng có khoảng 7700 ô đất) */
+  size: [250, 1000],
+  worthTelling: 25,
+  fearRadius: 5,
+  /** Sức lực mất mỗi tick khi đứng trong lửa */
+  burn: 0.02,
+};
+
+export const ZONES = {
+  /** Cao hơn mức này (0 = mặt hồ) là sườn núi */
+  highlandFrom: 0.62,
+  shoreWidth: 3,
+  /** Phần đất thấp còn lại dành cho rừng; chỗ khác là đồng cỏ */
+  forestShare: 0.42,
+  /** Tốc độ cỏ mọc ở ven hồ, đồng cỏ, rừng, sườn núi */
+  grass: [1, 1.15, 0.8, 1.6],
+  /** Cơ hội cây con bén rễ */
+  seedling: [0.12, 0.08, 1, 0.12],
+  /** Thú săn mồi chạy trên dốc đá chậm hơn hẳn, nên sườn núi là chỗ lánh nạn của hươu */
+  hunterOnSlope: 0.8,
+  /** Rảo bước khi chuyển vùng, vì một mùa chỉ có vài ngày */
+  travelPace: 1.7,
+  /** Rừng rậm che khuất con mồi */
+  hunterSightInForest: 0.65,
+  /** Tuyết làm hươu chạy chậm khi ra khỏi rừng */
+  deerInSnow: 0.94,
+};
+
+export const FOOD = {
+  /** Quả lớn thêm hoặc rụng đi mỗi ngày: xuân, hạ, thu, đông */
+  fruitPerDay: [-0.3, 0.06, 0.14, -0.12],
+  fruitBite: 0.02,
+  fruitEnergy: 0.45,
+  barkFrom: 0.35,
+  barkEnergy: { rabbit: 0.004, deer: 0.003 },
+  barkDamage: 0.0003,
+  miceEnergy: 0.0011,
+  /** Phần cỏ còn với tới được khi tuyết phủ */
+  grassInSnow: 0.5,
+  grassInSnowyForest: 0.8,
+  maxReserve: 0.6,
+};
+
+export const SPECIES = {
+  rabbit: {
+    walk: 0.045,
+    run: 0.13,
+    vision: 7,
+    energyPerDay: 0.36,
+    thirstPerDay: 0.2,
+    adultAge: 4,
+    maxAge: 52,
+    birthCooldown: 5,
+    gestation: 1.5,
+    litter: [2, 3],
+    /** Ngừng sinh khi quanh đây đã có quá chừng này con trưởng thành; đây là nút chỉnh số thỏ mạnh nhất */
+    crowdRadius: 6,
+    crowdLimit: 6,
+    breedSeasons: [true, true, false, false],
+    start: 110,
+    /** Đầu xuân và đầu thu, nếu còn ít hơn `rescueBelow` con thì có thể có `migrate` con từ ngoài núi tới */
+    rescueBelow: 12,
+    migrate: 14,
+  },
+  fox: {
+    walk: 0.06,
+    run: 0.152,
+    vision: 11,
+    energyPerDay: 0.112,
+    thirstPerDay: 0.16,
+    adultAge: 9,
+    maxAge: 130,
+    birthCooldown: 16,
+    gestation: 2.5,
+    litter: [2, 4],
+    crowdRadius: 14,
+    crowdLimit: 3,
+    breedSeasons: [true, true, false, false],
+    start: 12,
+    rescueBelow: 4,
+    migrate: 5,
+  },
+  deer: {
+    walk: 0.055,
+    run: 0.158,
+    vision: 10,
+    energyPerDay: 0.22,
+    thirstPerDay: 0.18,
+    adultAge: 10,
+    maxAge: 120,
+    birthCooldown: 18,
+    gestation: 3,
+    litter: [1, 2],
+    crowdRadius: 11,
+    crowdLimit: 9,
+    breedSeasons: [true, true, false, false],
+    start: 44,
+    rescueBelow: 8,
+    migrate: 10,
+  },
+  wolf: {
+    walk: 0.065,
+    run: 0.2,
+    vision: 15,
+    energyPerDay: 0.06,
+    thirstPerDay: 0.14,
+    adultAge: 12,
+    maxAge: 150,
+    birthCooldown: 18,
+    gestation: 3,
+    litter: [2, 3],
+    crowdRadius: 22,
+    crowdLimit: 6,
+    breedSeasons: [true, true, false, false],
+    start: 7,
+    rescueBelow: 3,
+    migrate: 4,
+  },
+} as const;
+
+/** Năng lượng thu được từ mỗi đơn vị cỏ; hươu to xác nên cần nhiều cỏ hơn hẳn thỏ. */
+export const GRAZE = {
+  minGrass: 0.1,
+  waterPerGrass: 0.35,
+  rabbit: { bite: 0.012, energyPerGrass: 0.8 },
+  deer: { bite: 0.02, energyPerGrass: 0.3 },
+  /** Hươu ăn trụi cây non thấp hơn mức này, nên quá nhiều hươu thì rừng không lớn nổi */
+  sapling: 0.22,
+  saplingEnergy: 0.12,
+};
+
+export const HUNT = {
+  fox: {
+    prey: 'rabbit',
+    /** Tỷ lệ bắt được khi mồi đông; mồi càng thưa càng khó bắt (đáp ứng Holling III) */
+    catchChance: 0.95,
+    scarceAt: 4,
+    /** Đếm mồi trong bán kính này; đủ rộng để con lạc đàn không thành khó bắt */
+    scarceRadius: 12,
+    meal: 0.62,
+    /** Phần của mỗi thành viên trong bầy đứng gần con mồi */
+    share: 0,
+    shareWith: 0,
+    /** Thú săn mồi no thì không săn */
+    hungryBelow: 0.62,
+    desperateBelow: 0.32,
+    /** Chỉ sinh con khi quanh đây có ít nhất chừng này mồi cho mỗi con trưởng thành */
+    preyPerHunter: 5,
+    preyRadius: 18,
+    maxChaseTicks: 70,
+    restTicks: 45,
+  },
+  wolf: {
+    prey: 'deer',
+    catchChance: 1,
+    scarceAt: 4,
+    scarceRadius: 20,
+    meal: 0.7,
+    share: 0.6,
+    /** Số thành viên được chia, ưu tiên con đói nhất */
+    shareWith: 5,
+    hungryBelow: 0.68,
+    desperateBelow: 0.35,
+    preyPerHunter: 5,
+    preyRadius: 30,
+    maxChaseTicks: 120,
+    restTicks: 60,
+  },
+} as const;
+
+/** Rình và vây mồi */
+export const STALK = {
+  fox: { pace: 1.3, launchAt: 3, maxTicks: 160, burst: 1.3, burstTicks: 14 },
+  wolf: { pace: 2, launchAt: 7, maxTicks: 220, burst: 1, burstTicks: 0 },
+  /** Thú săn lộ mình tới mức nào (nhân với tầm nhìn của con mồi) */
+  exposure: { hunt: 1, foxStalk: 0.28, wolfStalk: 0.32, walking: 0.38 },
+  /** Bầy sói bỏ qua con mồi có điểm thấp hơn mức này, trừ khi đói lả */
+  worthIt: -0.6,
+  /** Bị lộ khi còn gần hơn mức này thì rượt luôn, xa hơn thì bám theo chờ dịp khác */
+  rushWithin: 9,
+  packRadius: 26,
+};
+
+/** Canh gác và báo động */
+export const ALARM = {
+  /** Cứ chừng này hươu thì một con đứng gác */
+  sentinelOneIn: 6,
+  sentinelSight: 1.5,
+  rabbitRadius: 6,
+  /** Thỏ cách hang không quá chừng này ô thì chạy về hang, xa hơn thì chạy zíc zắc */
+  homeRun: 8,
+  deerRadius: 9,
+  ticks: 40,
+  /** Phần ký ức về nơi nguy hiểm còn lại sau mỗi ngày */
+  memory: 0.85,
+  /** Nỗi sợ làm chỗ ăn kém hấp dẫn đi bao nhiêu */
+  fear: 0.2,
+};
+
+/** Cơ hội vồ trúng, tùy con mồi */
+export const STRIKE = { young: 1.25, old: 1.15, weak: 1.2, healthy: 0.95, unaware: 1.25, zigzag: 0.95, guard: 0.5 };
+
+/** Xác suất mỗi đợt (đầu xuân, đầu thu) có đàn di cư tới cứu một loài đang cạn kiệt. */
+export const MIGRATION_CHANCE = 0.8;

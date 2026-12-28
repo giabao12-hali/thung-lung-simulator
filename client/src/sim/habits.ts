@@ -1,0 +1,69 @@
+import type { Food, Species } from './types';
+
+export const enum Zone {
+  Shore,
+  Meadow,
+  Forest,
+  Highland,
+}
+export const ALL_ZONES = [Zone.Shore, Zone.Meadow, Zone.Forest, Zone.Highland] as const;
+export const ZONE_NAMES = ['Ven nước', 'Đồng cỏ', 'Rừng', 'Sườn núi'] as const;
+
+export interface Habit {
+  /** Vùng muốn ở trong mùa này; đang ở vùng khác thì sẽ chuyển tới */
+  zones: readonly Zone[];
+  /** Thức ăn chịu ăn, ngoài con mồi */
+  foods: readonly Food[];
+  /** Thú săn mồi có săn cả ban ngày không */
+  day?: boolean;
+  /** Ăn quá no để tích mỡ hoặc giấu mồi cho mùa đông */
+  store?: boolean;
+  /** Sói: săn cả thỏ khi chưa đói lả */
+  smallPrey?: boolean;
+  /** Hệ số thành công khi vồ mồi */
+  strike?: number;
+  text: string;
+}
+
+const { Shore, Meadow, Forest, Highland } = {
+  Shore: Zone.Shore,
+  Meadow: Zone.Meadow,
+  Forest: Zone.Forest,
+  Highland: Zone.Highland,
+};
+
+/** Hạn hán: con mồi dồn về gần nước, thú săn biết vậy nên cũng tới phục ở đó. */
+export const DROUGHT_ZONES: Record<Species, readonly Zone[]> = {
+  rabbit: [Shore, Meadow],
+  deer: [Shore, Forest],
+  fox: [Shore, Meadow],
+  wolf: [Shore, Forest],
+};
+
+/** Tập tính của từng loài theo mùa: xuân, hạ, thu, đông. */
+export const HABITS: Record<Species, readonly [Habit, Habit, Habit, Habit]> = {
+  rabbit: [
+    { zones: [Meadow, Shore], foods: ['grass'], text: 'Gặm cỏ non trên đồng, sinh lứa đầu gần hang' },
+    { zones: [Meadow, Shore], foods: ['grass'], text: 'Ăn lúc mát trời, trưa nắng thì nghỉ' },
+    { zones: [Meadow], foods: ['grass'], store: true, text: 'Ăn thật nhiều để tích mỡ' },
+    { zones: [Forest, Meadow], foods: ['grass', 'bark'], text: 'Bới cỏ dưới tuyết, gặm vỏ cây trong rừng' },
+  ],
+  deer: [
+    { zones: [Meadow, Shore], foods: ['grass', 'sapling'], text: 'Xuống đồng ăn cỏ non' },
+    { zones: [Highland], foods: ['grass', 'sapling'], text: 'Đưa con lên sườn núi, nơi sói khó đuổi' },
+    { zones: [Forest], foods: ['fruit', 'grass', 'sapling'], store: true, text: 'Vào rừng ăn quả rụng, tích mỡ' },
+    { zones: [Forest], foods: ['bark', 'grass', 'sapling'], text: 'Nép trong rừng tránh tuyết, gặm vỏ cây' },
+  ],
+  fox: [
+    { zones: [Meadow], foods: [], text: 'Rình thỏ trên đồng cỏ lúc đêm' },
+    { zones: [Forest, Meadow], foods: ['fruit'], text: 'Săn thỏ, ăn thêm quả rừng' },
+    { zones: [Forest], foods: ['fruit'], store: true, text: 'Săn cả khi chưa đói, giấu mồi cho mùa đông' },
+    { zones: [Meadow, Shore], foods: ['mice'], day: true, text: 'Săn cả ngày, vồ chuột dưới tuyết' },
+  ],
+  wolf: [
+    { zones: [Forest, Meadow], foods: [], text: 'Rời rừng săn hươu trên đồng cỏ' },
+    { zones: [Forest, Meadow], foods: [], smallPrey: true, text: 'Hươu đã lên núi, săn thêm thỏ' },
+    { zones: [Forest], foods: [], store: true, text: 'Phục kích hươu trong rừng' },
+    { zones: [Forest], foods: [], day: true, strike: 1.2, text: 'Họp bầy săn cả ngày, tuyết làm hươu chậm chân' },
+  ],
+};

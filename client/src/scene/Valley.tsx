@@ -1,0 +1,62 @@
+import { MapControls } from '@react-three/drei';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { useEffect, useRef } from 'react';
+import { SIZE } from '../sim/config';
+import { sim, type WorldInfo } from '../worker/client';
+import { Animals } from './Animals';
+import { background, easeWeather, shared, updateAtmosphere } from './atmosphere';
+import { Plants } from './Plants';
+import { RiverWater } from './RiverWater';
+import { Selection } from './Selection';
+import { Shadows } from './Shadows';
+import { Terrain } from './Terrain';
+import { Weather } from './Weather';
+import { Zones } from './Zones';
+
+function Environment() {
+  const version = useRef(-1);
+  useFrame(({ scene }, dt) => {
+    const { tick, previousTick } = sim.live;
+    easeWeather(sim.live.weather, dt);
+    updateAtmosphere(previousTick + (tick - previousTick) * sim.progress(), shared.uTime.value + dt * sim.motionRate());
+    scene.background = background;
+    const { fields, scars, fieldsVersion } = sim.live;
+    if (fields && scars && fieldsVersion !== version.current) {
+      version.current = fieldsVersion;
+      const texture = shared.uFields.value;
+      (texture.image.data as Uint8Array).set(fields);
+      texture.needsUpdate = true;
+      const scar = shared.uScars.value;
+      (scar.image.data as Uint8Array).set(scars);
+      scar.needsUpdate = true;
+    }
+  });
+  return null;
+}
+
+/** Sang thung lũng mới thì đưa góc nhìn về toàn cảnh. */
+function ResetView({ seed }: { seed: number }) {
+  const controls = useThree((s) => s.controls) as { reset?: () => void } | null;
+  useEffect(() => controls?.reset?.(), [controls, seed]);
+  return null;
+}
+
+export function Valley({ world }: { world: WorldInfo }) {
+  return (
+    <Canvas flat dpr={[1, 1.5]} camera={{ position: [0, 74, 98], fov: 36, near: 1, far: 400 }}>
+      <Environment />
+      <group position={[-SIZE / 2, 0, -SIZE / 2]}>
+        <Terrain world={world} />
+        <RiverWater world={world} />
+        <Plants world={world} />
+        <Animals world={world} />
+        <Selection />
+        <Zones world={world} />
+        <Weather world={world} />
+      </group>
+      <Shadows />
+      <ResetView seed={world.seed} />
+      <MapControls makeDefault minDistance={9} maxDistance={150} maxPolarAngle={1.35} dampingFactor={0.08} zoomSpeed={1.6} />
+    </Canvas>
+  );
+}

@@ -1,0 +1,95 @@
+# Tiến độ
+
+## V1: Map, terrain, cây cối, động vật (hoàn thành)
+
+- [x] Thung lũng 96×96 sinh từ hạt giống: núi, đồng cỏ, hồ
+- [x] Cỏ và cây mọc theo độ ẩm, dinh dưỡng, độ cao, mùa; cây gieo hạt và già đi
+- [x] Thỏ: gặm cỏ, uống nước, trốn vào hang, đào hang, sinh sản
+- [x] Cáo: săn đêm, tìm vùng nhiều mồi, ăn quả khi đói, sinh sản theo lượng mồi
+- [x] Tuyệt chủng có ghi nguyên nhân; đàn di cư có thể đưa loài trở lại
+- [x] Mùa và ngày đêm ở mức cơ bản (cây và động vật cần đến)
+- [x] Mô phỏng chạy trong Web Worker; cỏ, nước, cây, đất vẽ bằng GLSL
+
+- [x] Hươu đi đàn, gặm cả cây non nên ảnh hưởng tới rừng; sói săn theo bầy và chia mồi
+- [x] Bấm vào một con vật để xem tình trạng và dõi theo
+- [x] Bóng đổ thật theo mặt trời và mặt trăng
+
+- [x] Bốn vùng sống: ven hồ, đồng cỏ, rừng, sườn núi; có ranh giới màu và bảng đếm trên màn hình
+- [x] Mỗi loài đổi vùng ở, thức ăn và cách săn theo mùa; tích mỡ hoặc giấu mồi cho mùa đông
+
+- [x] Giảm sinh sản của thỏ: số lượng còn hơn một phần ba so với trước, mô phỏng nhẹ hơn
+- [x] Bóng đổ liền mạch suốt ngày đêm: nắng tắt dần ở chân trời rồi trăng mới lên, bóng núi không còn bị thủng
+- [x] Tốc độ 0,5× để quan sát chậm; nút Dừng dừng cả nhịp chân, sóng nước và gió
+- [x] Hết xoay vòng ở mép hồ: con vật chỉ chọn đích đi tới được bằng đường bộ, và xoay người dần
+
+## V1.5: Tập tính và chiến thuật (hoàn thành)
+
+- [x] Sói: chọn đầu đàn, chấm điểm từng con hươu, chia vai vây hai bên rồi rượt và đón đầu
+- [x] Cáo: chọn thỏ xa hang hoặc mải ăn, rình thấp người, vồ bất ngờ, chờ ở miệng hang, tránh sói
+- [x] Hươu: thay phiên đứng gác, báo động và chạy theo đàn, con non bám mẹ, hươu đực chắn cho con non
+- [x] Thỏ: nằm im khi thú săn còn xa, báo động cho nhau, chạy về hang, chạy zíc zắc khi quá xa hang
+- [x] Thỏ và hươu nhớ nơi đồng loại vừa bị bắt và tránh ăn ở đó một thời gian
+- [x] Thẻ con vật kể ý định, con mồi, lý do chọn; vòng màu đánh dấu con mồi và cả bầy
+- [x] Thông báo khi bầy sói đi săn, bấm để xem
+- [x] Bảng Debug: xem hoặc tạo ngay từng hoạt động, tua tới mùa, sáng, đêm
+
+Đã kiểm trên 18 thế giới × 12 năm: 17 giữ được mỗi loài trên 80% thời gian.
+Thế giới 109 có cáo 76%. Ở vài thế giới thỏ có lúc biến mất một thời gian ngắn.
+
+## V2: Thời tiết (hoàn thành)
+
+- [x] Trời quang, mưa, bão, hạn hán, tuyết rơi thay nhau theo mùa; cùng hạt giống thì cùng thời tiết
+- [x] Độ ẩm đất đến từ mưa thật; mỗi vùng giữ nước và chịu hạn khác nhau, hạn thì nước hồ rút
+- [x] Sét đánh chỗ khô gây cháy; lửa lan theo gió, cây cỏ và độ ẩm, mưa dập lửa; tro giúp cỏ và rừng mọc lại
+- [x] Động vật chạy tránh lửa, trú bão, dồn về bờ nước khi hạn; mưa làm thú săn khó đánh hơi còn con mồi khó nghe
+- [x] Hình ảnh: mưa, tuyết, sét, lửa, khói, đất cháy, cỏ úa, cây nghiêng theo gió, trời u ám
+- [x] Bảng Debug đổi thời tiết và đốt rừng; biên niên sử ghi lại hạn hán và cháy lớn
+- [x] Thỏ chạy zíc zắc khi cách hang hơn 8 ô (trước là 12 ô nên gần như không bao giờ thấy)
+
+Đã kiểm trên 36 thế giới × 12 năm: cả 36 giữ được mỗi loài trên 80% thời gian, thấp nhất 86%.
+
+### V2.1: Nguyên nhân thật và mùa đông
+
+- [x] Nhiệt độ theo mùa, giờ, mây và khối khí lạnh; hơi nước bốc từ hồ và đất rồi thành mưa
+- [x] Bão có hai nguyên nhân: giông nhiệt buổi chiều (thấy mây dồn trước), hoặc khí lạnh gặp khí ấm
+- [x] Cháy có nguyên nhân: sét đánh chỗ khô, hoặc thân cây âm ỉ rồi bùng lên; lá khô tích thành mồi lửa; lửa leo dốc nhanh hơn
+- [x] Bấm "Vì sao?" để xem lý do và số đo; thông báo cháy và biên niên sử nêu nguyên nhân
+- [x] Hồ đóng băng từ bờ ra giữa, đi lên được khi đủ dày, tan vào mùa xuân; có mạch nước ấm không đóng băng
+- [x] Hươu và sói phá băng, thỏ và cáo tìm nước mở hoặc ăn tuyết; thỏ giữ ấm trong hang, hươu và sói nằm sát nhau
+- [x] Băng trơn làm hươu chậm hẳn nên sói chuộng con đang trên băng; băng mỏng có thể sụt
+
+Đã kiểm lại trên 36 thế giới × 12 năm: cả 36 đứng vững, loài thấp nhất có mặt 81% thời gian.
+
+### V2.2: Sông
+
+- [x] Hai con sông bắt nguồn từ sườn núi, tự tìm đường xuống dốc rồi đổ vào hồ; mỗi thung lũng một dáng khác
+- [x] Lòng sông chắn đường, chỉ qua được ở chỗ cạn; lội thì chậm lại, mưa to thì không dám lội
+- [x] Bốn loài biết tìm chỗ cạn: thú ăn cỏ sang khi bờ kia nhiều cỏ hơn, thú săn sang để dò mồi
+- [x] Sông đóng băng chậm hơn hồ, chỗ cạn không đóng băng nên thành nơi uống nước mùa đông
+- [x] Đất ven sông ẩm hơn; nước chảy theo dòng, sủi bọt chỗ dốc, đục khi mưa, cạn bớt khi hạn
+- [x] Sửa lỗi con vật đổi ý qua lại khi chuyển vùng ở ranh giới hai vùng
+
+Đã kiểm lại trên 36 thế giới × 12 năm: cả 36 đứng vững.
+
+## V2.3: Gia phả và chuyện từng con (hoàn thành)
+
+- [x] Mỗi con có tên, cha mẹ, ông bà, anh em cùng lứa, con cái; bấm vào tên để chuyển sang con đó, kể cả con đã chết
+- [x] Chuyện đời: thoát thú săn, sinh con, mất con, đói lả, sụt băng, lội sông, thành đầu đàn, chết vì đâu
+- [x] Đặt tên, đánh dấu yêu thích, báo tin khi con đó bị đuổi, sinh con, đói lả hoặc chết
+- [x] Biên niên sử kể thêm về sói đầu đàn, dòng dõi đông nhất, bầy sói tách nhập, mùa đông khắc nghiệt nhất; bấm "Xem hết" để đọc lại
+- [x] Chỉ ghi chép, không đổi hành vi: diễn biến trước và sau khi thêm giống hệt nhau
+
+## V2.4: Lưu thung lũng (hoàn thành)
+
+- [x] Tự lưu vào trình duyệt (IndexedDB) mỗi 15 giây, khi ẩn trang và ngay sau mỗi thay đổi của người chơi
+- [x] Tải lại trang thì chạy tiếp thung lũng gần nhất, diễn ra y hệt như không hề dừng
+- [x] Giữ nhiều thung lũng: mở, xóa (hỏi lại), tạo mới theo hạt giống
+- [x] Hai tab cùng mở một thung lũng thì chỉ tab đầu ghi, tab sau báo cho người chơi biết
+
+Chưa có: xuất ra tệp, đồng bộ giữa các máy (dự kiến cùng .NET và PostgreSQL).
+
+## Các giai đoạn sau (đề xuất, chưa chốt)
+
+- **V3** Quyền năng của người chơi và Linh Khí
+- **V4** .NET Web API và PostgreSQL: lưu, tải và so sánh các thế giới
+- **V5** Di truyền: tốc độ, tầm nhìn, độ dày lông tiến hóa qua các đời

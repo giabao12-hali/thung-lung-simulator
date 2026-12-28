@@ -1,0 +1,152 @@
+import { DAYS_PER_YEAR, FOOD } from '../sim/config';
+import { SPECIES_NAMES } from '../sim/calendar';
+import { ZONE_NAMES } from '../sim/habits';
+import { State, type DeathCause, type Food, type Intent, type Reason } from '../sim/types';
+import type { Life } from '../sim/lineage';
+import { sim } from '../worker/client';
+import type { AnimalDetail } from '../worker/protocol';
+import { LifePanel, NameTag } from './LifePanel';
+
+const DOING: Record<State, string> = {
+  [State.Wander]: 'Đang đi loanh quanh',
+  [State.Rest]: 'Đang nghỉ',
+  [State.Eat]: 'Đang kiếm ăn',
+  [State.Drink]: 'Đang tìm nước',
+  [State.Flee]: 'Đang chạy trốn',
+  [State.Hide]: 'Đang nấp trong hang',
+  [State.Hunt]: 'Đang đuổi mồi',
+  [State.Mate]: 'Đang tìm bạn đời',
+  [State.Travel]: 'Đang chuyển vùng',
+  [State.Stalk]: 'Đang rình mồi',
+  [State.Alert]: 'Đứng im nghe ngóng',
+  [State.Guard]: 'Đang chắn cho con non',
+};
+const PLANS: Record<Intent, string> = {
+  encircle: 'Dẫn bầy áp sát con mồi',
+  flank: 'Vòng sang bên để khép vòng vây',
+  chase: 'Đang rượt sát con mồi',
+  cutoff: 'Chạy đón đầu con mồi',
+  follow: 'Đi theo con đầu đàn',
+  scent: 'Lần theo mùi con mồi',
+  stalk: 'Thấp người rình tới gần',
+  pounce: 'Bất ngờ lao ra vồ',
+  wait: 'Nằm chờ ở miệng hang thỏ',
+  avoid: 'Tránh xa sói',
+  sentinel: 'Đứng gác cho đàn ăn',
+  herdflee: 'Chạy trốn cùng đàn',
+  guard: 'Chắn giữa sói và con non',
+  mother: 'Bám theo hươu cái',
+  freeze: 'Nằm im cho khó thấy',
+  warn: 'Giậm chân báo động rồi chạy về hang',
+  zigzag: 'Chạy zíc zắc để cắt đuôi',
+  burrow: 'Trốn về hang',
+  fire: 'Tránh lửa',
+  shelter: 'Trú bão',
+  waterhole: 'Tìm về bờ nước vì hạn hán',
+  openwater: 'Uống ở chỗ nước chưa đóng băng',
+  breakice: 'Phá lớp băng sát bờ để uống',
+  snow: 'Ăn tuyết thay nước',
+  ford: 'Tìm tới chỗ cạn để qua sông',
+  wade: 'Lội qua sông',
+  crossice: 'Băng qua mặt hồ đóng băng',
+  thinice: 'Rời khỏi chỗ băng mỏng',
+  warm: 'Giữ ấm trong hang',
+  huddle: 'Nằm sát nhau cho ấm',
+};
+const REASONS: Record<Reason, string> = {
+  young: 'còn non',
+  old: 'già',
+  weak: 'yếu sức',
+  lone: 'lạc đàn',
+  snow: 'kẹt trong tuyết',
+  cornered: 'sát mép nước',
+  exposed: 'ở xa hang',
+  distracted: 'đang mải ăn',
+  near: 'ở gần nhất',
+  ice: 'đang trượt trên băng',
+};
+const EATING: Record<Food, string> = {
+  grass: 'Đang gặm cỏ',
+  sapling: 'Đang ăn cây non',
+  fruit: 'Đang ăn quả rụng',
+  bark: 'Đang gặm vỏ cây',
+  mice: 'Đang vồ chuột dưới tuyết',
+};
+const DIED: Record<DeathCause, string> = {
+  hunger: 'Đã chết đói',
+  thirst: 'Đã chết khát',
+  hunted: 'Đã bị ăn thịt',
+  age: 'Đã chết già',
+  fire: 'Đã chết cháy',
+  ice: 'Đã chết vì sụt băng',
+};
+
+function age(days: number) {
+  if (days < 1) return 'mới sinh';
+  if (days < DAYS_PER_YEAR) return `${Math.floor(days)} ngày tuổi`;
+  return `${(days / DAYS_PER_YEAR).toFixed(1).replace('.', ',')} năm tuổi`;
+}
+
+function Gauge({ label, value }: { label: string; value: number }) {
+  const v = Math.round(Math.min(1, Math.max(0, value)) * 100);
+  return (
+    <div className={v < 25 && (label === 'Sức lực' || label === 'Nước') ? 'gauge low' : 'gauge'}>
+      <span>{label}</span>
+      <div role="meter" aria-label={label} aria-valuenow={v} aria-valuemin={0} aria-valuemax={100}>
+        <i style={{ width: `${v}%` }} />
+      </div>
+      <span>{v}%</span>
+    </div>
+  );
+}
+
+function doing(d: AnimalDetail) {
+  if (d.died) return DIED[d.died];
+  if (d.intent) return PLANS[d.intent];
+  return d.state === State.Eat && d.food ? EATING[d.food] : DOING[d.state];
+}
+
+export function AnimalCard({ detail: d, life, following }: { detail: AnimalDetail; life: Life | null; following: boolean }) {
+  const sex = d.adult ? (d.female ? 'cái' : 'đực') : 'non';
+  return (
+    <section className="animal" aria-label="Con vật đang chọn">
+      {life && <NameTag key={life.id} life={life} />}
+      <p>
+        {SPECIES_NAMES[d.species]} {sex}, {d.died ? `thọ ${age(d.age).replace(' tuổi', '')}` : age(d.age)}, {ZONE_NAMES[d.zone].toLowerCase()}
+        {d.pregnant && !d.died && ', đang mang thai'}
+      </p>
+      <p className="doing">{doing(d)}</p>
+      {!d.died && d.target && (
+        <p>
+          Nhắm một con {SPECIES_NAMES[d.target.species].toLowerCase()} {d.target.reasons.map((r) => REASONS[r]).join(', ')}
+        </p>
+      )}
+      {!d.died && d.mates.length > 0 && (
+        <p>
+          {d.leads ? 'Đầu đàn' : 'Thành viên'} của bầy {d.mates.length + 1} con
+        </p>
+      )}
+      {!d.died && (
+        <>
+          <Gauge label="Sức lực" value={d.energy} />
+          <Gauge label="Nước" value={d.water} />
+          {d.reserve > 0.01 && <Gauge label={d.species === 'fox' ? 'Mồi giấu' : 'Mỡ'} value={d.reserve / FOOD.maxReserve} />}
+        </>
+      )}
+      <div className="actions">
+        {!d.died && (
+          <button aria-pressed={following} onClick={() => sim.setFollowing(!following)}>
+            {following ? 'Đang dõi theo' : 'Dõi theo'}
+          </button>
+        )}
+        {life && (
+          <button aria-pressed={life.loved} onClick={() => sim.love(life.id, !life.loved)}>
+            Yêu thích
+          </button>
+        )}
+        <button onClick={() => sim.select(null)}>Đóng</button>
+      </div>
+      {life && <LifePanel life={life} />}
+    </section>
+  );
+}

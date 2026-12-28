@@ -1,3 +1,4 @@
+import { BIOMES, type Biome } from './biomes';
 import { CLIMATE, DAYS_PER_SEASON, FIRE, SIZE, TICKS_PER_DAY, WEATHER } from './config';
 import { dayOf, hourFraction, seasonOf } from './calendar';
 import { record } from './chronicle';
@@ -38,7 +39,7 @@ const GOAL: Record<Sky, { rain: number; snow: number; cloud: number; wind: numbe
 const BREWING = { rain: 0, snow: 0, cloud: 0.55, wind: 0.05, heat: 0 };
 
 /** Kiểu trời này có xảy ra được trong mùa này không? */
-export const possible = (kind: Sky, season: number) => WEATHER.odds[season][kind] > 0;
+export const possible = (kind: Sky, season: number, biome: Biome = 'forest') => BIOMES[biome].odds[season][kind] > 0;
 
 /** atLeast: số ngày tối thiểu, để thời tiết gọi từ bảng Debug kéo dài đủ lâu mà xem */
 export function setWeather(w: World, kind: Sky, atLeast = 0, cause: SkyCause = 'forced') {
@@ -90,7 +91,7 @@ function nextSpell(w: World, season: number) {
   const { kind } = now;
   // Hạn thường kết thúc bằng một cơn giông.
   if (kind === 'drought' && season < 3 && w.sky.chance(0.6)) return stormOrWait(w, season);
-  const odds = (Object.entries(WEATHER.odds[season]) as [Sky, number][])
+  const odds = (Object.entries(BIOMES[w.biome].odds[season]) as [Sky, number][])
     .filter(
       // Vừa mưa xong thì chưa thể hạn ngay.
       ([k]) => (k !== kind || k === 'clear') && !(k === 'drought' && (kind === 'rain' || kind === 'storm')),
@@ -107,11 +108,11 @@ function nextSpell(w: World, season: number) {
 }
 
 /** Nhiệt độ trung bình của mùa, chuyển dần quanh ngày giao mùa. */
-export function seasonTemp(day: number): number {
+export function seasonTemp(day: number, biome: Biome = 'forest'): number {
   const s = (day / DAYS_PER_SEASON) % 4;
   const from = Math.floor(s);
   const part = s - from;
-  const at = (k: number) => CLIMATE.temp[(k + 4) % 4];
+  const at = (k: number) => BIOMES[biome].temp[(k + 4) % 4];
   const edge = 0.18;
   if (part < edge) return at(from - 1) + (at(from) - at(from - 1)) * (0.5 + part / edge / 2);
   if (part > 1 - edge) return at(from) + (at(from + 1) - at(from)) * ((part - 1 + edge) / edge / 2);
@@ -122,7 +123,7 @@ export function updateWeather(w: World) {
   const now = w.weather;
   const day = dayOf(w.tick);
   const season = seasonOf(day);
-  if (w.tick >= now.until || !possible(now.kind, season)) nextSpell(w, season);
+  if (w.tick >= now.until || !possible(now.kind, season, w.biome)) nextSpell(w, season);
 
   const goal = now.brewing ? BREWING : GOAL[now.kind];
   now.rain += (goal.rain - now.rain) * 0.04;
@@ -137,7 +138,7 @@ export function updateWeather(w: World) {
   // Nóng nhất lúc 15 giờ, lạnh nhất lúc 3 giờ; mây giữ cho ngày đỡ nóng, đêm đỡ lạnh.
   const swing = -Math.cos((hourFraction(day) - 0.125) * Math.PI * 2) * CLIMATE.dayNight * (1 - now.cloud * 0.6);
   now.chill = Math.max(0, now.chill - CLIMATE.frontChill / (CLIMATE.frontDays * TICKS_PER_DAY));
-  const temp = seasonTemp(day) + swing + now.heat * CLIMATE.droughtHeat - now.rain * 3 - now.chill;
+  const temp = seasonTemp(day, w.biome) + swing + now.heat * CLIMATE.droughtHeat - now.rain * 3 - now.chill;
   now.temp += (temp - now.temp) * 0.05;
 
   // Hơi nước bốc lên từ mặt hồ và đất ẩm khi trời ấm, rồi trả lại thành mưa.

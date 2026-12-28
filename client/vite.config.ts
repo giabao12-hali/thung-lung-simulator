@@ -6,6 +6,7 @@ export default defineConfig({
   base: './',
   plugins: [react()],
   server: { port: 5173, strictPort: true },
+  assetsInclude: ['**/*.bin'],
   worker: { format: 'es' },
   build: { chunkSizeWarningLimit: 1500 },
 });

@@ -17,11 +17,11 @@ it('ánh sáng và bóng chuyển liền mạch suốt ngày đêm', () => {
   const step = 0.1;
   let worst = 0;
   let worstHour = 0;
-  updateAtmosphere(0, 0);
+  updateAtmosphere('forest', 0, 0);
   let before = directLight();
   let dir = shared.uSunDir.value.clone();
   for (let tick = step; tick <= TICKS_PER_DAY; tick += step) {
-    updateAtmosphere(tick, 0);
+    updateAtmosphere('forest', tick, 0);
     const now = directLight();
     const jump = Math.max(...now.map((v, k) => Math.abs(v - before[k])));
     if (jump > worst) {

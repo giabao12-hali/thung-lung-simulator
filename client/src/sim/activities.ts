@@ -1,3 +1,5 @@
+import type { Biome } from './biomes';
+
 /** Danh sách hoạt động trong bảng Debug. File này chỉ có dữ liệu để giao diện dùng mà không kéo theo cả mô phỏng. */
 export type Activity =
   | 'packHunt' | 'foxHunt' | 'foxWait'
@@ -6,6 +8,9 @@ export type Activity =
   | 'drink' | 'travel'
   | 'ford'
   | 'openWater' | 'breakIce' | 'eatSnow' | 'onIce' | 'warm'
+  | 'sheepHunt' | 'bunch' | 'bark' | 'herd' | 'lure' | 'atFold' | 'sheepBirth' | 'dogBirth'
+  | 'buffaloHunt' | 'charge' | 'ring' | 'wallow' | 'heronFish' | 'heronFly' | 'dive' | 'croak' | 'hibernate' | 'mired'
+  | 'frogBirth' | 'heronBirth' | 'buffaloBirth'
   | 'fleeFire' | 'shelter' | 'waterhole';
 
 interface Entry {
@@ -15,7 +20,40 @@ interface Entry {
   forced: boolean;
 }
 
-export const ACTIVITY_GROUPS: { title: string; items: Entry[] }[] = [
+export const ACTIVITY_GROUPS: { title: string; only?: Biome; items: Entry[] }[] = [
+  {
+    title: 'Đàn cừu và chó',
+    only: 'steppe',
+    items: [
+      { key: 'sheepHunt', label: 'Sói rình đàn cừu', forced: true },
+      { key: 'bark', label: 'Chó chặn sói', forced: false },
+      { key: 'lure', label: 'Sói nhử chó đi', forced: false },
+      { key: 'bunch', label: 'Cừu dồn cụm', forced: false },
+      { key: 'herd', label: 'Chó lùa cừu lạc', forced: false },
+      { key: 'atFold', label: 'Nghỉ, ăn trong lán', forced: false },
+      { key: 'sheepBirth', label: 'Cừu sắp sinh con', forced: true },
+      { key: 'dogBirth', label: 'Chó sắp sinh con', forced: true },
+    ],
+  },
+  {
+    title: 'Đầm lầy',
+    only: 'marsh',
+    items: [
+      { key: 'buffaloHunt', label: 'Sói vây đàn trâu', forced: true },
+      { key: 'charge', label: 'Trâu húc sói', forced: false },
+      { key: 'ring', label: 'Trâu đứng vòng che con', forced: false },
+      { key: 'wallow', label: 'Trâu đầm mình', forced: false },
+      { key: 'heronFish', label: 'Diệc đứng rình', forced: false },
+      { key: 'heronFly', label: 'Diệc đang bay', forced: false },
+      { key: 'dive', label: 'Ếch lặn trốn', forced: false },
+      { key: 'croak', label: 'Ếch kêu gọi bạn', forced: false },
+      { key: 'hibernate', label: 'Ếch ngủ đông', forced: false },
+      { key: 'mired', label: 'Hươu, sói lún bùn', forced: false },
+      { key: 'frogBirth', label: 'Ếch sắp đẻ', forced: true },
+      { key: 'heronBirth', label: 'Diệc sắp có con', forced: true },
+      { key: 'buffaloBirth', label: 'Trâu sắp sinh con', forced: true },
+    ],
+  },
   {
     title: 'Săn mồi',
     items: [

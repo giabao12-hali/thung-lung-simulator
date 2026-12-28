@@ -88,8 +88,36 @@ Thế giới 109 có cáo 76%. Ở vài thế giới thỏ có lúc biến mất
 
 Chưa có: xuất ra tệp, đồng bộ giữa các máy (dự kiến cùng .NET và PostgreSQL).
 
+## V3: Những vùng đất mới (đang làm)
+
+Khung thế giới (hoàn thành):
+
+- [x] Bốn bản đồ riêng: thung lũng rừng, thảo nguyên, đầm lầy, núi tuyết; mỗi nơi có địa hình, khí hậu, màu sắc riêng
+- [x] Cả bốn chạy cùng lúc, kể cả khi đang xem nơi khác; lưu chung một bản
+- [x] Màn hình toàn cảnh; bấm vào bản đồ để vào xem
+- [x] Bản lưu cũ mở được, tự thêm ba bản đồ mới từ đúng ngày đó
+
+Bên trong từng bản đồ (núi tuyết hiện vẫn dùng chung thỏ, cáo, hươu, sói):
+
+- [x] V3.1 Thảo nguyên
+  - [x] Cừu: sáng ra bãi cỏ, tối về lán, đổi bãi khi cỏ thưa, dồn cụm khi thấy sói, mùa đông ở lán ăn cỏ khô
+  - [x] Chó chăn cừu: đi vòng canh đàn, lùa con đi lạc, chặn và đuổi sói; đêm tối và mưa thì khó phát hiện sói hơn
+  - [x] Sói: cân nhắc giữa cừu và hươu, cử một con ra nhử chó, bị đuổi thì tránh đi một thời gian
+  - [x] Lán có mái, rào, máng nước, đống cỏ khô cao thấp theo lượng còn lại
+  - [x] Bảng Debug có nhóm "Đàn cừu và chó"; thế giới lưu từ trước tự có thêm lán và đàn cừu
+- [x] V3.2 Đầm lầy
+  - [x] Bùn ven nước: mưa làm lan rộng, hạn làm khô, giá lạnh làm cứng; hươu, sói lội chậm, trâu gần như không sao
+  - [x] Ếch: bắt côn trùng, kêu gọi bạn, lặn trốn khi thấy diệc hoặc cáo, vùi mình trong bùn ngủ đông
+  - [x] Diệc: đứng im rình ếch, lội từng bước, bắt cá khi ếch ngủ, bay giữa các bờ, đêm đậu trên cây
+  - [x] Trâu nước: đi theo đàn, trưa nóng đầm bùn, đứng vòng che con non và húc lui sói; sói chỉ nhắm con non, già, yếu, lạc
+  - [x] Nhóm Đầm lầy trong Debug, thế giới lưu từ trước được thêm ba loài mới
+- [x] Model động vật low poly từ Poly Pizza, có bước chân thật, kèm mục ghi công
+- [x] Vật cản thật: hàng rào, vách lán, máng, đống cỏ, thân cây chặn đường; ra vào lán qua cổng; cừu tới máng uống, tới đống cỏ ăn; các con vật nhường chỗ cho nhau
+- [x] Thời gian trôi chậm lại một nửa ở mọi mức: 1× giờ là một ngày 20 giây, một năm 8 phút; rê chuột vào nút tốc độ để xem
+- [ ] V3.3 Núi tuyết: thỏ tuyết, cáo tuyết, dê núi
+
 ## Các giai đoạn sau (đề xuất, chưa chốt)
 
-- **V3** Quyền năng của người chơi và Linh Khí
-- **V4** .NET Web API và PostgreSQL: lưu, tải và so sánh các thế giới
-- **V5** Di truyền: tốc độ, tầm nhìn, độ dày lông tiến hóa qua các đời
+- **V4** Quyền năng của người chơi và Linh Khí
+- **V5** .NET Web API và PostgreSQL: lưu, tải và so sánh các thế giới
+- **V6** Di truyền: tốc độ, tầm nhìn, độ dày lông tiến hóa qua các đời

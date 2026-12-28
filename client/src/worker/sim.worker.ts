@@ -7,17 +7,24 @@ import { freezeLake } from '../sim/ice';
 import { packOf } from '../sim/hunters';
 import { lifeStory, lovedOnes, rename, setLoved } from '../sim/lineage';
 import { setWeather } from '../sim/weather';
+import { mudAt } from '../sim/marsh';
 import { ALL_SPECIES, State, type Animal, type DeathCause, type World } from '../sim/types';
-import { SAVE_VERSION, unpack } from '../sim/save';
-import { createWorld, step } from '../sim/world';
+import { ALL_BIOMES, type Biome } from '../sim/biomes';
+import { SAVE_VERSION, unpack, type SavedWorld } from '../sim/save';
+import { createLands, step } from '../sim/world';
 import { claim, deleteValley, listValleys, loadValley, saveValley } from './storage';
-import { ANIMAL_STRIDE, type FromWorker, type Saving, type ToWorker, type WeatherFrame } from './protocol';
+import { ANIMAL_STRIDE, type FromWorker, type LandPulse, type Saving, type ToWorker, type WeatherFrame } from './protocol';
 
 const FIELDS_EVERY_MS = 200;
 const DETAIL_EVERY_MS = 150;
 const LIFE_EVERY_MS = 1000;
 const SAVE_EVERY_MS = 15_000;
+const PULSE_EVERY_MS = 500;
+/** Bốn bản đồ luôn chạy cùng nhau; `world` là cái đang xem */
+let lands: World[] = [];
 let world: World | null = null;
+let overview = false;
+let lastPulse = 0;
 let speed = 1;
 /** Phần bước còn dư khi chạy chậm hơn 1×: ở 0,5× cứ hai nhịp mới đủ một bước */
 let owed = 0;
@@ -67,9 +74,13 @@ function sendFrame(w: World) {
     out[o++] = a.heading;
     out[o++] = a.state;
     out[o++] = 0.45 + 0.55 * grown;
-    out[o++] = a.species === 'deer' && !a.female && grown === 1 ? 1 : 0;
+    const flying = a.species === 'heron' && (a.state === State.Mate || a.state === State.Flee || a.intent === 'fly');
+    out[o++] = flying || (a.species === 'deer' && !a.female && grown === 1) ? 1 : 0;
   }
-  send({ type: 'frame', tick: w.tick, animals: out, hunt: w.hunts[0]?.leader ?? 0, weather: weatherOf(w) }, [out.buffer]);
+  const hunt = w.hunts[0];
+  const quarry = hunt ? (w.kin.get(hunt.prey)?.species ?? null) : null;
+  const flock = w.flock && { out: w.flock.out, hay: w.flock.hay };
+  send({ type: 'frame', tick: w.tick, animals: out, hunt: hunt?.leader ?? 0, quarry, weather: weatherOf(w), flock }, [out.buffer]);
 }
 
 function sendFields(w: World) {
@@ -86,6 +97,7 @@ function sendFields(w: World) {
     // Texture được làm mượt giữa các ô, nên ô đất sát hồ mượn độ băng của hồ để mép băng liền với bờ.
     if (w.iceShare && !w.terrain.water[i] && !w.terrain.river[i] && w.terrain.shoreDist[i] === 0) forNeighbours(i, (j) => (ice = Math.max(ice, w.ice[j])));
     scars[i * 4 + 2] = ice * 255;
+    scars[i * 4 + 3] = (w.marsh?.mud[i] ?? 0) * 255;
   }
   send({ type: 'fields', data, scars }, [data.buffer, scars.buffer]);
 }
@@ -99,7 +111,7 @@ function sendDetail(w: World, a: Animal, died: DeathCause | null) {
   const adult = age >= SPECIES[species].adultAge;
   send({
     type: 'detail',
-    detail: { id, species, female, age, adult, energy, water, pregnant: a.pregnant > 0, offspring, state, reserve, food, zone, intent, target, mates, leads: a.leader === id, died },
+    detail: { id, species, female, age, adult, energy, water, pregnant: a.pregnant > 0, offspring, state, reserve, food, zone, mired: a.species !== 'frog' && a.species !== 'heron' && mudAt(w, a) > 0.35, intent, target, mates, leads: a.leader === id, died },
   });
 }
 
@@ -117,20 +129,20 @@ function sendMemory(w: World, id: number) {
     type: 'detail',
     detail: {
       id, species: k.species, female: k.female, age, adult: age >= SPECIES[k.species].adultAge, energy: 0, water: 0, pregnant: false,
-      offspring: k.children.length, state: State.Rest, reserve: 0, food: null, zone: k.zone, intent: null, target: null, mates: [], leads: false, died: k.cause,
+      offspring: k.children.length, state: State.Rest, reserve: 0, food: null, zone: k.zone, mired: false, intent: null, target: null, mates: [], leads: false, died: k.cause,
     },
   });
 }
 
-const sendLoved = (w: World) => send({ type: 'loved', loved: lovedOnes(w) });
+const sendLoved = () => send({ type: 'loved', loved: lands.flatMap((w) => lovedOnes(w).map((r) => ({ ...r, biome: w.biome }))) });
 
 /** Gửi tin về những con được yêu thích, nếu có. */
 function sendNews(w: World) {
   if (!w.news.length) return;
-  send({ type: 'news', news: w.news });
+  send({ type: 'news', biome: w.biome, news: w.news });
   w.news = [];
-  sendLoved(w);
-  sendDay(w);
+  sendLoved();
+  if (w === world) sendDay(w);
 }
 
 function sendDay(w: World) {
@@ -149,7 +161,7 @@ async function save() {
   savedTick = world.tick;
   const before = saving;
   try {
-    await saveValley(valley, world);
+    await saveValley(valley, lands, world.biome);
     saving = 'ok';
   } catch (e) {
     console.error('Không lưu được thung lũng', e);
@@ -162,47 +174,61 @@ async function save() {
 /** Lưu xong thung lũng đang mở rồi mới chuyển sang thung lũng khác. */
 async function leave() {
   // Mới tạo, chưa được một ngày và chưa quý con nào thì không cần giữ.
-  if (world && saving !== 'elsewhere' && world.tick < TICKS_PER_DAY && !lovedOnes(world).length) await deleteValley(valley).catch(() => {});
+  if (world && saving !== 'elsewhere' && world.tick < TICKS_PER_DAY && !lands.some((w) => lovedOnes(w).length)) await deleteValley(valley).catch(() => {});
   else await save();
   world = null;
+  lands = [];
 }
 
-async function enter(id: string, w: World) {
+async function enter(id: string, all: World[], biome: Biome, fresh: boolean) {
   valley = id;
   saving = (await claim(id)) ? 'ok' : 'elsewhere';
   savedTick = -1;
   owed = 0;
-  show(w);
+  lands = all;
+  send({
+    type: 'lands',
+    lands: lands.map(({ biome, flock, terrain: { height, waterLevel, land, zone, river } }) => ({ biome, height, waterLevel, land: Int32Array.from(land), zone, river, fold: flock?.fold ?? null })),
+  });
+  show(lands.find((w) => w.biome === biome)!, fresh);
   await save();
   await sendValleys();
 }
 
+/** Bản lưu cũ chỉ có thung lũng rừng: ba bản đồ kia được thêm vào, bắt đầu từ đúng ngày đó. */
+function rebuild(saved: SavedWorld[]) {
+  const known = saved.map(unpack);
+  return createLands(known[0].seed, known[0].tick, known);
+}
+
+const biomeOf = async (id: string): Promise<Biome> => (await listValleys()).find((v) => v.id === id)?.biome ?? ALL_BIOMES[0];
+
 async function openSaved(id: string) {
   const saved = await loadValley(id);
-  if (!saved) return false;
-  await enter(id, unpack(saved));
+  if (!saved?.length) return false;
+  await enter(id, rebuild(saved), await biomeOf(id), false);
   return true;
 }
 
 async function resume(seed: number) {
   try {
-    for (const v of await listValleys()) if (v.version === SAVE_VERSION && (await openSaved(v.id))) return;
+    for (const v of await listValleys()) if (v.version <= SAVE_VERSION && (await openSaved(v.id))) return;
   } catch (e) {
     console.error('Không mở được bản lưu', e);
   }
-  await enter(crypto.randomUUID(), createWorld(seed));
+  await enter(crypto.randomUUID(), createLands(seed), ALL_BIOMES[0], true);
 }
 
-function show(w: World) {
+function show(w: World, fresh = false) {
   world = w;
   watched = null;
   const { seed } = w;
   const { height, waterLevel, land, zone, river, riverTop, downstream } = world.terrain;
-  send({ type: 'world', seed, height, waterLevel, land: Int32Array.from(land), zone, river, riverTop, downstream });
+  send({ type: 'world', fresh, biome: w.biome, seed, height, waterLevel, land: Int32Array.from(land), zone, river, riverTop, downstream, fold: w.flock?.fold ?? null });
   sendFields(world);
   sendFrame(world);
   sendDay(world);
-  sendLoved(world);
+  sendLoved();
   if (debugging) sendActivities(world);
 }
 
@@ -210,7 +236,7 @@ function show(w: World) {
 function advance(w: World, steps: number) {
   let newDay = false;
   for (let k = 0; k < steps; k++) {
-    step(w);
+    for (const land of lands) step(land);
     newDay ||= w.tick % TICKS_PER_DAY === 0;
     const died = watched && w.justDied.get(watched.id);
     if (watched && died) {
@@ -220,7 +246,26 @@ function advance(w: World, steps: number) {
     }
   }
   if (newDay) sendDay(w);
-  sendNews(w);
+  for (const land of lands) sendNews(land);
+}
+
+function sendPulse() {
+  lastPulse = performance.now();
+  send({
+    type: 'pulse',
+    lands: lands.map((w) => {
+      const counts = Object.fromEntries(ALL_SPECIES.map((s) => [s, 0])) as LandPulse['counts'];
+      const animals = new Float32Array(w.animals.length * 3);
+      w.animals.forEach((a, k) => {
+        counts[a.species]++;
+        animals.set([ALL_SPECIES.indexOf(a.species), a.x, a.y], k * 3);
+      });
+      return {
+        biome: w.biome, tick: w.tick, counts, sky: w.weather.kind, temp: w.weather.temp, burning: w.burning.length > 0, hunting: w.hunts.length > 0, ice: w.iceShare,
+        grass: Uint8Array.from(w.grass, (v) => v * 255), tree: Uint8Array.from(w.tree, (v) => v * 255), animals,
+      };
+    }),
+  });
 }
 
 function sendActivities(w: World) {
@@ -235,23 +280,25 @@ function refresh(w: World) {
     sendLife(w, watched.id);
   }
   if (debugging) sendActivities(w);
+  if (overview) sendPulse();
 }
 
 async function manage(data: Extract<ToWorker, { type: 'resume' | 'start' | 'open' | 'delete' | 'save' }>) {
   if (data.type === 'save') await save();
   else if (data.type === 'resume') await resume(data.seed);
   else if (data.type === 'start') {
-    const w = createWorld(data.seed);
+    const all = createLands(data.seed);
     await leave();
-    await enter(crypto.randomUUID(), w);
+    await enter(crypto.randomUUID(), all, ALL_BIOMES[0], true);
   } else if (data.id === valley) return;
   else if (data.type === 'open') {
     // Đọc được bản kia rồi mới rời thung lũng đang mở.
     const saved = await loadValley(data.id);
-    if (!saved) return sendValleys();
-    const w = unpack(saved);
+    if (!saved?.length) return sendValleys();
+    const all = rebuild(saved);
+    const biome = await biomeOf(data.id);
     await leave();
-    await enter(data.id, w);
+    await enter(data.id, all, biome, false);
   } else {
     await deleteValley(data.id);
     await sendValleys();
@@ -277,12 +324,19 @@ self.onmessage = ({ data }: MessageEvent<ToWorker>) => {
   } else if (data.type === 'debug') {
     debugging = data.open;
     if (world && debugging) sendActivities(world);
+  } else if (data.type === 'overview') {
+    overview = data.open;
+    if (overview && lands.length) sendPulse();
   } else if (!world) return;
+  else if (data.type === 'visit') {
+    show(lands.find((w) => w.biome === data.biome)!);
+    touched();
+  }
   else if (data.type === 'rename' || data.type === 'love') {
     if (data.type === 'rename') rename(world, data.id, data.name);
     else setLoved(world, data.id, data.loved);
     sendLife(world, data.id);
-    sendLoved(world);
+    sendLoved();
     touched();
   } else if (data.type === 'skip') {
     advance(world, ticksUntil(world, data.to));
@@ -322,6 +376,7 @@ setInterval(() => {
     lastSave = now;
     queue = queue.then(save);
   }
+  if (overview && now - lastPulse > PULSE_EVERY_MS) sendPulse();
   if (now - lastDetail > DETAIL_EVERY_MS) {
     lastDetail = now;
     if (watched) sendDetail(world, watched, null);

@@ -34,6 +34,8 @@ export function carveRivers(
   water: Uint8Array,
   waterLevel: number,
   noise: (x: number, y: number) => number,
+  count: number = RIVER.count,
+  riverFrom: number = RIVER.source[0],
 ): Rivers {
   const river = new Uint8Array(TILES);
   const riverTop = new Float32Array(TILES);
@@ -49,14 +51,14 @@ export function carveRivers(
   const { dist } = flowField(lake, shore);
 
   const sources: number[] = [];
-  for (let n = 0; n < RIVER.count; n++) {
+  for (let n = 0; n < count; n++) {
     let best = -1;
     let most = -Infinity;
     for (let i = 0; i < TILES; i++) {
       const [x, y] = xy(i);
       const rise = height[i] - waterLevel;
       const edge = Math.min(x, y, SIZE - 1 - x, SIZE - 1 - y);
-      if (lake[i] || dist[i] > 999 || edge < RIVER.fromEdge || rise < RIVER.source[0] || rise > RIVER.source[1]) continue;
+      if (lake[i] || dist[i] > 999 || edge < RIVER.fromEdge || rise < riverFrom || rise > RIVER.source[1]) continue;
       if (sources.some((s) => apart(s, i) < RIVER.apart)) continue;
       const score = dist[i] + noise(x * 0.3 + 60, y * 0.3) * 6;
       if (score > most) {

@@ -1,6 +1,7 @@
 import { ACTIVITY_GROUPS, type SkipTo } from '../sim/activities';
 import { SEASON_NAMES, SKY_NAMES, seasonOf } from '../sim/calendar';
-import { TICKS_PER_DAY, WEATHER } from '../sim/config';
+import { BIOMES } from '../sim/biomes';
+import { TICKS_PER_DAY } from '../sim/config';
 import type { Sky } from '../sim/types';
 import { sim, type UiState } from '../worker/client';
 
@@ -28,7 +29,7 @@ export function DebugPanel({ state }: { state: UiState }) {
           <button
             key={kind}
             aria-pressed={state.sky === kind}
-            disabled={!WEATHER.odds[season][kind]}
+            disabled={!BIOMES[state.world!.biome].odds[season][kind]}
             onClick={() => sim.setWeather(kind)}
           >
             {SKY_NAMES[kind]}
@@ -41,7 +42,7 @@ export function DebugPanel({ state }: { state: UiState }) {
           Đóng băng hồ
         </button>
       </div>
-      {ACTIVITY_GROUPS.map(({ title, items }) => (
+      {ACTIVITY_GROUPS.filter((g) => !g.only || g.only === state.world!.biome).map(({ title, items }) => (
         <div key={title}>
           <h2>{title}</h2>
           {items.map(({ key, label, forced }) => {

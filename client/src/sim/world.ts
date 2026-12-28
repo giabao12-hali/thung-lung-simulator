@@ -7,19 +7,23 @@ import {
   TICKS_PER_DAY,
   TILES,
 } from './config';
+import { ALL_BIOMES, BIOMES, type Biome, residents } from './biomes';
 import { CELLS } from './body';
 import { refreshBurrows, spawn, updateAnimals } from './animals';
 import { SPECIES_NAMES, dayOf } from './calendar';
 import { record } from './chronicle';
+import { buildFold, clearYard } from './flock';
 import { Zone } from './habits';
+import { buildMarsh } from './marsh';
 import { closeDay, enroll, newSaga, updateLives } from './lineage';
+import { treeSpots } from './obstacles';
 import { Rng } from './rng';
 import { createTerrain } from './terrain';
 import { ALL_SPECIES, type DeathCause, type Sample, type Species, type World } from './types';
 import { updateVegetation } from './vegetation';
 import { updateFire } from './fire';
 import { findSprings, updateIce } from './ice';
-import { clearSky, updateWeather } from './weather';
+import { clearSky, seasonTemp, updateWeather } from './weather';
 
 const MAX_HISTORY = DAYS_PER_YEAR * 100;
 const noDeaths = (): Record<DeathCause, number> => ({
@@ -31,12 +35,19 @@ const noDeaths = (): Record<DeathCause, number> => ({
   ice: 0,
 });
 
-export function emptyWorld(seed: number): World {
-  const terrain = createTerrain(seed);
+const NONE_EXTINCT: Record<Species, boolean> = { rabbit: false, fox: false, deer: false, wolf: false, sheep: false, dog: false, frog: false, heron: false, buffalo: false };
+const NO_ONE: Record<Species, number> = { rabbit: 0, fox: 0, deer: 0, wolf: 0, sheep: 0, dog: 0, frog: 0, heron: 0, buffalo: 0 };
+const isTame = (s: Species) => s === 'sheep' || s === 'dog';
+const isMarshy = (s: Species) => s === 'frog' || s === 'heron' || s === 'buffalo';
+
+export function emptyWorld(seed: number, biome: Biome = 'forest'): World {
+  const terrain = createTerrain(seed, biome);
+  const own = seed ^ BIOMES[biome].salt;
   return {
     seed,
-    rng: new Rng(seed),
-    sky: new Rng(seed ^ 0x3a17),
+    biome,
+    rng: new Rng(own),
+    sky: new Rng(own ^ 0x3a17),
     weather: clearSky(),
     fire: new Float32Array(TILES),
     burning: [],
@@ -64,6 +75,8 @@ export function emptyWorld(seed: number): World {
     burrowsDirty: true,
     animals: [],
     hunts: [],
+    flock: null,
+    marsh: null,
     danger: { rabbit: new Float32Array(CELLS * CELLS), deer: new Float32Array(CELLS * CELLS) },
     nextId: 1,
     chronicle: [],
@@ -71,14 +84,19 @@ export function emptyWorld(seed: number): World {
     news: [],
     saga: newSaga(),
     history: [],
-    deaths: { rabbit: noDeaths(), fox: noDeaths(), deer: noDeaths(), wolf: noDeaths() },
-    extinct: { rabbit: false, fox: false, deer: false, wolf: false },
+    deaths: Object.fromEntries(ALL_SPECIES.map((s) => [s, noDeaths()])) as World['deaths'],
+    extinct: { ...NONE_EXTINCT },
     justDied: new Map(),
   };
 }
 
-export function createWorld(seed: number): World {
-  const w = emptyWorld(seed);
+/** tick: bắt đầu từ lúc nào, để bản đồ thêm vào sau vẫn cùng ngày với các bản đồ đang chạy */
+export function createWorld(seed: number, biome: Biome = 'forest', tick = 0): World {
+  const w = emptyWorld(seed, biome);
+  const b = BIOMES[biome];
+  w.tick = tick;
+  // Thung lũng rừng giữ nguyên mức khởi đầu cũ.
+  if (biome !== 'forest') w.weather.temp = seasonTemp(dayOf(tick), biome);
   const { rng, terrain } = w;
   const altitude = (i: number) => (terrain.height[i] - terrain.waterLevel) / 0.5;
   for (const i of terrain.land) {
@@ -88,7 +106,7 @@ export function createWorld(seed: number): World {
     w.grass[i] = low * rng.range(0.35, 0.75);
   }
   for (const i of terrain.land) {
-    const density = terrain.zone[i] === Zone.Forest ? 0.5 : 0.015;
+    const density = terrain.zone[i] === Zone.Forest ? b.trees[0] : b.trees[1];
     if (altitude(i) < 1 && rng.chance(density)) w.tree[i] = rng.range(0.2, 0.95);
     w.litter[i] = w.tree[i] * 0.3;
   }
@@ -98,25 +116,82 @@ export function createWorld(seed: number): World {
   refreshBurrows(w);
 
   for (const species of ALL_SPECIES) {
+    if (isTame(species) || isMarshy(species)) continue;
     const s = SPECIES[species];
     // Hươu và sói xuất phát theo đàn, thỏ và cáo rải rác.
-    const groups = species === 'deer' ? 4 : species === 'wolf' ? 1 : s.start;
+    const groups = species === 'deer' ? 4 : species === 'wolf' ? 1 : b.start[species];
     const centers = Array.from({ length: groups }, () => rng.pick(species === 'wolf' ? forest : meadows));
-    for (let k = 0; k < s.start; k++) {
+    for (let k = 0; k < b.start[species]; k++) {
       const c = centers[k % groups];
-      const near = groups === s.start ? [c] : terrain.land.filter((i) => Math.hypot((i % SIZE) - (c % SIZE), Math.floor(i / SIZE) - Math.floor(c / SIZE)) < 5);
+      const near = groups === b.start[species] ? [c] : terrain.land.filter((i) => Math.hypot((i % SIZE) - (c % SIZE), Math.floor(i / SIZE) - Math.floor(c / SIZE)) < 5);
       const i = rng.pick(near);
       spawn(w, species, (i % SIZE) + 0.5, Math.floor(i / SIZE) + 0.5, rng.range(3, s.maxAge * 0.4));
     }
   }
+  if (b.start.sheep) settleFlock(w);
+  if (b.start.frog) settleMarsh(w);
   for (const a of w.animals) enroll(w, a, 'start');
   w.history.push(sample(w));
-  record(w, 'year', 'Thung lũng thức giấc.');
+  record(w, 'year', `${b.place[0].toUpperCase()}${b.place.slice(1)} thức giấc.`);
   return w;
 }
 
+/** Dựng lán và thả đàn cừu cùng chó quanh đó. */
+function settleFlock(w: World) {
+  const f = (w.flock = buildFold(w));
+  const x = (f.fold % SIZE) + 0.5;
+  const y = Math.floor(f.fold / SIZE) + 0.5;
+  clearYard(w, f.fold);
+  const { sheep, dog } = BIOMES[w.biome].start;
+  for (let k = 0; k < sheep; k++) {
+    const a = spawn(w, 'sheep', x + Math.cos(k * 2.4) * 2.5, y + Math.sin(k * 2.4) * 2.5, w.rng.range(4, 60));
+    a.female = k % 4 > 0;
+  }
+  for (let k = 0; k < dog; k++) spawn(w, 'dog', x + k - 1, y, w.rng.range(12, 50)).female = k % 2 === 0;
+}
+
+/** Thả ếch, diệc ven nước và đàn trâu trên bãi cỏ gần bờ. */
+function settleMarsh(w: World) {
+  buildMarsh(w);
+  const { land, shoreDist, zone, river } = w.terrain;
+  const { frog, heron, buffalo } = BIOMES[w.biome].start;
+  const shore = land.filter((i) => shoreDist[i] <= 1 && !river[i]);
+  const put = (species: Species, i: number) => spawn(w, species, (i % SIZE) + 0.5, Math.floor(i / SIZE) + 0.5, w.rng.range(3, SPECIES[species].maxAge * 0.5));
+  for (let k = 0; k < frog; k++) put('frog', w.rng.pick(shore)).female = k % 2 === 0;
+  for (let k = 0; k < heron; k++) put('heron', w.rng.pick(shore)).female = k % 2 === 0;
+  const pasture = land.filter((i) => zone[i] === Zone.Meadow && shoreDist[i] >= 2 && shoreDist[i] < 7);
+  const centre = w.rng.pick(pasture);
+  const near = land.filter((i) => !river[i] && Math.hypot((i % SIZE) - (centre % SIZE), Math.floor(i / SIZE) - Math.floor(centre / SIZE)) < 4);
+  for (let k = 0; k < buffalo; k++) put('buffalo', w.rng.pick(near)).female = k % 3 > 0;
+}
+
+/** Bổ sung cho thế giới lưu từ trước khi có các loài riêng của từng bản đồ. */
+export function upgrade(w: World): World {
+  w.terrain.treeSpot ??= treeSpots(w.seed);
+  for (const a of w.animals) a.veer ??= 0;
+  for (const s of w.history) s.counts = { ...NO_ONE, ...s.counts };
+  w.extinct = { ...NONE_EXTINCT, ...w.extinct };
+  w.deaths = Object.fromEntries(ALL_SPECIES.map((s) => [s, w.deaths[s] ?? noDeaths()])) as World['deaths'];
+  w.saga.lineage = { ...NO_ONE, ...w.saga.lineage };
+  if (BIOMES[w.biome].start.sheep && !w.flock) {
+    settleFlock(w);
+    for (const a of w.animals) if (isTame(a.species)) enroll(w, a, 'migrant');
+    record(w, 'migration', `Một cái lán được dựng lên giữa ${BIOMES[w.biome].place}, cùng đàn cừu và chó chăn cừu.`);
+  }
+  if (BIOMES[w.biome].start.frog && !w.marsh) {
+    settleMarsh(w);
+    for (const a of w.animals) if (isMarshy(a.species)) enroll(w, a, 'migrant');
+    record(w, 'migration', `Ếch, diệc và một đàn trâu nước tìm tới ${BIOMES[w.biome].place}.`);
+  }
+  return w;
+}
+
+/** Bốn bản đồ của một thế giới, cùng hạt giống và cùng ngày */
+export const createLands = (seed: number, tick = 0, known: World[] = []): World[] =>
+  ALL_BIOMES.map((b) => known.find((w) => w.biome === b) ?? createWorld(seed, b, tick));
+
 export function sample(w: World): Sample {
-  const counts: Record<Species, number> = { rabbit: 0, fox: 0, deer: 0, wolf: 0 };
+  const counts: Record<Species, number> = { ...NO_ONE };
   let grass = 0;
   let trees = 0;
   for (const a of w.animals) counts[a.species]++;
@@ -152,7 +227,8 @@ function migrate(w: World, species: Species, count: number) {
     const d = Math.hypot((i % SIZE) - SIZE / 2, Math.floor(i / SIZE) - SIZE / 2);
     return d > SIZE * 0.4 && d < SIZE * 0.46;
   });
-  const from = w.rng.pick(edge);
+  const tame = isTame(species);
+  const from = tame ? w.flock!.fold : w.rng.pick(species === 'frog' ? w.terrain.land.filter((i) => w.terrain.shoreDist[i] === 0) : edge);
   for (let k = 0; k < s.migrate; k++) {
     const age = s.adultAge + w.rng.range(0, 6);
     const a = spawn(w, species, (from % SIZE) + 0.5, Math.floor(from / SIZE) + 0.5, age);
@@ -160,11 +236,13 @@ function migrate(w: World, species: Species, count: number) {
     enroll(w, a, 'migrant');
   }
   const name = SPECIES_NAMES[species].toLowerCase();
-  record(
+  if (tame) record(w, 'migration', `Lán nhận thêm ${s.migrate} con ${name}.`);
+  else if (species === 'frog' || species === 'heron') record(w, 'migration', species === 'frog' ? `${s.migrate} con ếch theo dòng nước trôi về đầm.` : `${s.migrate} con diệc bay tới đầm.`);
+  else record(
     w,
     'migration',
     w.extinct[species]
-      ? `${s.migrate} con ${name} băng qua núi, đưa loài này trở lại thung lũng.`
+      ? `${s.migrate} con ${name} băng qua núi, đưa loài này trở lại ${BIOMES[w.biome].place}.`
       : `${s.migrate} con ${name} từ ngoài núi nhập đàn.`,
   );
   w.extinct[species] = false;
@@ -185,7 +263,7 @@ function endOfDay(w: World) {
   w.history.push(s);
   if (w.history.length > MAX_HISTORY) w.history.shift();
 
-  for (const species of ALL_SPECIES) {
+  for (const species of residents(w.biome)) {
     const n = s.counts[species];
     const causes = w.deaths[species];
     if (n === 0 && !w.extinct[species]) {
@@ -201,10 +279,10 @@ function endOfDay(w: World) {
   closeDay(w, day);
   // Đầu xuân và đầu thu là lúc thú trẻ rời đàn đi tìm đất mới.
   if (day % (DAYS_PER_YEAR / 2) === 0) {
-    for (const species of ALL_SPECIES) migrate(w, species, s.counts[species]);
+    for (const species of residents(w.biome)) migrate(w, species, s.counts[species]);
   }
   if (day % DAYS_PER_YEAR === 0) {
-    record(w, 'year', `Khép lại với ${ALL_SPECIES.map((x) => `${s.counts[x]} ${SPECIES_NAMES[x].toLowerCase()}`).join(', ')}.`);
+    record(w, 'year', `Khép lại với ${residents(w.biome).map((x) => `${s.counts[x]} ${SPECIES_NAMES[x].toLowerCase()}`).join(', ')}.`);
     const lastYear = w.history[w.history.length - 1 - DAYS_PER_YEAR];
     if (lastYear && lastYear.counts.rabbit > 20 && s.counts.rabbit > lastYear.counts.rabbit * 2) {
       record(w, 'boom', 'Thỏ bùng nổ số lượng, gấp hơn hai lần năm ngoái.');

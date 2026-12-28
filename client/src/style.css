@@ -7,6 +7,11 @@
   --fox: #ec8347;
   --deer: #c08d5e;
   --wolf: #a9b2c0;
+  --sheep: #f1ead9;
+  --dog: #8fa7d6;
+  --frog: #a5d65f;
+  --heron: #b9d3e6;
+  --buffalo: #b59a92;
   --grass: #a3c862;
   --tree: #6fae79;
   --zone-0: #4fb3bf;
@@ -59,6 +64,11 @@ h1 { font-size: 13px; font-weight: 400; color: var(--muted); }
 .fox svg { color: var(--fox); }
 .deer svg { color: var(--deer); }
 .wolf svg { color: var(--wolf); }
+.sheep svg { color: var(--sheep); }
+.dog svg { color: var(--dog); }
+.frog svg { color: var(--frog); }
+.heron svg { color: var(--heron); }
+.buffalo svg { color: var(--buffalo); }
 .grass svg { color: var(--grass); }
 .trees svg { color: var(--tree); }
 
@@ -92,8 +102,12 @@ h1 { font-size: 13px; font-weight: 400; color: var(--muted); }
 .animal .doing { color: var(--ink); margin: 6px 0 0; }
 .animal .doing ~ .gauge:first-of-type { margin-top: 8px; }
 .zones { width: 320px; padding: 10px 16px 12px; }
+.zones:has(th:nth-child(8)) { width: 372px; }
 .zones table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .zones th { font-weight: 400; text-align: right; padding: 3px 0; }
+.zones th + th, .zones td { padding-left: 6px; }
+.zones tbody th { white-space: nowrap; }
+.zones:has(th:nth-child(8)) tbody th { white-space: normal; }
 .zones th:first-child { text-align: left; }
 .zones thead th { color: var(--muted); }
 .zones td { text-align: right; font-weight: 600; }
@@ -103,6 +117,7 @@ h1 { font-size: 13px; font-weight: 400; color: var(--muted); }
 .zones dl > div { display: grid; grid-template-columns: 44px 1fr; padding: 2px 0; }
 .zones dt { color: var(--muted); }
 .zones dd { margin: 0; }
+.zones .flock { margin-top: 8px; }
 .zones .zone-0 { background: var(--zone-0); }
 .zones .zone-1 { background: var(--zone-1); }
 .zones .zone-2 { background: var(--zone-2); }
@@ -117,6 +132,13 @@ h1 { font-size: 13px; font-weight: 400; color: var(--muted); }
   font-weight: 600;
   text-shadow: 0 0 4px rgb(16 24 18 / 0.95), 0 1px 10px rgb(16 24 18 / 0.8);
 }
+
+.land-card { position: fixed; top: 0; left: 0; width: 236px; padding: 10px 14px; border-radius: 6px; background: var(--panel); text-align: left; white-space: normal; line-height: 1.4; font-size: 14px; }
+.land-card:hover { background: #2c3b31; }
+.land-card span { display: block; }
+.land-card strong { font-size: 17px; font-weight: 600; }
+.land-card .blurb { color: var(--muted); }
+.land-card .alert { color: #ffb27a; }
 
 .gauge { display: grid; grid-template-columns: 62px 1fr 38px; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
 .gauge > span:last-child { text-align: right; }
@@ -194,13 +216,18 @@ button[aria-pressed='true'] { background: var(--ink); color: #1c251e; font-weigh
 button:disabled { color: var(--muted); opacity: 0.5; cursor: default; background: none; }
 button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .new { border: 1px solid var(--line); }
-.seed { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.credits { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+.credits summary { cursor: pointer; }
+.credits ul { margin: 8px 0; padding: 0; list-style: none; }
+.credits p { margin: 6px 0; }
+.credits a { color: var(--ink); }
 
 @media (max-width: 760px) {
   .hud > .left { top: 8px; left: 8px; }
   header { max-width: 210px; padding: 8px 12px; }
   .skypanel { font-size: 13px; }
-  h1, .seed, .row svg, .time { display: none; }
+  h1, .row svg, .time { display: none; }
   .season { font-size: 17px; }
   .census { top: 8px; right: 8px; width: 136px; padding: 2px 12px; }
   .row { padding: 3px 0; }
@@ -210,7 +237,11 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .actions { flex-wrap: wrap; }
   .kinrow { grid-template-columns: 1fr; }
   .loved { max-width: 210px; padding: 6px 12px; }
-  .zones { width: 210px; padding: 6px 12px; font-size: 12px; }
+  .zones { width: 216px; padding: 6px 8px; font-size: 11px; }
+  /* Bảy loài không vừa cạnh bảng số lượng: nằm ngay dưới bảng đó. */
+  .zones:has(th:nth-child(8)) { position: fixed; top: 266px; left: 8px; right: 8px; width: auto; }
+  .zones th + th, .zones td, .zones:has(th:nth-child(8)) tbody th { padding-left: 3px; white-space: nowrap; }
+  .zones i { width: 3px; margin-right: 4px; vertical-align: -1px; }
   .zones h2, .zones dl { display: none; }
   .gauge { grid-template-columns: 52px 1fr 34px; gap: 6px; font-size: 13px; }
   .chronicle { left: 8px; bottom: 104px; width: calc(100vw - 16px); font-size: 13px; }
@@ -222,6 +253,9 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .notices .news:not(:last-child) { display: none; }
   .hud:has(.chronicle.whole) .notices { display: none; }
   .hud > .valleys { left: 8px; right: 8px; bottom: 104px; width: auto; max-height: calc(100vh - 120px); }
+  .land-card { width: 142px; padding: 4px 10px; font-size: 13px; line-height: 1.35; }
+  .land-card strong { font-size: 15px; }
+  .land-card .blurb, .land-card .counts { display: none; }
   nav { left: 8px; right: 8px; bottom: 8px; flex-wrap: wrap; gap: 4px; justify-content: space-between; padding: 6px; }
   button { padding: 0 9px; }
 }

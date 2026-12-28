@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { Valley } from './scene/Valley';
+import { LandCards } from './ui/LandCards';
 import { ZoneLabels } from './ui/ZoneLabels';
 import { Hud } from './ui/Hud';
 import { sim } from './worker/client';
@@ -17,11 +18,12 @@ export function App() {
     } else sim.resume(DEFAULT_SEED);
   }, []);
 
-  if (!state.world) return <p className="loading">Đang đánh thức thung lũng…</p>;
+  if (!state.world) return <p className="loading">Đang đánh thức các vùng đất…</p>;
   return (
     <>
-      <Valley world={state.world} />
-      {state.showZones && <ZoneLabels />}
+      <Valley world={state.world} overview={state.overview} />
+      {state.overview && <LandCards state={state} />}
+      {state.showZones && !state.overview && <ZoneLabels biome={state.world.biome} />}
       <Hud state={state} />
     </>
   );

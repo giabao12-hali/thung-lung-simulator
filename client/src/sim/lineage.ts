@@ -97,7 +97,7 @@ function note(w: World, k: Kin, kind: LifeEvent['kind'], text: string, gap = 0):
 
 export function escaped(w: World, prey: Animal, by: Species) {
   const k = lifeOf(w, prey);
-  if (note(w, k, 'escape', by === 'wolf' ? 'Thoát khỏi sói' : 'Thoát khỏi cáo', 0.25)) k.escapes++;
+  if (note(w, k, 'escape', `Thoát khỏi ${lower(by)}`, 0.25)) k.escapes++;
 }
 
 export function caught(w: World, prey: Animal, hunter: Animal) {
@@ -105,6 +105,9 @@ export function caught(w: World, prey: Animal, hunter: Animal) {
   lifeOf(w, prey).killer = { id: k.id, species: k.species };
   if (++k.kills === 1) note(w, k, 'kill', `Hạ được con mồi đầu tiên, một con ${lower(prey.species)}`);
 }
+
+/** Chó đuổi được sói khỏi đàn cừu */
+export const drove = (w: World, dog: Animal) => note(w, lifeOf(w, dog), 'guard', 'Đuổi được sói khỏi đàn cừu', 0.25);
 
 export const climbedOut = (w: World, a: Animal) => note(w, lifeOf(w, a), 'ice', 'Sụt băng nhưng ngoi lên được', 0.1);
 

@@ -1,64 +1,103 @@
 import { useFrame } from '@react-three/fiber';
-import { useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import { ALL_SPECIES, State, type Species } from '../sim/types';
+import { ALL_SPECIES, State } from '../sim/types';
 import { sim, type WorldInfo } from '../worker/client';
 import { ANIMAL_STRIDE as N } from '../worker/protocol';
-import { antlerGeometry, deerGeometry, foxGeometry, rabbitGeometry, wolfGeometry } from './animalModels';
+import { CREATURES, Motion, loadCreatures, useCreatures, type Creature } from './creatures';
 import { SHADOW_LAYER, shared } from './atmosphere';
 import { SIZE } from '../sim/config';
 import { groundY, riverY } from './ground';
 import { animalFragment, animalVertex } from './shaders';
 
 interface Look {
-  geometry: THREE.BufferGeometry;
   max: number;
   scale: number;
-  /** Độ cao nhún và độ nghiêng thân mỗi bước */
+  /** Độ cao nhún và độ nghiêng thân mỗi bước, cho model không có động tác đi */
   hop: number;
   rock: number;
+  /** Lúc nằm thì thân hạ xuống chừng này, chân gập khuất trong cỏ */
+  lie: number;
 }
-const LOOKS: Record<Species, Look> = {
-  rabbit: { geometry: rabbitGeometry, max: 2500, scale: 1.15, hop: 0.26, rock: 0.22 },
-  fox: { geometry: foxGeometry, max: 300, scale: 1.0, hop: 0.08, rock: 0.06 },
-  deer: { geometry: deerGeometry, max: 800, scale: 0.88, hop: 0.12, rock: 0.07 },
-  wolf: { geometry: wolfGeometry, max: 200, scale: 1.05, hop: 0.09, rock: 0.06 },
+const LOOKS: Record<Creature, Look> = {
+  rabbit: { max: 2500, scale: 1.15, hop: 0.26, rock: 0.22, lie: 0.06 },
+  fox: { max: 300, scale: 1.0, hop: 0.08, rock: 0.06, lie: 0.3 },
+  deer: { max: 800, scale: 0.88, hop: 0.12, rock: 0.07, lie: 0.68 },
+  wolf: { max: 200, scale: 1.05, hop: 0.09, rock: 0.06, lie: 0.38 },
+  sheep: { max: 200, scale: 1.05, hop: 0.1, rock: 0.07, lie: 0.22 },
+  dog: { max: 30, scale: 0.95, hop: 0.1, rock: 0.07, lie: 0.42 },
+  frog: { max: 900, scale: 1.1, hop: 0.34, rock: 0.16, lie: 0 },
+  heron: { max: 150, scale: 0.95, hop: 0.02, rock: 0.03, lie: 0 },
+  buffalo: { max: 150, scale: 1.02, hop: 0.05, rock: 0.03, lie: 0.5 },
+  stag: { max: 400, scale: 0.88, hop: 0.12, rock: 0.07, lie: 0.75 },
+  stork: { max: 150, scale: 0.95, hop: 0, rock: 0, lie: 0 },
 };
-const LOOK_AT = ALL_SPECIES.map((s) => LOOKS[s]);
+void loadCreatures();
+/** Cách camera xa hơn chừng này thì vẽ bản rút gọn */
+const FAR = 32;
+const LOOK_AT = CREATURES.map((c) => LOOKS[c]);
+const STAG = CREATURES.indexOf('stag');
+const STORK = CREATURES.indexOf('stork');
 
 /** Vị trí đang vẽ của từng con vật (id, x, y, z), để chọn bằng chuột và để camera bám theo. */
 export const drawn = { count: 0, data: new Float32Array(3800 * 4) };
 
-const material = new THREE.ShaderMaterial({
+export const animalMaterial = new THREE.ShaderMaterial({
   uniforms: { ...shared },
   vertexShader: animalVertex,
   fragmentShader: animalFragment,
 });
 
+const FLIGHT = 5.5;
+/** Độ cao đang bay của từng con diệc, đổi dần để cất cánh và đáp xuống cho mượt */
+const lift = new Map<number, number>();
+const FROG = ALL_SPECIES.indexOf('frog');
+const HERON = ALL_SPECIES.indexOf('heron');
+const BUFFALO = ALL_SPECIES.indexOf('buffalo');
+const DEER = ALL_SPECIES.indexOf('deer');
+const motions = new Map<number, Motion>();
+let frame = 0;
 const previousAt = new Map<number, number>();
 const dummy = new THREE.Object3D();
 dummy.rotation.order = 'YXZ';
 
 export function Animals({ world }: { world: WorldInfo }) {
   const meshes = useRef<(THREE.InstancedMesh | null)[]>([]);
-  const antlers = useRef<THREE.InstancedMesh>(null);
+  const models = useCreatures();
+  const parts = useMemo(
+    () =>
+      // Nửa đầu là bản đầy đủ, nửa sau là bản nhìn xa, cùng thứ tự.
+      [false, true].flatMap((distant) => CREATURES.map((name) => {
+        const { material, clips, ...shapes } = models[name];
+        const geometry = distant ? shapes.far : shapes.geometry;
+        const [now, old] = [0, 1].map(() => new THREE.InstancedBufferAttribute(new Float32Array(LOOKS[name].max * 4), 4).setUsage(THREE.DynamicDrawUsage));
+        geometry.setAttribute('aNow', now);
+        geometry.setAttribute('aOld', old);
+        return { name, geometry, material, clips, now, old };
+      })),
+    [models],
+  );
+  useEffect(() => {
+    lift.clear();
+    motions.clear();
+  }, [world, models]);
 
-  useFrame(() => {
+  useFrame(({ camera }, dt) => {
     const { previous, current } = sim.live;
     // Vẽ trễ một nhịp mô phỏng để luôn nội suy giữa hai vị trí đã biết.
     const t = sim.progress();
     previousAt.clear();
     for (let o = 0; o < previous.length; o += N) previousAt.set(previous[o], o);
 
-    const count = ALL_SPECIES.map(() => 0);
+    const count = parts.map(() => 0);
+    const half = SIZE / 2;
     drawn.count = 0;
-    let bucks = 0;
+    frame++;
+    const pace = dt * sim.motionRate();
     for (let o = 0; o < current.length; o += N) {
       const id = current[o];
       const kind = current[o + 1];
-      const mesh = meshes.current[kind];
       const look = LOOK_AT[kind];
-      if (!mesh || count[kind] >= look.max) continue;
       let x = current[o + 2];
       let z = current[o + 3];
       let heading = current[o + 4];
@@ -76,59 +115,92 @@ export function Animals({ world }: { world: WorldInfo }) {
       }
       const running = state === State.Flee || state === State.Hunt || state === State.Guard;
       const low = state === State.Stalk;
-      const beat = shared.uTime.value * (running ? 15 : 9) + id;
-      const hop = moving ? Math.abs(Math.sin(beat)) * look.hop * (low ? 0.3 : 1) : 0;
       const size = current[o + 6] * look.scale;
       const lying = state === State.Rest || state === State.Hide;
-      // Thỏ trong hang chỉ thò nửa người lên.
-      const sink = state === State.Hide ? 0.25 : 0;
+      // Thỏ trong hang chỉ thò nửa người lên; ếch lặn hoặc vùi trong bùn chỉ còn hai mắt.
+      const sink = state === State.Hide ? (kind === FROG ? 0.24 * size : 0.25) : lying ? look.lie * size : 0;
       // Trên hồ thì đứng trên mặt băng chứ không phải dưới đáy.
       const onRiver = world.river[Math.floor(z) * SIZE + Math.floor(x)] === 1;
-      const y = Math.max(groundY(world, x, z), shared.uLake.value + 0.03, onRiver ? riverY(world, x, z) + 0.03 : 0);
+      const ground = groundY(world, x, z);
+      let y = Math.max(ground, shared.uLake.value + 0.03, onRiver ? riverY(world, x, z) + 0.03 : 0);
+      // Trâu ngâm mình ngang bụng, diệc lội tới gối.
+      if (ground < -0.1 && (kind === BUFFALO || kind === HERON)) y = Math.max(ground, y - (kind === BUFFALO ? 0.55 : 0.4) * size);
+      let aloft = 0;
+      if (kind === HERON) {
+        aloft = lift.get(id) ?? 0;
+        const goal = current[o + 7] ? 1 : 0;
+        aloft += (goal - aloft) * Math.min(1, dt * sim.motionRate() * (goal ? 1.6 : 3));
+        if (aloft < 0.01) aloft = 0;
+        lift.set(id, aloft);
+        y += aloft * FLIGHT;
+      }
+      // Hươu đực có gạc và diệc đang bay dùng model riêng.
+      const shape = kind === DEER && current[o + 7] ? STAG : aloft > 0.06 ? STORK : kind;
+      const away = Math.hypot(x - half - camera.position.x, y - camera.position.y, z - half - camera.position.z);
+      const part = away > FAR ? shape + CREATURES.length : shape;
+      const mesh = meshes.current[part];
+      const at = count[part];
+      if (!mesh || at >= LOOK_AT[shape].max) continue;
+      count[part]++;
       drawn.data.set([id, x, y, z], drawn.count++ * 4);
-      dummy.position.set(x, y + hop - sink, z);
+
+      const { clips, now, old } = parts[part];
+      const eating = state === State.Eat || state === State.Drink;
+      const gait = moving ? ((running && clips.run) || clips.walk) : null;
+      const clip = clips.fly ?? gait ?? (eating && !moving ? clips.eat : null) ?? clips.idle ?? null;
+      let motion = motions.get(id);
+      if (motion?.shape !== shape) {
+        motions.set(id, (motion = new Motion(x, z, id, shape)));
+        motion.sink = sink;
+      }
+      motion.sink += (sink - motion.sink) * Math.min(1, pace * 5);
+      motion.seen = frame;
+      motion.step(clip, Math.hypot(x - motion.x, z - motion.z), size, pace);
+      motion.x = x;
+      motion.z = z;
+      motion.write(now.array as Float32Array, old.array as Float32Array, at);
+
+      // Model không có động tác thì nhún và nghiêng cả thân.
+      const beat = shared.uTime.value * (running ? 15 : 9) + id;
+      const stiff = moving && !gait && shape !== STORK;
+      const hop = stiff ? Math.abs(Math.sin(beat)) * look.hop * (low ? 0.3 : 1) : 0;
+      dummy.position.set(x, y + hop - motion.sink + (shape === STORK ? 0.7 * size : 0), z);
       dummy.rotation.y = -heading;
-      dummy.rotation.z = moving
+      dummy.rotation.z = stiff
         ? Math.cos(beat) * look.rock
-        : state === State.Eat || state === State.Drink
+        : eating && !moving && !clips.eat
           ? -0.22 - Math.sin(shared.uTime.value * 5 + id) * 0.05
-          : state === State.Alert
-            ? 0.12 + Math.sin(shared.uTime.value * 1.5 + id) * 0.04
-            : 0;
-      dummy.scale.set(size, size * (lying ? 0.72 : low ? 0.8 : 1), size);
+          : 0;
+      dummy.scale.set(size, size * (low ? 0.85 : 1), size);
       dummy.updateMatrix();
-      mesh.setMatrixAt(count[kind]++, dummy.matrix);
-      if (current[o + 7]) antlers.current?.setMatrixAt(bucks++, dummy.matrix);
+      mesh.setMatrixAt(at, dummy.matrix);
     }
-    if (antlers.current) {
-      antlers.current.count = bucks;
-      antlers.current.instanceMatrix.needsUpdate = true;
+    // Quên những con đã chết hoặc ở bản đồ khác.
+    if (motions.size > drawn.count * 1.5 + 50) {
+      for (const [id, m] of motions) if (m.seen !== frame) motions.delete(id), lift.delete(id);
     }
     meshes.current.forEach((mesh, k) => {
       if (!mesh) return;
       mesh.count = count[k];
       mesh.instanceMatrix.needsUpdate = true;
+      for (const a of [parts[k].now, parts[k].old]) {
+        a.clearUpdateRanges();
+        a.addUpdateRange(0, count[k] * 4);
+        a.needsUpdate = true;
+      }
     });
   });
 
-  return [
+  return parts.map(({ name, geometry, material }, k) => (
     <instancedMesh
-      key="antlers"
-      ref={antlers}
-      layers-mask={1 | (1 << SHADOW_LAYER)}
-      args={[antlerGeometry, material, LOOKS.deer.max]}
-      frustumCulled={false}
-    />,
-    ...ALL_SPECIES.map((species, k) => (
-    <instancedMesh
-      key={species}
+      key={`${name}-${geometry.uuid}`}
       ref={(m) => {
         meshes.current[k] = m;
         m?.layers.enable(SHADOW_LAYER);
       }}
-      args={[LOOKS[species].geometry, material, LOOKS[species].max]}
+      args={[geometry, material, LOOKS[name].max]}
+      dispose={null}
       frustumCulled={false}
     />
-    )),
-  ];
+  ));
 }

@@ -1,5 +1,5 @@
-import { HUNT, SIZE, SPECIES, STALK, STRIKE, WEATHER, ZONES } from './config';
-import { dayOf, seasonOf } from './calendar';
+import { FLOCK, HUNT, MARSH, SIZE, SPECIES, STALK, STRIKE, WEATHER, ZONES } from './config';
+import { dayOf, daylight, seasonOf } from './calendar';
 import { Zone, type Habit } from './habits';
 import {
   arrived,
@@ -17,10 +17,15 @@ import {
 } from './body';
 import { bestFood, fording, feed, habitOf, seekMate, shelter, thirsty, travel, wander } from './needs';
 import { fleeFire } from './fire';
+import { repelled } from './flock';
 import { goDrink, keepWarm, leaveIce, onIce } from './ice';
 import { caught, escaped } from './lineage';
+import { mudAt } from './marsh';
 import { flowField, tileAt } from './terrain';
 import { State, type Animal, type DeathCause, type Hunt, type Reason, type World } from './types';
+
+/** Mùi đàn cừu lẫn mùi chó nên kém hấp dẫn hơn mùi hươu */
+const FLOCK_SMELL = 0.3;
 
 interface Choice {
   prey: Animal;
@@ -86,9 +91,40 @@ export function judgeDeer(w: World, d: Animal, index: Index, far: number, season
     .add(herd <= 2, 0.35, 'lone')
     .add(season === 3 && zone !== Zone.Forest, 0.2, 'snow')
     .add(onIce(w, d), 0.35, 'ice')
-    .add(!w.iceShare && w.terrain.shoreDist[tileAt(d.x, d.y)] <= 1, 0.12, 'cornered');
+    .add(!w.iceShare && w.terrain.shoreDist[tileAt(d.x, d.y)] <= 1, 0.12, 'cornered')
+    .add(mudAt(w, d) > 0.4, 0.2, 'mud');
   const score = s.total - herd * 0.02 - bucks * 0.03 - far * 0.025 - (zone === Zone.Highland ? 0.35 : 0);
   return { prey: d, score, reasons: s.reasons() };
+}
+
+/** Cừu chậm và khờ, nhưng gần chó hay gần lán thì nguy hiểm. */
+export function judgeSheep(w: World, s: Animal, index: Index, far: number, light = daylight(dayOf(w.tick))): Choice {
+  let dogs = 0;
+  let flock = 0;
+  index.near('dog', s.x, s.y, 9, (d) => isAdult(d) && dogs++);
+  index.near('sheep', s.x, s.y, 6, () => flock++);
+  const score = new Score()
+    .add(!isAdult(s), 0.25, 'young')
+    .add(isOld(s), 0.2, 'old')
+    .add(isWeak(s), 0.25, 'weak')
+    .add(flock <= 3, 0.4, 'lone')
+    .add(dogs === 0, 0.3, 'unguarded');
+  const nearFold = w.flock && w.flock.toFold.dist[tileAt(s.x, s.y)] < 7 ? 0.1 : 0;
+  // Mưa và đêm che bớt tiếng chân nên sói bạo hơn.
+  const cover = w.weather.rain * 0.2 + (light < 0.3 ? 0.15 : 0);
+  return { prey: s, score: score.total + cover - dogs * 0.18 - nearFold - far * 0.025, reasons: score.reasons() };
+}
+
+/** Trâu khỏe trong đàn thì sói chịu; chỉ dám nhắm con non, già, yếu hoặc lạc đàn. */
+export function judgeBuffalo(b: Animal, index: Index, far: number): Choice {
+  let horns = 0;
+  index.near('buffalo', b.x, b.y, 7, (o) => o !== b && isAdult(o) && horns++);
+  const s = new Score()
+    .add(!isAdult(b), 0.45, 'young')
+    .add(isOld(b), 0.25, 'old')
+    .add(isWeak(b), 0.35, 'weak')
+    .add(horns === 0, 0.35, 'lone');
+  return { prey: b, score: s.total - (isAdult(b) && !isOld(b) && !isWeak(b) ? 0.7 : 0) - horns * 0.09 - far * 0.025, reasons: s.reasons() };
 }
 
 function chooseDeer(w: World, pack: Animal[], index: Index, season: number): Choice | null {
@@ -105,8 +141,30 @@ function chooseDeer(w: World, pack: Animal[], index: Index, season: number): Cho
       const choice = judgeDeer(w, d, index, far, season);
       if (!best || choice.score > best.score) best = choice;
     });
+    if (repelled(w, wolf)) continue;
+    if (w.marsh) {
+      index.near('buffalo', wolf.x, wolf.y, vision, (b, d2) => {
+        if (seen.has(b.id) || !landBetween(w, wolf, b)) return;
+        seen.add(b.id);
+        const choice = judgeBuffalo(b, index, Math.sqrt(d2));
+        if (!best || choice.score > best.score) best = choice;
+      });
+    }
+    if (!w.flock) continue;
+    index.near('sheep', wolf.x, wolf.y, vision, (s, d2) => {
+      if (seen.has(s.id) || !landBetween(w, wolf, s)) return;
+      seen.add(s.id);
+      const choice = judgeSheep(w, s, index, Math.sqrt(d2));
+      if (!best || choice.score > best.score) best = choice;
+    });
   }
   return best;
+}
+
+/** Đàn có chó canh: bầy từ ba con trở lên cử một con ra mặt dụ chó đi. */
+export function pickDecoy(pack: Animal[], leader: number, prey: Animal, index: Index): number | undefined {
+  if (prey.species !== 'sheep' || pack.length < 3 || !index.nearest('dog', prey.x, prey.y, 14, isAdult)) return undefined;
+  return pack.filter((b) => b.id !== leader).sort((a, b) => b.energy - a.energy || a.id - b.id)[0].id;
 }
 
 /** Mỗi tick: chuyển giai đoạn hoặc kết thúc các cuộc săn. */
@@ -115,7 +173,7 @@ export function updateHunts(w: World, index: Index) {
   w.hunts = w.hunts.filter((h) => {
     const prey = index.byId.get(h.prey);
     const pack = packOf(w, h.leader);
-    const active = pack.filter((a) => a.chase >= 0 && a.state !== State.Drink);
+    const active = pack.filter((a) => a.chase >= 0 && a.state !== State.Drink && !repelled(w, a));
     const stop = (rest: boolean) => {
       for (const a of pack) {
         if (a.state !== State.Hunt && a.state !== State.Stalk) continue;
@@ -133,7 +191,7 @@ export function updateHunts(w: World, index: Index) {
       return stop(true);
     }
     if (nearest > SPECIES.wolf.vision * 1.8) return stop(false);
-    const ready = active.every((a) => Math.abs(slotTurn(a, prey, pack, h)) < 0.45 && distance(a, prey) < STALK.wolf.launchAt + 2);
+    const ready = active.every((a) => a.id === h.decoy || Math.abs(slotTurn(a, prey, pack, h)) < 0.45 && distance(a, prey) < STALK.wolf.launchAt + 2);
     const spotted = prey.state === State.Flee && nearest < STALK.rushWithin;
     if (ready || spotted || w.tick - h.since > STALK.wolf.maxTicks) {
       h.phase = 'chase';
@@ -163,6 +221,15 @@ function followPlan(w: World, a: HunterAnimal, index: Index, h: Hunt) {
   a.targetId = prey.id;
   a.reasons = h.reasons;
   const chasing = h.phase === 'chase';
+  if (a.id === h.decoy) {
+    const dog = index.nearest('dog', a.x, a.y, 20, isAdult);
+    if (dog && distance(dog, prey) < FLOCK.leash) {
+      // Đứng ngay tầm mắt chó, ở phía xa con mồi, giữ khoảng cách để nhử.
+      const off = distance(dog, prey) || 1;
+      const to = { x: dog.x + ((dog.x - prey.x) / off) * 6, y: dog.y + ((dog.y - prey.y) / off) * 6 };
+      if (!w.blocked[tileAt(to.x, to.y)] && landBetween(w, a, to)) return setTarget(a, State.Stalk, to.x, to.y, 'lure');
+    }
+  }
   if (!landBetween(w, a, prey)) {
     const way = flowField(w.blocked, [tileAt(prey.x, prey.y)]).next;
     followField(w, a, State.Stalk, way, chasing ? 'cutoff' : 'flank');
@@ -190,7 +257,10 @@ function followPlan(w: World, a: HunterAnimal, index: Index, h: Hunt) {
 }
 
 function decideWolf(w: World, a: HunterAnimal, index: Index, season: number, light: number) {
+  if (a.intent === 'repelled' && a.state === State.Flee && !arrived(a)) return;
   const plan = w.hunts.find((h) => h.leader === a.leader);
+  // Vừa bị chó đuổi thì nằm chờ cho hoàn hồn, để đồng bọn làm tiếp.
+  if (plan && repelled(w, a)) return setTarget(a, State.Rest, a.x, a.y, 'repelled');
   if (plan) return followPlan(w, a, index, plan);
 
   const h = HUNT.wolf;
@@ -205,7 +275,7 @@ function decideWolf(w: World, a: HunterAnimal, index: Index, season: number, lig
   if (desperate || (hungry && night)) {
     const choice = leads ? chooseDeer(w, pack, index, season) : null;
     if (choice && (desperate || choice.score > STALK.worthIt)) {
-      const next: Hunt = { leader: a.id, prey: choice.prey.id, phase: 'encircle', since: w.tick, reasons: choice.reasons };
+      const next: Hunt = { leader: a.id, prey: choice.prey.id, phase: 'encircle', since: w.tick, reasons: choice.reasons, decoy: pickDecoy(pack, a.id, choice.prey, index) };
       w.hunts.push(next);
       return followPlan(w, a, index, next);
     }
@@ -257,6 +327,14 @@ function chooseRabbit(w: World, a: HunterAnimal, index: Index): Choice | null {
     const choice = judgeRabbit(w, r, far);
     if ((!best || choice.score > best.score) && landBetween(w, a, r)) best = choice;
   });
+  // Ở đầm lầy cáo bắt thêm ếch, miễn là nó chưa xuống nước.
+  if (w.marsh && a.species === 'fox') {
+    index.near('frog', a.x, a.y, vision * 0.5, (f, d2) => {
+      if (f.state === State.Hide || w.blocked[tileAt(f.x, f.y)]) return;
+      const score = 0.1 - Math.sqrt(d2) * 0.06;
+      if ((!best || score > best.score) && landBetween(w, a, f)) best = { prey: f, score, reasons: ['near'] };
+    });
+  }
   return best;
 }
 
@@ -350,6 +428,7 @@ function followScent(w: World, a: HunterAnimal, index: Index) {
     if (x < 1 || y < 1 || x > SIZE - 1 || y > SIZE - 1 || w.blocked[tileAt(x, y)]) continue;
     let n = 0;
     index.near(HUNT[a.species].prey, x, y, 8, () => n++);
+    if (a.species === 'wolf' && !repelled(w, a)) for (const s of ['sheep', 'buffalo'] as const) index.near(s, x, y, 8, () => (n += FLOCK_SMELL));
     if (n > best && landBetween(w, a, { x, y })) {
       best = n;
       bx = x;
@@ -409,10 +488,11 @@ export function pursue(w: World, a: HunterAnimal, index: Index, dead: Map<number
     around++;
     if (b.state === State.Guard && d2 < 12) guards++;
   });
+  if (prey.species === 'sheep') index.near('dog', prey.x, prey.y, 3.5, (b) => b.state === State.Guard && guards++);
   const pack: Animal[] = [];
   if (h.share) index.near(a.species, a.x, a.y, 12, (b) => b !== a && !dead.has(b.id) && pack.push(b));
   // Sói đơn độc khó hạ hươu; có bầy thì dễ hơn nhiều.
-  const teamwork = prey.species === 'deer' ? Math.min(1, 0.55 + pack.length * 0.2) : 1;
+  const teamwork = prey.species === 'deer' ? Math.min(1, 0.55 + pack.length * 0.2) : prey.species === 'buffalo' && isAdult(prey) ? Math.min(0.8, 0.1 + pack.length * 0.15) : 1;
   const habit = habitOf(w, a, seasonOf(dayOf(w.tick)));
   const frail = !isAdult(prey) ? STRIKE.young : isWeak(prey) ? STRIKE.weak : isOld(prey) ? STRIKE.old : STRIKE.healthy;
   const surprise = a.intent === 'pounce' && prey.state !== State.Flee ? STRIKE.unaware : 1;
@@ -422,7 +502,12 @@ export function pursue(w: World, a: HunterAnimal, index: Index, dead: Map<number
     dead.set(prey.id, 'hunted');
     caught(w, prey, a);
     if (prey.species === 'rabbit' || prey.species === 'deer') w.danger[prey.species][cellAt(prey.x, prey.y)] += 1;
-    const feast = prey.species === h.prey ? 1 : 0.4;
+    if (prey.species === 'sheep') {
+      w.danger.deer[cellAt(prey.x, prey.y)] += 1;
+      if (w.flock) w.flock.lost++;
+    }
+    if (prey.species === 'buffalo') w.danger.deer[cellAt(prey.x, prey.y)] += 1;
+    const feast = prey.species === h.prey || prey.species === 'sheep' || prey.species === 'buffalo' ? 1 : prey.species === 'frog' ? MARSH.frogForFox : 0.4;
     feed(a, h.meal * feast, habit);
     a.water = Math.min(1, a.water + 0.2);
     if (feast === 1) {

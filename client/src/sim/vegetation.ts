@@ -1,3 +1,4 @@
+import { BIOMES } from './biomes';
 import { FIRE, FOOD, SIZE, TICKS_PER_DAY, TILES, VEG, VEG_SLICES, WEATHER, ZONES } from './config';
 import { dayOf, seasonOf } from './calendar';
 import { Zone } from './habits';
@@ -11,6 +12,7 @@ export function updateVegetation(w: World) {
   const dt = VEG_SLICES / TICKS_PER_DAY;
   const { rain, heat, temp } = w.weather;
   const warm = clamp01(temp / 20);
+  const { seedling, grass, damp: wetter } = BIOMES[w.biome];
   const { water, river, shoreDist, height, waterLevel, zone } = w.terrain;
 
   for (let i = w.tick % VEG_SLICES; i < TILES; i += VEG_SLICES) {
@@ -22,7 +24,7 @@ export function updateVegetation(w: World) {
     const altitude = (height[i] - waterLevel) / 0.5;
     // Nước ngấm từ sông làm bờ sông ẩm cả ở trên cao.
     const seep = shoreDist[i] < 3 ? 0.55 - shoreDist[i] * 0.1 : 0;
-    const ground = Math.max(seep, clamp01(0.62 - altitude * 0.55)) * (1 - heat * 0.5 * WEATHER.droughtOn[zone[i]]);
+    const ground = Math.max(seep, clamp01(0.62 + wetter - altitude * 0.55)) * (1 - heat * 0.5 * WEATHER.droughtOn[zone[i]]);
     let m = w.moisture[i];
     m += (ground - m) * 0.12 * dt;
     // Tán cây giữ ẩm cho đất bên dưới.
@@ -36,7 +38,7 @@ export function updateVegetation(w: World) {
     let g = w.grass[i];
     const cap = fertile * (1 - 0.6 * w.tree[i]);
     const growth =
-      VEG.grassGrowth * ZONES.grass[zone[i]] * VEG.grassSeason[season] * damp * food * (g + 0.03) * Math.max(0, cap - g);
+      VEG.grassGrowth * grass * ZONES.grass[zone[i]] * VEG.grassSeason[season] * damp * food * (g + 0.03) * Math.max(0, cap - g);
     const ash = w.ash[i];
     if (ash > 0) w.ash[i] = Math.max(0, ash - VEG.ashFade * dt);
     g += (growth + VEG.grassSeed * (1 + VEG.ashGrass * ash) * VEG.grassSeason[season] * cap) * dt;
@@ -72,7 +74,7 @@ export function updateVegetation(w: World) {
           const j = ny * SIZE + nx;
           let crowd = 0;
           forNeighbours(j, (k) => (crowd += w.tree[k] > 0 ? 1 : 0));
-          if (!water[j] && !river[j] && !w.burrow[j] && w.tree[j] === 0 && w.moisture[j] > 0.3 && crowd < 6 && w.rng.chance(ZONES.seedling[zone[j]])) {
+          if (!water[j] && !river[j] && !w.burrow[j] && w.tree[j] === 0 && w.moisture[j] > 0.3 && crowd < 6 && w.rng.chance(ZONES.seedling[zone[j]] * seedling)) {
             w.tree[j] = 0.05;
           }
         }

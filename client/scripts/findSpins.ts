@@ -6,7 +6,7 @@ const STATES = ['Wander', 'Rest', 'Eat', 'Drink', 'Flee', 'Hide', 'Hunt', 'Mate'
 const WINDOW = 40;
 
 /**
- * Tìm con vật xoay vòng tại chỗ trong năm đầu: trong 2 giây ở tốc độ 1×, hướng đi đổi tổng cộng
+ * Tìm con vật xoay vòng tại chỗ trong năm đầu: trong 4 giây ở tốc độ 1×, hướng đi đổi tổng cộng
  * hơn hai vòng mà hầu như không đi được đâu. Đo theo bước đi thật, không theo hướng thân đã làm mượt.
  */
 export function findSpins(seed: number) {
@@ -21,7 +21,8 @@ export function findSpins(seed: number) {
     const fresh = w.tick % WINDOW === 0;
     for (const a of w.animals) {
       const t = track.get(a.id);
-      if (t && (a.x !== t.px || a.y !== t.py)) {
+      // Gộp ba tick một: bạn đàn xô nhẹ nhau vài phần trăm ô thì không tính là đổi hướng.
+      if (t && w.tick % 3 === 0 && Math.hypot(a.x - t.px, a.y - t.py) > 0.06) {
         const way = Math.atan2(a.y - t.py, a.x - t.px);
         t.turned += Math.abs(Math.atan2(Math.sin(way - t.way), Math.cos(way - t.way)));
         t.way = way;

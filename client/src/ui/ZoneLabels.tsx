@@ -1,8 +1,8 @@
 import { zoneLabels } from '../scene/Zones';
-import { ZONE_NAMES } from '../sim/habits';
+import { BIOMES, type Biome } from '../sim/biomes';
 
-export function ZoneLabels() {
-  return ZONE_NAMES.map((name, z) => (
+export function ZoneLabels({ biome }: { biome: Biome }) {
+  return BIOMES[biome].zones.map((name, z) => (
     <span
       key={name}
       className="zone-label"

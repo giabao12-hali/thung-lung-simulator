@@ -76,11 +76,12 @@ export function goDrink(w: World, a: Animal): boolean {
   setTarget(a, State.Drink, a.x, a.y, 'snow');
   return true;
 }
-const breaksIce = (a: Animal) => a.species === 'deer' || a.species === 'wolf';
+const breaksIce = (a: Animal) => a.species === 'deer' || a.species === 'wolf' || a.species === 'buffalo';
 
 /** Uống khi đã đứng đúng chỗ */
 export function drink(w: World, a: Animal, tile: number) {
-  if (a.intent === 'snow') {
+  if (a.intent === 'trough') a.water = Math.min(1, a.water + 0.03);
+  else if (a.intent === 'snow') {
     // Tuyết phải tan trong bụng nên tốn sức.
     a.water = Math.min(1, a.water + ICE.snowWater);
     a.energy -= ICE.snowEnergy;
@@ -110,6 +111,8 @@ export function leaveIce(w: World, a: Animal): boolean {
 export function checkIce(w: World, a: Animal, dead: Map<number, DeathCause>) {
   const tile = tileAt(a.x, a.y);
   if (!w.terrain.water[tile]) return;
+  // Diệc bay qua, ếch và trâu bơi được.
+  if (a.species === 'heron' || a.species === 'frog' || (a.species === 'buffalo' && w.marsh?.shallow[tile])) return;
   const cracks = w.ice[tile] < ICE.uneasy && w.rng.chance(ICE.crack[a.species]);
   if (!w.blocked[tile] && !cracks) return;
   a.energy -= ICE.coldShock;

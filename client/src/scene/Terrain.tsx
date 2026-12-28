@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { SIZE } from '../sim/config';
 import type { WorldInfo } from '../worker/client';
 import { SHADOW_LAYER, shared } from './atmosphere';
-import { tileY } from './ground';
+import { tileY, type Relief } from './ground';
 import { skirtFragment, terrainFragment, terrainVertex, waterFragment, waterVertex } from './shaders';
 
 const DEPTH = -7;
@@ -30,7 +30,7 @@ const waterMaterial = new THREE.ShaderMaterial({
 });
 
 /** Lưới có đỉnh ở tâm mỗi ô, khớp với cách mô phỏng và texture đánh chỉ số. */
-function gridGeometry(y: (x: number, y: number) => number) {
+export function gridGeometry(y: (x: number, y: number) => number) {
   const position = new Float32Array(SIZE * SIZE * 3);
   const index: number[] = [];
   for (let j = 0; j < SIZE; j++) {
@@ -50,7 +50,7 @@ function gridGeometry(y: (x: number, y: number) => number) {
 }
 
 /** Bốn vách đất quanh rìa, để thung lũng trông như một mô hình cắt rời. */
-function skirtGeometry(world: WorldInfo) {
+export function skirtGeometry(world: Relief) {
   const position: number[] = [];
   const normal: number[] = [];
   const last = SIZE - 1;

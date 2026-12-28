@@ -1,11 +1,14 @@
-import { CLIMATE, DECIDE_INTERVAL, FIRE, SPECIES, STALK, TICKS_PER_DAY, WEATHER, ZONES } from './config';
+import { CLIMATE, DECIDE_INTERVAL, FIRE, FLOCK, MARSH, SPECIES, STALK, TICKS_PER_DAY, WEATHER, ZONES } from './config';
 import { dayOf, daylight, seasonOf } from './calendar';
 import { Zone } from './habits';
-import { Index, arrived, isHunter, move, zoneOf } from './body';
+import { Index, arrived, isHunter, jostle, move, zoneOf } from './body';
+import { decideDog, decideSheep, updateFlock } from './flock';
 import { decideGrazer } from './grazers';
 import { decideHunter, organisePacks, pursue, updateHunts } from './hunters';
 import { checkIce, drink } from './ice';
 import { bury, gaveBirth } from './lineage';
+import { catchInsects, decideBuffalo, decideFrog, decideHeron, strike, updateMarsh } from './marsh';
+import { inYard } from './obstacles';
 import { eat } from './needs';
 import { flowField, tileAt } from './terrain';
 import { State, type Animal, type DeathCause, type Species, type World } from './types';
@@ -42,6 +45,7 @@ export function spawn(w: World, species: Species, x: number, y: number, age: num
     since: 0,
     alarmBy: -1,
     alarmUntil: 0,
+    veer: 0,
   };
   w.animals.push(a);
   return a;
@@ -66,6 +70,8 @@ export function updateAnimals(w: World) {
   const thirst = 1 + w.weather.heat * WEATHER.droughtThirst;
   if (w.tick % 30 === 1) organisePacks(w, index);
   updateHunts(w, index);
+  updateFlock(w);
+  updateMarsh(w);
 
   // Con mới sinh được nối vào cuối mảng và chỉ bắt đầu sống từ tick sau.
   const count = w.animals.length;
@@ -76,7 +82,8 @@ export function updateAnimals(w: World) {
 
     const running = a.state === State.Flee || a.state === State.Hunt || a.state === State.Guard;
     const idle = a.state === State.Rest || a.state === State.Hide || a.state === State.Alert;
-    const effort = running ? 1.8 : idle ? 0.55 : 1;
+    const tame = a.species === 'sheep' || a.species === 'dog';
+    const effort = running ? (tame ? FLOCK.trot : 1.8) : a.intent === 'hibernate' ? MARSH.sleepCost : idle ? 0.55 : 1;
     a.age += 1 / TICKS_PER_DAY;
     a.energy -= (s.energyPerDay * effort * (1 + (cold ? cold * exposed(w, a) : 0))) / TICKS_PER_DAY;
     a.water -= (s.thirstPerDay * thirst * (idle ? 0.6 : 1)) / TICKS_PER_DAY;
@@ -103,7 +110,12 @@ export function updateAnimals(w: World) {
     }
 
     if ((w.tick + a.id) % DECIDE_INTERVAL === 0) {
-      if (isHunter(a)) decideHunter(w, a, index, season, light);
+      if (a.species === 'sheep') decideSheep(w, a, index, season, light);
+      else if (a.species === 'dog') decideDog(w, a, index, season, light);
+      else if (a.species === 'frog') decideFrog(w, a, index, season, light);
+      else if (a.species === 'heron') decideHeron(w, a, index, season, light);
+      else if (a.species === 'buffalo') decideBuffalo(w, a, index, season, light);
+      else if (isHunter(a)) decideHunter(w, a, index, season, light);
       else decideGrazer(w, a, index, season, light);
     }
     act(w, a, index, dead);
@@ -119,12 +131,15 @@ export function updateAnimals(w: World) {
     }
     w.animals = w.animals.filter((a) => !dead.has(a.id));
   }
+  jostle(w);
 }
 
 /** Phần cái lạnh mà con vật phải chịu ở chỗ đang đứng */
 function exposed(w: World, a: Animal) {
   if (a.state === State.Hide) return CLIMATE.inBurrow;
   if (a.intent === 'huddle') return CLIMATE.huddled;
+  // Trong lán có mái che và rơm ấm.
+  if ((a.species === 'sheep' || a.species === 'dog') && inYard(w, a)) return CLIMATE.inBurrow;
   return zoneOf(w, a) === Zone.Forest ? CLIMATE.inForest : 1;
 }
 
@@ -151,6 +166,7 @@ function giveBirth(w: World, a: Animal) {
 
 function act(w: World, a: Animal, index: Index, dead: Map<number, DeathCause>) {
   const s = SPECIES[a.species];
+  if (a.species === 'heron') strike(w, a, index, dead);
   if (a.chase < 0) a.chase++;
   if (a.state === State.Hunt && isHunter(a)) return pursue(w, a, index, dead);
   if (a.state === State.Rest || a.state === State.Hide || a.state === State.Alert) return;
@@ -159,14 +175,15 @@ function act(w: World, a: Animal, index: Index, dead: Map<number, DeathCause>) {
     const fleeing = a.state === State.Flee;
     const snowbound = fleeing && a.species === 'deer' && seasonOf(dayOf(w.tick)) === 3 && zoneOf(w, a) !== Zone.Forest;
     const pace =
-      a.state === State.Travel ? ZONES.travelPace : a.state === State.Stalk && isHunter(a) ? STALK[a.species].pace : 1;
-    const walk = a.state === State.Guard ? s.run : s.walk * pace;
+      a.species === 'sheep' && a.state === State.Travel ? FLOCK.drivePace : a.state === State.Travel ? ZONES.travelPace : a.state === State.Stalk && isHunter(a) ? STALK[a.species].pace : 1;
+    const walk = a.state === State.Guard || a.intent === 'fly' || (a.species === 'heron' && a.state === State.Mate) ? s.run : s.walk * pace;
     move(w, a, fleeing ? s.run * (snowbound ? ZONES.deerInSnow : 1) : walk);
     return;
   }
 
   const tile = tileAt(a.x, a.y);
-  if (a.state === State.Eat) {
+  if (a.state === State.Eat && a.species === 'frog') catchInsects(w, a, index);
+  else if (a.state === State.Eat) {
     eat(w, a, tile);
   } else if (a.state === State.Drink) drink(w, a, tile);
 }

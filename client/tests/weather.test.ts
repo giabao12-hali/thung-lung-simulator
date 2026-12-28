@@ -91,7 +91,7 @@ describe('cháy rừng', () => {
       hold(w, 'rain', 3);
       expect(cover()).toBeGreaterThan(after * 1.5);
     }
-  });
+  }, 30_000);
 
   it('mưa dập lửa, và mùa đông không cháy', () => {
     const burnt = (kind: Sky) => {

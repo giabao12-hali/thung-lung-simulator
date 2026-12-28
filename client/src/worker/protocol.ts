@@ -1,10 +1,11 @@
+import type { Biome } from '../sim/biomes';
 import type { Zone } from '../sim/habits';
 import type { ValleyInfo } from './storage';
 import type { Life, Relative } from '../sim/lineage';
 import type { Activity, SkipTo } from '../sim/activities';
 import type { ChronicleEntry, DeathCause, FireCause, Food, Intent, Reason, Sample, Sky, Species, State, Weather } from '../sim/types';
 
-/** Mỗi con vật chiếm ANIMAL_STRIDE số trong `animals`: id, loài (thứ tự trong ALL_SPECIES), x, y, hướng, trạng thái, cỡ, có gạc (0/1) */
+/** Mỗi con vật chiếm ANIMAL_STRIDE số trong `animals`: id, loài (thứ tự trong ALL_SPECIES), x, y, hướng, trạng thái, cỡ, hươu: có gạc, diệc: đang bay (0/1) */
 export const ANIMAL_STRIDE = 8;
 
 export type ToWorker =
@@ -13,6 +14,10 @@ export type ToWorker =
   | { type: 'start'; seed: number }
   | { type: 'open'; id: string }
   | { type: 'delete'; id: string }
+  /** Sang xem bản đồ khác của cùng thế giới; các bản đồ còn lại vẫn chạy */
+  | { type: 'visit'; biome: Biome }
+  /** Màn hình toàn cảnh đang mở thì worker mới gửi tình hình cả bốn bản đồ */
+  | { type: 'overview'; open: boolean }
   /** Trang sắp ẩn hoặc đóng: lưu ngay */
   | { type: 'save' }
   | { type: 'speed'; speed: number }
@@ -52,6 +57,8 @@ export interface AnimalDetail {
   reserve: number;
   food: Food | null;
   zone: Zone;
+  /** Đang lội trong bùn */
+  mired: boolean;
   state: State;
   intent: Intent | null;
   /** Con mồi đang nhắm và vì sao chọn nó */
@@ -67,11 +74,53 @@ export interface AnimalDetail {
 /** 'elsewhere': tab khác đang mở cùng thung lũng này nên tab này không ghi */
 export type Saving = 'ok' | 'elsewhere' | 'failed';
 
+/** Hình dạng một bản đồ, chỉ gửi một lần khi mở thế giới */
+export interface LandShape {
+  biome: Biome;
+  height: Float32Array;
+  waterLevel: number;
+  land: Int32Array;
+  zone: Uint8Array;
+  river: Uint8Array;
+  /** Ô đặt lán chăn cừu, nếu có */
+  fold: number | null;
+}
+
+/** Đàn cừu của bản đồ đang xem */
+export interface FlockFrame {
+  out: boolean;
+  hay: number;
+}
+
+/** Tình hình một bản đồ cho màn hình toàn cảnh */
+export interface LandPulse {
+  biome: Biome;
+  tick: number;
+  counts: Record<Species, number>;
+  sky: Sky;
+  temp: number;
+  burning: boolean;
+  hunting: boolean;
+  /** Phần mặt nước đã có băng */
+  ice: number;
+  /** 0..255 mỗi ô */
+  grass: Uint8Array;
+  tree: Uint8Array;
+  /** Loài, x, y của từng con */
+  animals: Float32Array;
+}
+
+/** id con vật chỉ là duy nhất trong một bản đồ */
+export type LovedOne = Relative & { biome: Biome };
+
 export type FromWorker =
+  | { type: 'lands'; lands: LandShape[] }
+  | { type: 'pulse'; lands: LandPulse[] }
   | { type: 'valleys'; valleys: ValleyInfo[]; current: string; saving: Saving }
-  | { type: 'world'; seed: number; height: Float32Array; waterLevel: number; land: Int32Array; zone: Uint8Array; river: Uint8Array; riverTop: Float32Array; downstream: Int32Array }
+  /** fresh: thế giới vừa tạo */
+  | { type: 'world'; fresh: boolean; biome: Biome; seed: number; height: Float32Array; waterLevel: number; land: Int32Array; zone: Uint8Array; river: Uint8Array; riverTop: Float32Array; downstream: Int32Array; fold: number | null }
   /** hunt: id con đầu đàn của cuộc săn đang diễn ra, 0 = không có */
-  | { type: 'frame'; tick: number; animals: Float32Array; hunt: number; weather: WeatherFrame }
+  | { type: 'frame'; tick: number; animals: Float32Array; hunt: number; /** Cuộc săn đó nhắm vào loài nào */ quarry: Species | null; weather: WeatherFrame; flock: FlockFrame | null }
   /** RGBA mỗi ô: cỏ, cây, độ ẩm, hang */
   | { type: 'fields'; data: Uint8Array; /** Bốn số mỗi ô: lửa, tro, băng, bỏ trống */ scars: Uint8Array }
   /** Chỗ vừa châm lửa, để camera tới xem */
@@ -79,9 +128,9 @@ export type FromWorker =
   | { type: 'detail'; detail: AnimalDetail }
   /** Gia phả và tiểu sử của con đang chọn, thưa hơn 'detail' */
   | { type: 'life'; life: Life }
-  | { type: 'loved'; loved: Relative[] }
+  | { type: 'loved'; loved: LovedOne[] }
   /** Chuyện vừa xảy ra với những con được yêu thích */
-  | { type: 'news'; news: { id: number; text: string }[] }
+  | { type: 'news'; biome: Biome; news: { id: number; text: string }[] }
   | { type: 'activities'; counts: Partial<Record<Activity, number>> }
   /** Trả lời cho 'activity'; id = null nghĩa là không có con nào phù hợp */
   | { type: 'found'; activity: Activity; id: number | null }

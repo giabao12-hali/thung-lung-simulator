@@ -1,16 +1,18 @@
 import { useState } from 'react';
 import { SEASON_NAMES, seasonOf, yearOf } from '../sim/calendar';
 import type { Life, Relative } from '../sim/lineage';
+import type { Biome } from '../sim/biomes';
 import { sim } from '../worker/client';
+import type { LovedOne } from '../worker/protocol';
 
 const SHOWN = 10;
 
-function Kin({ who }: { who: Relative }) {
+function Kin({ who, biome }: { who: Relative; biome?: Biome }) {
   return (
     <button
       className={who.alive ? 'kin' : 'kin dead'}
       aria-label={`${who.name}, ${who.female ? 'cái' : 'đực'}${who.alive ? '' : ', đã chết'}`}
-      onClick={() => sim.select(who.id)}
+      onClick={() => sim.select(who.id, biome)}
     >
       {who.name}
     </button>
@@ -41,7 +43,7 @@ function Row({ label, list }: { label: string; list: Relative[] }) {
 function Family({ life }: { life: Life }) {
   const { mother, father, grandparents, siblings, children } = life;
   const known = mother || father;
-  const from = life.origin === 'start' ? 'Có mặt từ ngày đầu của thung lũng.' : life.origin === 'migrant' ? 'Từ ngoài núi tới.' : 'Không còn nhớ được cha mẹ.';
+  const from = life.origin === 'start' ? 'Có mặt từ ngày đầu.' : life.origin === 'migrant' ? 'Từ ngoài núi tới.' : 'Không còn nhớ được cha mẹ.';
   return (
     <>
       <dl>
@@ -140,13 +142,13 @@ export function NameTag({ life }: { life: Life }) {
 }
 
 /** Danh sách những con được yêu thích, hiện khi chưa chọn con nào */
-export function LovedList({ loved }: { loved: Relative[] }) {
+export function LovedList({ loved }: { loved: LovedOne[] }) {
   return (
     <section className="loved" aria-label="Những con bạn yêu thích">
       <h2>Yêu thích</h2>
       <div>
         {loved.map((r) => (
-          <Kin key={r.id} who={r} />
+          <Kin key={`${r.biome}${r.id}`} who={r} biome={r.biome} />
         ))}
       </div>
     </section>

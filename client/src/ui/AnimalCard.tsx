@@ -1,6 +1,6 @@
 import { DAYS_PER_YEAR, FOOD } from '../sim/config';
 import { SPECIES_NAMES } from '../sim/calendar';
-import { ZONE_NAMES } from '../sim/habits';
+import { BIOMES, type Biome } from '../sim/biomes';
 import { State, type DeathCause, type Food, type Intent, type Reason } from '../sim/types';
 import type { Life } from '../sim/lineage';
 import { sim } from '../worker/client';
@@ -52,6 +52,35 @@ const PLANS: Record<Intent, string> = {
   thinice: 'Rời khỏi chỗ băng mỏng',
   warm: 'Giữ ấm trong hang',
   huddle: 'Nằm sát nhau cho ấm',
+  bunch: 'Dồn cụm, nép về phía chó',
+  home: 'Trở về lán',
+  fold: 'Nghỉ trong lán',
+  hay: 'Ăn cỏ khô trong lán',
+  trough: 'Uống ở máng nước',
+  bowl: 'Ăn uống ở lán',
+  pasture: 'Theo đàn ra bãi cỏ',
+  driven: 'Bị chó lùa về đàn',
+  patrol: 'Đi vòng quanh canh đàn cừu',
+  watch: 'Đứng canh đàn cừu',
+  herd: 'Đi lùa con cừu lạc về đàn',
+  intercept: 'Chạy ra chặn sói',
+  bark: 'Giáp mặt, sủa đuổi sói',
+  lure: 'Lộ mình để nhử chó đi chỗ khác',
+  repelled: 'Vừa bị đuổi, chưa dám quay lại',
+  dive: 'Lặn trốn xuống nước',
+  croak: 'Ngồi kêu gọi bạn',
+  hibernate: 'Vùi mình trong bùn ngủ đông',
+  fly: 'Đang bay tới chỗ khác',
+  takeoff: 'Giật mình bay lên',
+  roost: 'Đậu trên cây',
+  stand: 'Đứng im rình ếch, cá',
+  wadestalk: 'Lội từng bước tới gần con ếch',
+  charge: 'Cúi sừng húc sói',
+  ring: 'Đứng quay sừng ra ngoài che đàn',
+  inside: 'Nép vào giữa đàn',
+  wallow: 'Đầm mình trong bùn cho mát',
+  towallow: 'Tìm chỗ bùn để đầm mình',
+  rejoin: 'Đi tìm lại đàn',
 };
 const REASONS: Record<Reason, string> = {
   young: 'còn non',
@@ -64,6 +93,8 @@ const REASONS: Record<Reason, string> = {
   distracted: 'đang mải ăn',
   near: 'ở gần nhất',
   ice: 'đang trượt trên băng',
+  unguarded: 'không có chó ở gần',
+  mud: 'đang lún trong bùn',
 };
 const EATING: Record<Food, string> = {
   grass: 'Đang gặm cỏ',
@@ -71,6 +102,11 @@ const EATING: Record<Food, string> = {
   fruit: 'Đang ăn quả rụng',
   bark: 'Đang gặm vỏ cây',
   mice: 'Đang vồ chuột dưới tuyết',
+  hay: 'Đang ăn cỏ khô',
+  bowl: 'Đang ăn ở lán',
+  insects: 'Đang bắt côn trùng',
+  frog: 'Đang nuốt con ếch',
+  fish: 'Đang nuốt con cá',
 };
 const DIED: Record<DeathCause, string> = {
   hunger: 'Đã chết đói',
@@ -106,16 +142,17 @@ function doing(d: AnimalDetail) {
   return d.state === State.Eat && d.food ? EATING[d.food] : DOING[d.state];
 }
 
-export function AnimalCard({ detail: d, life, following }: { detail: AnimalDetail; life: Life | null; following: boolean }) {
+export function AnimalCard({ detail: d, biome, life, following }: { detail: AnimalDetail; biome: Biome; life: Life | null; following: boolean }) {
   const sex = d.adult ? (d.female ? 'cái' : 'đực') : 'non';
   return (
     <section className="animal" aria-label="Con vật đang chọn">
       {life && <NameTag key={life.id} life={life} />}
       <p>
-        {SPECIES_NAMES[d.species]} {sex}, {d.died ? `thọ ${age(d.age).replace(' tuổi', '')}` : age(d.age)}, {ZONE_NAMES[d.zone].toLowerCase()}
+        {SPECIES_NAMES[d.species]} {sex}, {d.died ? `thọ ${age(d.age).replace(' tuổi', '')}` : age(d.age)}, {BIOMES[biome].zones[d.zone].toLowerCase()}
         {d.pregnant && !d.died && ', đang mang thai'}
       </p>
       <p className="doing">{doing(d)}</p>
+      {!d.died && d.mired && <p>Đang ở chỗ bùn lầy, chân đi chậm lại</p>}
       {!d.died && d.target && (
         <p>
           Nhắm một con {SPECIES_NAMES[d.target.species].toLowerCase()} {d.target.reasons.map((r) => REASONS[r]).join(', ')}

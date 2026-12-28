@@ -1,4 +1,5 @@
-import { ICE, RIVER, SIZE, SPECIES } from './config';
+import { ICE, MARSH, RIVER, SIZE, SPECIES } from './config';
+import { beyondYard, bumps, routeTo, spreadOut, swerve } from './obstacles';
 import { tileAt } from './terrain';
 import { ALL_SPECIES, State, type Animal, type Hunter, type Intent, type Species, type World } from './types';
 import type { Zone } from './habits';
@@ -72,10 +73,18 @@ export const arrived = (a: Animal) => (a.tx - a.x) ** 2 + (a.ty - a.y) ** 2 < 0.
 /** Đang đứng trên mặt băng, nơi các bản đồ đường đi không phủ tới, thì vào bờ trước đã. */
 export function followField(w: World, a: Animal, state: State, next: Int32Array, intent: Intent | null = null): boolean {
   const here = tileAt(a.x, a.y);
-  const n = next[here] < 0 && w.terrain.water[here] ? (w.offIce[here] < 0 ? w.terrain.toLand[here] : w.offIce[here]) : next[here];
+  let n = next[here] < 0 && w.terrain.water[here] ? (w.offIce[here] < 0 ? w.terrain.toLand[here] : w.offIce[here]) : next[here];
   if (n < 0) return false;
+  if (n !== here) n = beyondYard(w, next, n);
   setTarget(a, state, (n % SIZE) + 0.5, Math.floor(n / SIZE) + 0.5, intent);
   return true;
+}
+
+/** Nước chặn đường, trừ diệc bay qua được, còn ếch và trâu bơi được chỗ nông. */
+function shut(w: World, a: Animal, tile: number): boolean {
+  if (!w.blocked[tile]) return false;
+  if (!w.marsh || a.species === 'heron') return a.species !== 'heron';
+  return !((a.species === 'frog' || a.species === 'buffalo') && w.marsh.shallow[tile]);
 }
 
 /** Đi thẳng tới đó có phải lội nước không? */
@@ -83,7 +92,7 @@ export function landBetween(w: World, a: Animal, b: { x: number; y: number }): b
   const steps = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) * 2);
   for (let k = 1; k < steps; k++) {
     const t = k / steps;
-    if (w.blocked[tileAt(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)]) return false;
+    if (shut(w, a, tileAt(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t))) return false;
   }
   return true;
 }
@@ -98,7 +107,9 @@ export function openWay(w: World, a: Animal, angle: number, r: number) {
     for (const turn of TURNS) {
       const x = a.x + Math.cos(angle + turn) * reach;
       const y = a.y + Math.sin(angle + turn) * reach;
-      if (x < 1 || y < 1 || x > SIZE - 1.01 || y > SIZE - 1.01 || w.blocked[tileAt(x, y)]) continue;
+      if (x < 1 || y < 1 || x > SIZE - 1.01 || y > SIZE - 1.01 || shut(w, a, tileAt(x, y))) continue;
+      // Không chọn chỗ ở bên kia hàng rào.
+      if (w.flock && routeTo(w, a, x, y).x !== x) continue;
       if (landBetween(w, a, { x, y })) return { x, y };
     }
   }
@@ -106,8 +117,13 @@ export function openWay(w: World, a: Animal, angle: number, r: number) {
 }
 
 /** Phần tốc độ còn lại ở chỗ đang đứng: trượt trên băng, hoặc lội qua chỗ cạn. */
-function footing(w: World, a: Animal) {
+export function footing(w: World, a: Animal) {
   const here = tileAt(a.x, a.y);
+  if (w.marsh) {
+    if (a.species === 'heron') return 1;
+    if (w.blocked[here]) return MARSH.swim;
+    if (w.marsh.mud[here]) return 1 - w.marsh.mud[here] * MARSH.slow[a.species];
+  }
   if (w.terrain.water[here]) return ICE.slip[a.species];
   return w.terrain.river[here] ? RIVER.wade[a.species] * (1 - w.weather.rain * RIVER.flood) : 1;
 }
@@ -120,11 +136,19 @@ export function move(w: World, a: Animal, speed: number) {
   if (dist < 0.001) return;
   const slip = footing(w, a);
   const step = Math.min(speed * slip * (a.age < 2 ? 0.8 : 1), dist);
-  const want = Math.atan2(dy, dx);
+  const flying = a.species === 'heron' && speed === SPECIES.heron.run;
+  const via = routeTo(w, a, a.tx, a.ty);
+  let want = Math.atan2(via.y - a.y, via.x - a.x);
+  if (!flying) want += swerve(w, a, want, step, Math.hypot(via.x - a.x, via.y - a.y));
+  let wet = false;
   for (const turn of TURNS) {
     const x = a.x + Math.cos(want + turn) * step;
     const y = a.y + Math.sin(want + turn) * step;
-    if (x < 1 || y < 1 || x > SIZE - 1 || y > SIZE - 1 || w.blocked[tileAt(x, y)]) continue;
+    if (x < 1 || y < 1 || x > SIZE - 1 || y > SIZE - 1 || shut(w, a, tileAt(x, y))) {
+      wet = true;
+      continue;
+    }
+    if (!flying && bumps(w, a, x, y)) continue;
     a.x = x;
     a.y = y;
     // Xoay người dần chứ không lật tức thì.
@@ -132,7 +156,7 @@ export function move(w: World, a: Animal, speed: number) {
     const swing = Math.atan2(Math.sin(off), Math.cos(off));
     a.heading += Math.min(MAX_TURN, Math.max(-MAX_TURN, swing));
     // Bị nước chặn: bỏ đích cũ để không kẹt mãi bên bờ hồ.
-    if (turn && (a.state === State.Wander || a.state === State.Eat || a.state === State.Mate)) {
+    if (wet && (a.state === State.Wander || a.state === State.Eat || a.state === State.Mate)) {
       // Đang tìm bạn đời thì men theo bờ một đoạn rồi thử lại.
       const detour = a.state === State.Mate ? 7 : 0;
       if (detour) a.cooldown = 0.2;
@@ -140,4 +164,12 @@ export function move(w: World, a: Animal, speed: number) {
     }
     return;
   }
+  // Hết đường: đích nằm sát hoặc trong vật cản thì coi như đã tới.
+  if (dist < 1.5) {
+    a.tx = a.x;
+    a.ty = a.y;
+  }
 }
+
+/** Các con vật không đứng chồng lên nhau. */
+export const jostle = (w: World) => spreadOut(w, (a, x, y) => shut(w, a, tileAt(x, y)));

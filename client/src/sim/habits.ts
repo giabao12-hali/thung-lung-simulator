@@ -7,7 +7,6 @@ export const enum Zone {
   Highland,
 }
 export const ALL_ZONES = [Zone.Shore, Zone.Meadow, Zone.Forest, Zone.Highland] as const;
-export const ZONE_NAMES = ['Ven nước', 'Đồng cỏ', 'Rừng', 'Sườn núi'] as const;
 
 export interface Habit {
   /** Vùng muốn ở trong mùa này; đang ở vùng khác thì sẽ chuyển tới */
@@ -38,6 +37,11 @@ export const DROUGHT_ZONES: Record<Species, readonly Zone[]> = {
   deer: [Shore, Forest],
   fox: [Shore, Meadow],
   wolf: [Shore, Forest],
+  sheep: [Meadow, Shore],
+  dog: [Meadow, Shore],
+  frog: [Shore],
+  heron: [Shore],
+  buffalo: [Shore, Meadow],
 };
 
 /** Tập tính của từng loài theo mùa: xuân, hạ, thu, đông. */
@@ -65,5 +69,35 @@ export const HABITS: Record<Species, readonly [Habit, Habit, Habit, Habit]> = {
     { zones: [Forest, Meadow], foods: [], smallPrey: true, text: 'Hươu đã lên núi, săn thêm thỏ' },
     { zones: [Forest], foods: [], store: true, text: 'Phục kích hươu trong rừng' },
     { zones: [Forest], foods: [], day: true, strike: 1.2, text: 'Họp bầy săn cả ngày, tuyết làm hươu chậm chân' },
+  ],
+  sheep: [
+    { zones: [Meadow, Shore], foods: ['grass'], text: 'Sáng ra đồng, tối về lán, sinh cừu non' },
+    { zones: [Meadow, Shore], foods: ['grass'], text: 'Đổi bãi khi cỏ thưa, sói tới thì dồn cụm' },
+    { zones: [Meadow, Shore], foods: ['grass'], store: true, text: 'Ăn tích mỡ, lán chất đầy cỏ khô' },
+    { zones: [Meadow, Shore], foods: ['grass'], text: 'Ở quanh lán, ăn cỏ khô dự trữ' },
+  ],
+  dog: [
+    { zones: [Meadow, Shore], foods: [], text: 'Lùa con đi lạc, canh cừu non' },
+    { zones: [Meadow, Shore], foods: [], text: 'Đi vòng quanh đàn, chặn sói từ xa' },
+    { zones: [Meadow, Shore], foods: [], text: 'Theo đàn ra đồng, đêm thay phiên canh' },
+    { zones: [Meadow, Shore], foods: [], text: 'Canh quanh lán suốt ngày đêm' },
+  ],
+  frog: [
+    { zones: [Shore], foods: [], text: 'Kêu gọi bạn, đẻ trứng khi mưa xuống' },
+    { zones: [Shore], foods: [], text: 'Bắt côn trùng ven nước, thấy động là lặn' },
+    { zones: [Shore], foods: [], text: 'Ăn cho béo trước khi ngủ đông' },
+    { zones: [Shore], foods: [], text: 'Vùi mình trong bùn ngủ đông' },
+  ],
+  heron: [
+    { zones: [Shore], foods: [], text: 'Rình ếch ven bờ, nuôi con' },
+    { zones: [Shore], foods: [], text: 'Đứng im chờ ếch tới gần rồi mổ' },
+    { zones: [Shore], foods: [], text: 'Bay tới bờ nào nhiều ếch nhất' },
+    { zones: [Shore], foods: [], text: 'Ếch ngủ cả, chỉ còn bắt cá' },
+  ],
+  buffalo: [
+    { zones: [Meadow, Shore], foods: ['grass'], text: 'Gặm cỏ theo đàn, con non đi giữa' },
+    { zones: [Shore, Meadow], foods: ['grass'], text: 'Trưa nóng đầm mình dưới bùn' },
+    { zones: [Meadow, Shore], foods: ['grass'], store: true, text: 'Ăn nhiều để tích mỡ' },
+    { zones: [Meadow, Forest], foods: ['grass', 'bark'], text: 'Nằm sát nhau cho ấm, tìm cỏ khô' },
   ],
 };

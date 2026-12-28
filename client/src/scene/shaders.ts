@@ -71,6 +71,7 @@ export const terrainFragment = /* glsl */ `
   uniform float uSize;
   uniform sampler2D uZones;
   uniform float uZoneMix;
+  uniform float uSnowline;
   uniform sampler2D uScars;
   uniform float uRain;
   uniform float uTime;
@@ -114,12 +115,18 @@ export const terrainFragment = /* glsl */ `
     // Bóng dưới tán cây.
     color *= 1.0 - 0.42 * smoothstep(0.1, 0.8, field.g) * 0.4;
 
-    vec2 scar = texture2D(uScars, vPos.xz / uSize).rg;
+    vec4 scar = texture2D(uScars, vPos.xz / uSize);
+    // Bùn: nâu sẫm, lốm đốm vũng nước phản chiếu trời.
+    float mire = smoothstep(0.22, 0.7, scar.a + (grain - 0.5) * 0.45);
+    vec3 mud = vec3(0.135, 0.09, 0.055) * (0.75 + 0.5 * pebble);
+    float puddle = smoothstep(0.62, 0.72, noise(vPos.xz * 1.1 + 31.0) * (0.55 + 0.5 * scar.a));
+    mud = mix(mud, uSkyColor * 0.42 + vec3(0.03, 0.045, 0.045), puddle * 0.8);
+    color = mix(color, mud, mire * 0.85);
     color = mix(color, vec3(0.035, 0.032, 0.03) * (0.6 + grain), smoothstep(0.05, 0.7, scar.g + (grain - 0.5) * 0.3) * 0.88);
     color *= 1.0 - 0.32 * uRain;
 
     // Tuyết đọng quanh năm trên đỉnh núi, phủ khắp thung lũng vào mùa đông.
-    float cap = smoothstep(13.5, 16.5, vPos.y + grain * 2.5);
+    float cap = smoothstep(uSnowline, uSnowline + 3.0, vPos.y + grain * 2.5);
     float snow = max(cap, uSnow * smoothstep(0.25, 0.6, 0.35 + grain * 0.6)) * smoothstep(0.55, 0.8, n.y);
     color = mix(color, vec3(0.60, 0.67, 0.76), snow * step(0.0, vPos.y) * 0.92);
 
@@ -195,6 +202,8 @@ export const waterVertex = /* glsl */ `
 `;
 
 export const waterFragment = /* glsl */ `
+  uniform vec3 uShallow;
+  uniform vec3 uDeep;
   uniform float uTime;
   uniform float uRain;
   uniform float uWind;
@@ -225,7 +234,7 @@ ${ICE}
     n = normalize(mix(n, vec3(0, 1, 0), iced * 0.93));
     vec3 view = normalize(vView);
 
-    vec3 color = mix(vec3(0.10, 0.33, 0.33), vec3(0.018, 0.09, 0.14), smoothstep(0.0, 2.6, vDepth));
+    vec3 color = mix(uShallow, uDeep, smoothstep(0.0, 2.6, vDepth));
     float fresnel = pow(1.0 - max(dot(n, view), 0.0), 3.0);
     float lit = sunlight(vPos, vec3(0.0, 1.0, 0.0));
     color = shade(color, n, lit) + uSkyColor * fresnel * 1.1;
@@ -331,6 +340,7 @@ export const grassVertex = /* glsl */ `
   uniform float uSize;
   uniform float uWind;
   uniform vec2 uWindDir;
+  uniform float uBlade;
   varying float vStraw;
   varying float vTip;
   varying float vTint;
@@ -338,7 +348,7 @@ export const grassVertex = /* glsl */ `
   void main() {
     vec4 field = texture2D(uFields, aOffset.xz / uSize);
     float grow = smoothstep(0.12 + aRandom.y * 0.3, 0.75, field.r) * (1.0 - smoothstep(0.35, 0.8, field.g));
-    float height = grow * (0.45 + aRandom.y * 0.4);
+    float height = grow * (0.45 + aRandom.y * 0.4) * uBlade;
     float a = aRandom.x * 6.2831;
     vec3 p = vec3(position.x * cos(a), position.y * height, position.x * sin(a)) ;
     p.xz *= step(0.05, grow);
@@ -460,14 +470,43 @@ export const animalVertex = /* glsl */ `
   }
 `;
 
+/** Như trên, nhưng vị trí đỉnh lấy từ bảng tư thế: pha giữa hai tư thế kề nhau, rồi giữa động tác cũ và mới. */
+export const creatureVertex = /* glsl */ `
+  uniform highp sampler2D uPoses;
+  attribute vec3 aColor;
+  attribute vec4 aNow;
+  attribute vec4 aOld;
+  varying vec3 vColor;
+  varying vec3 vPos;
+  vec3 pose(vec4 a) {
+    vec3 p = texelFetch(uPoses, ivec2(gl_VertexID, int(a.x)), 0).xyz;
+    return a.z > 0.0 ? mix(p, texelFetch(uPoses, ivec2(gl_VertexID, int(a.y)), 0).xyz, a.z) : p;
+  }
+  void main() {
+    vColor = aColor;
+    vec3 p = pose(aNow);
+    if (aNow.w < 1.0) p = mix(pose(aOld), p, aNow.w);
+    vPos = (instanceMatrix * vec4(p, 1.0)).xyz;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(vPos, 1.0);
+  }
+`;
+
 export const animalFragment = /* glsl */ `
   varying vec3 vColor;
+  #ifndef FLAT
   varying vec3 vNormal;
+  #endif
   varying vec3 vPos;
   ${LIGHTING}
   void main() {
     // Sáng hơn cảnh vật một chút để dễ dõi theo, nhất là ban đêm.
-    gl_FragColor = vec4(shade(vColor, normalize(vNormal), sunlight(vPos, normalize(vNormal))) * 1.15 + vColor * 0.06, 1.0);
+    #ifdef FLAT
+    // Mỗi tam giác một mặt phẳng, khỏi phải lưu pháp tuyến cho từng tư thế.
+    vec3 n = normalize(cross(dFdx(vPos), dFdy(vPos)));
+    #else
+    vec3 n = normalize(vNormal);
+    #endif
+    gl_FragColor = vec4(shade(vColor, n, sunlight(vPos, n)) * 1.15 + vColor * 0.06, 1.0);
     ${OUTPUT}
   }
 `;

@@ -1,7 +1,8 @@
+import type { Biome } from './biomes';
 import type { Rivers } from './rivers';
 import type { Rng } from './rng';
 
-export const ALL_SPECIES = ['rabbit', 'fox', 'deer', 'wolf'] as const;
+export const ALL_SPECIES = ['rabbit', 'fox', 'deer', 'wolf', 'sheep', 'dog', 'frog', 'heron', 'buffalo'] as const;
 export type Species = (typeof ALL_SPECIES)[number];
 export type Hunter = 'fox' | 'wolf';
 export type DeathCause = 'hunger' | 'thirst' | 'hunted' | 'age' | 'fire' | 'ice';
@@ -25,7 +26,7 @@ export const enum State {
 }
 
 /** Thức ăn ngoài con mồi */
-export type Food = 'grass' | 'sapling' | 'fruit' | 'bark' | 'mice';
+export type Food = 'grass' | 'sapling' | 'fruit' | 'bark' | 'mice' | 'hay' | 'bowl' | 'insects' | 'frog' | 'fish';
 
 /** Con vật đang tính làm gì, chi tiết hơn State; giao diện dùng để kể lại */
 export type Intent =
@@ -34,10 +35,15 @@ export type Intent =
   | 'sentinel' | 'herdflee' | 'guard' | 'mother'
   | 'freeze' | 'warn' | 'zigzag' | 'burrow'
   | 'fire' | 'shelter' | 'waterhole' | 'ford' | 'wade'
-  | 'openwater' | 'breakice' | 'snow' | 'crossice' | 'thinice' | 'warm' | 'huddle';
+  | 'openwater' | 'breakice' | 'snow' | 'crossice' | 'thinice' | 'warm' | 'huddle'
+  | 'bunch' | 'home' | 'fold' | 'hay' | 'trough' | 'bowl' | 'pasture' | 'driven'
+  | 'patrol' | 'watch' | 'herd' | 'intercept' | 'bark'
+  | 'lure' | 'repelled'
+  | 'dive' | 'croak' | 'hibernate' | 'fly' | 'takeoff' | 'roost' | 'stand' | 'wadestalk'
+  | 'charge' | 'ring' | 'inside' | 'wallow' | 'towallow' | 'rejoin';
 
 /** Vì sao con mồi này bị chọn */
-export type Reason = 'young' | 'old' | 'weak' | 'lone' | 'snow' | 'cornered' | 'exposed' | 'distracted' | 'near' | 'ice';
+export type Reason = 'young' | 'old' | 'weak' | 'lone' | 'snow' | 'cornered' | 'exposed' | 'distracted' | 'near' | 'ice' | 'unguarded' | 'mud';
 
 /** Kế hoạch săn chung của một bầy sói */
 export interface Hunt {
@@ -46,6 +52,43 @@ export interface Hunt {
   phase: 'encircle' | 'chase';
   since: number;
   reasons: Reason[];
+  /** Con sói lộ mình để dụ chó đi chỗ khác */
+  decoy?: number;
+}
+
+/** Đàn cừu và cái lán của nó, chỉ có ở thảo nguyên */
+export interface Flock {
+  /** Ô đặt lán và đường về lán */
+  fold: number;
+  toFold: { next: Int32Array; dist: Int32Array };
+  /** Tâm đàn */
+  x: number;
+  y: number;
+  /** Bãi cỏ hôm nay */
+  px: number;
+  py: number;
+  /** Đang ở ngoài đồng */
+  out: boolean;
+  /** Cỏ khô còn trong lán, 0..1 */
+  hay: number;
+  /** Ngày biên niên sử kể chuyện chó đuổi sói gần nhất */
+  told: number;
+  /** Trong năm nay: số lần chó đuổi được sói, số cừu bị sói bắt */
+  repelled: number;
+  lost: number;
+}
+
+/** Riêng của đầm lầy */
+export interface Marsh {
+  /** Độ lầy của từng ô, 0..1 */
+  mud: Float32Array;
+  /** Ô nước nông sát bờ */
+  shallow: Uint8Array;
+  /** Số ếch diệc bắt được trong năm nay */
+  eaten: number;
+  /** Ngày biên niên sử kể chuyện trâu húc sói gần nhất; năm gần nhất đã kể chuyện ếch kêu */
+  told: number;
+  sang: number;
 }
 
 export interface Animal {
@@ -89,6 +132,8 @@ export interface Animal {
   /** Thú săn mà đồng loại vừa báo động, và báo động còn hiệu lực tới tick nào */
   alarmBy: number;
   alarmUntil: number;
+  /** Đang vòng qua vật cản: dấu là bên trái hay phải, độ lớn là còn nhớ bao nhiêu tick. Nhờ nó mà không ngập ngừng giữa hai bên. */
+  veer: number;
 }
 
 export interface Sample {
@@ -112,7 +157,7 @@ export interface LifeEvent {
   day: number;
   /** Số lần liên tiếp, với chuyện lặp lại */
   times: number;
-  kind: 'birth' | 'escape' | 'kill' | 'loss' | 'spared' | 'fire' | 'ice' | 'ford' | 'lead' | 'death';
+  kind: 'birth' | 'escape' | 'kill' | 'loss' | 'spared' | 'fire' | 'ice' | 'ford' | 'lead' | 'guard' | 'death';
   text: string;
 }
 
@@ -167,6 +212,8 @@ export interface Terrain extends Rivers {
   /** Với ô nước: đường vào bờ gần nhất và khoảng cách tới bờ */
   toLand: Int32Array;
   offshore: Int32Array;
+  /** Chỗ cây mọc trong từng ô: x, y */
+  treeSpot: Float32Array;
 }
 
 /** Vì sao trời như thế này: yên, mây giông đang dồn, giông nhiệt, khí lạnh tràn về, hơi ẩm, khối khí khô, gọi từ Debug */
@@ -222,6 +269,7 @@ export interface Blaze {
 
 export interface World {
   seed: number;
+  biome: Biome;
   rng: Rng;
   /** Bộ ngẫu nhiên riêng của trời đất, để động vật không làm đổi thời tiết */
   sky: Rng;
@@ -262,6 +310,8 @@ export interface World {
   burrowsDirty: boolean;
   animals: Animal[];
   hunts: Hunt[];
+  flock: Flock | null;
+  marsh: Marsh | null;
   /** Ký ức về nơi đồng loại bị bắt, theo ô lớn của lưới hàng xóm; phai dần mỗi ngày */
   danger: { rabbit: Float32Array; deer: Float32Array };
   nextId: number;

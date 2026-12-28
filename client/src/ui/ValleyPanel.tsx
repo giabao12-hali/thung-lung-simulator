@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Credits } from './Credits';
 import { TICKS_PER_DAY } from '../sim/config';
 import { SEASON_NAMES, SPECIES_NAMES, seasonOf, yearOf } from '../sim/calendar';
 import { SAVE_VERSION } from '../sim/save';
@@ -17,16 +18,16 @@ function ago(at: number) {
 function Valley({ info, open }: { info: ValleyInfo; open: boolean }) {
   const [asking, setAsking] = useState(false);
   const day = info.tick / TICKS_PER_DAY;
-  const old = info.version !== SAVE_VERSION;
+  const old = info.version > SAVE_VERSION;
   return (
     <li>
       <h3>
         {SEASON_NAMES[seasonOf(day)]}, năm {yearOf(day)}
         <span>Hạt giống {info.seed}</span>
       </h3>
-      <p>{ALL_SPECIES.map((s) => `${info.counts[s]} ${SPECIES_NAMES[s].toLowerCase()}`).join(', ')}</p>
+      <p>{ALL_SPECIES.filter((s) => info.counts[s] > 0).map((s) => `${info.counts[s]} ${SPECIES_NAMES[s].toLowerCase()}`).join(', ')}</p>
       {info.loved.length > 0 && <p>Yêu thích: {info.loved.slice(0, 4).join(', ')}{info.loved.length > 4 && ` và ${info.loved.length - 4} con nữa`}</p>}
-      <p>{old ? 'Lưu từ phiên bản cũ, không mở được nữa' : `Lưu ${ago(info.savedAt)}`}</p>
+      <p>{old ? 'Lưu từ phiên bản mới hơn, hãy tải lại trang' : `Lưu ${ago(info.savedAt)}`}</p>
       {open ? (
         <p className="here">Đang mở</p>
       ) : asking ? (
@@ -51,17 +52,17 @@ function Valley({ info, open }: { info: ValleyInfo; open: boolean }) {
 }
 
 export const SAVE_TROUBLE = {
-  elsewhere: 'Thung lũng này đang mở ở tab khác nên tab này không lưu',
-  failed: 'Không lưu được thung lũng vào trình duyệt',
+  elsewhere: 'Thế giới này đang mở ở tab khác nên tab này không lưu',
+  failed: 'Không lưu được thế giới vào trình duyệt',
 } as const;
 
 export function ValleyPanel({ state }: { state: UiState }) {
   const [seed, setSeed] = useState('');
   const { saving, valleys, valley } = state;
   return (
-    <section className="valleys" aria-label="Thung lũng của bạn">
-      <h2>Thung lũng của bạn</h2>
-      <p>{saving === 'ok' ? 'Tự lưu trên trình duyệt này. Đóng trang thì thời gian trong thung lũng dừng lại.' : `${SAVE_TROUBLE[saving]}.`}</p>
+    <section className="valleys" aria-label="Thế giới của bạn">
+      <h2>Thế giới của bạn</h2>
+      <p>{saving === 'ok' ? 'Tự lưu trên trình duyệt này. Đóng trang thì thời gian trong đó dừng lại.' : `${SAVE_TROUBLE[saving]}.`}</p>
       <ul>
         {valleys.map((v) => (
           <Valley key={v.id} info={v} open={v.id === valley} />
@@ -79,6 +80,7 @@ export function ValleyPanel({ state }: { state: UiState }) {
           Tạo mới
         </button>
       </form>
+      <Credits />
     </section>
   );
 }

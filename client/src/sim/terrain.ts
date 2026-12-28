@@ -1,7 +1,9 @@
-import { SIZE, TILES, ZONES } from './config';
+import { BIOMES, type Biome, type BiomeSettings } from './biomes';
+import { SIZE, TILES } from './config';
 import { carveRivers } from './rivers';
 import { ALL_ZONES, Zone } from './habits';
 import { Rng } from './rng';
+import { treeSpots } from './obstacles';
 import type { Terrain } from './types';
 
 export const tileAt = (x: number, y: number) =>
@@ -49,9 +51,10 @@ function valueNoise(rng: Rng) {
   };
 }
 
-/** Thung lũng: lòng chảo có hồ ở giữa, núi bao quanh, sông chảy từ núi xuống hồ. */
-export function createTerrain(seed: number): Terrain {
-  const noise = valueNoise(new Rng(seed ^ 0x5eed));
+/** Lòng chảo có hồ, đất cao bao quanh, sông chảy từ trên cao xuống hồ; dáng cụ thể tùy bản đồ. */
+export function createTerrain(seed: number, biome: Biome = 'forest'): Terrain {
+  const b = BIOMES[biome];
+  const noise = valueNoise(new Rng(seed ^ b.salt ^ 0x5eed));
   const height = new Float32Array(TILES);
   for (let y = 0; y < SIZE; y++) {
     for (let x = 0; x < SIZE; x++) {
@@ -59,19 +62,19 @@ export function createTerrain(seed: number): Terrain {
       const ny = (y / (SIZE - 1)) * 2 - 1;
       const edge = Math.min(1.25, Math.hypot(nx, ny));
       const n =
-        noise(x * 0.055, y * 0.055) * 0.6 +
-        noise(x * 0.12 + 40, y * 0.12 + 40) * 0.28 +
-        noise(x * 0.28 + 90, y * 0.28 + 90) * 0.12;
-      height[y * SIZE + x] = n * 0.62 + edge ** 4 * 0.42;
+        noise(x * 0.055 * b.grain, y * 0.055 * b.grain) * b.layers[0] +
+        noise(x * 0.12 * b.grain + 40, y * 0.12 * b.grain + 40) * b.layers[1] +
+        noise(x * 0.28 + 90, y * 0.28 + 90) * b.layers[2];
+      height[y * SIZE + x] = n * b.rough + edge ** 4 * b.rim;
     }
   }
 
-  // Chọn mực nước theo phân vị để hạt giống nào cũng có khoảng 16% mặt nước.
-  const waterLevel = Float32Array.from(height).sort()[Math.floor(TILES * 0.16)];
+  // Chọn mực nước theo phân vị để hạt giống nào cũng có cùng tỷ lệ mặt nước.
+  const waterLevel = Float32Array.from(height).sort()[Math.floor(TILES * b.water)];
   const water = new Uint8Array(TILES);
   for (let i = 0; i < TILES; i++) water[i] = height[i] < waterLevel ? 1 : 0;
   sinkIslands(height, water, waterLevel);
-  const rivers = carveRivers(height, water, waterLevel, noise);
+  const rivers = carveRivers(height, water, waterLevel, noise, b.rivers, b.riverFrom);
   sinkIslands(height, water, waterLevel);
 
   const land: number[] = [];
@@ -89,7 +92,7 @@ export function createTerrain(seed: number): Terrain {
     if (wet) shore.push(i);
   }
   const field = flowField(water, shore);
-  const zone = createZones(height, waterLevel, land, field.dist, noise);
+  const zone = createZones(b, height, waterLevel, land, field.dist, noise);
   const toZone = ALL_ZONES.map((z) => {
     // Nhắm vào lõi của vùng để con vật đi hẳn vào trong chứ không dừng ngay ranh giới.
     const all = land.filter((i) => zone[i] === z);
@@ -113,10 +116,12 @@ export function createTerrain(seed: number): Terrain {
     toZone,
     toLand: inland.next,
     offshore: inland.dist,
+    treeSpot: treeSpots(seed),
   };
 }
 
 function createZones(
+  b: BiomeSettings,
   height: Float32Array,
   waterLevel: number,
   land: number[],
@@ -126,8 +131,8 @@ function createZones(
   const zone = new Uint8Array(TILES);
   const lowland: { i: number; n: number }[] = [];
   for (const i of land) {
-    if ((height[i] - waterLevel) / 0.5 > ZONES.highlandFrom) zone[i] = Zone.Highland;
-    else if (shoreDist[i] < ZONES.shoreWidth) zone[i] = Zone.Shore;
+    if ((height[i] - waterLevel) / 0.5 > b.highlandFrom) zone[i] = Zone.Highland;
+    else if (shoreDist[i] < b.shoreWidth) zone[i] = Zone.Shore;
     else {
       const x = i % SIZE;
       const y = Math.floor(i / SIZE);
@@ -135,7 +140,7 @@ function createZones(
     }
   }
   lowland.sort((a, b) => b.n - a.n);
-  const forest = Math.floor(lowland.length * ZONES.forestShare);
+  const forest = Math.floor(lowland.length * b.forestShare);
   lowland.forEach(({ i }, k) => (zone[i] = k < forest ? Zone.Forest : Zone.Meadow));
   return zone;
 }

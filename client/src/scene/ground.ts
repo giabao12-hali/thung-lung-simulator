@@ -2,9 +2,10 @@ import { SIZE } from '../sim/config';
 import type { WorldInfo } from '../worker/client';
 
 export const RELIEF = 21;
+export type Relief = Pick<WorldInfo, 'height' | 'waterLevel'>;
 
 /** Độ cao hiển thị tại tâm ô; mặt nước ở y = 0. */
-export function tileY(world: WorldInfo, x: number, y: number): number {
+export function tileY(world: Relief, x: number, y: number): number {
   const cx = Math.min(SIZE - 1, Math.max(0, x));
   const cy = Math.min(SIZE - 1, Math.max(0, y));
   return (world.height[cy * SIZE + cx] - world.waterLevel) * RELIEF;

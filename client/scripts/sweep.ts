@@ -5,7 +5,7 @@
  * kèm số thỏ lúc đông nhất và thời gian tính mỗi tick.
  */
 import { ALARM, CLIMATE, DAYS_PER_YEAR, FIRE, FOOD, GRAZE, HUNT, ICE, RIVER, SPECIES, STALK, STRIKE, TICKS_PER_DAY, VEG, WEATHER, ZONES } from '../src/sim/config';
-import { ALL_SPECIES } from '../src/sim/types';
+import { residents } from '../src/sim/biomes';
 import { createWorld, step } from '../src/sim/world';
 
 declare const process: { argv: string[] };
@@ -26,9 +26,9 @@ const cells = seeds.map((seed) => {
   const t0 = performance.now();
   while (w.tick < 12 * DAYS_PER_YEAR * TICKS_PER_DAY) step(w);
   const late = w.history.slice(-DAYS_PER_YEAR * 6);
-  const present = ALL_SPECIES.map((x) => w.history.filter((s) => s.counts[x] > 0).length / w.history.length);
+  const present = residents('forest').map((x) => w.history.filter((s) => s.counts[x] > 0).length / w.history.length);
   if (present.every((p) => p > 0.8)) passed++;
-  const stats = ALL_SPECIES.map(
+  const stats = residents('forest').map(
     (x, k) => `${Math.round(present[k] * 100)}/${Math.round(late.reduce((n, s) => n + s.counts[x], 0) / late.length)}`,
   );
   const peak = Math.max(...w.history.map((s) => s.counts.rabbit));

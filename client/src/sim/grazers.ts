@@ -4,6 +4,7 @@ import { bestFood, fording, habitOf, seekMate, shelter, thirsty, travel, wander 
 import { fleeFire } from './fire';
 import { goDrink, keepWarm, leaveIce } from './ice';
 import { tileAt } from './terrain';
+import { inYard } from './obstacles';
 import { State, type Animal, type World } from './types';
 
 /** Thú săn đang rượt thì ai cũng thấy; đang rình thì phải lại gần mới lộ; đang nằm thì coi như vô hại. */
@@ -14,7 +15,7 @@ function exposure(h: Animal): number {
   return h.state === State.Rest ? 0 : e.walking;
 }
 
-function spotEnemy(w: World, a: Animal, index: Index, sight: number): Animal | null {
+export function spotEnemy(w: World, a: Animal, index: Index, sight: number): Animal | null {
   // Tiếng mưa át tiếng bước chân.
   const clear = 1 - w.weather.rain * WEATHER.rainSight;
   const seen = (h: Animal) => distance(a, h) < sight * clear * exposure(h) * w.rng.range(0.8, 1.2);
@@ -25,7 +26,7 @@ function spotEnemy(w: World, a: Animal, index: Index, sight: number): Animal | n
 }
 
 /** Báo cho đồng loại quanh đây biết có thú săn. */
-function raiseAlarm(w: World, a: Animal, index: Index, enemy: Animal, radius: number) {
+export function raiseAlarm(w: World, a: Animal, index: Index, enemy: Animal, radius: number) {
   index.near(a.species, a.x, a.y, radius, (b) => {
     b.alarmBy = enemy.id;
     b.alarmUntil = w.tick + ALARM.ticks;
@@ -33,7 +34,7 @@ function raiseAlarm(w: World, a: Animal, index: Index, enemy: Animal, radius: nu
 }
 
 /** Con thú săn mà đồng loại vừa báo, nếu nó còn ở gần. */
-function reported(w: World, a: Animal, index: Index): Animal | null {
+export function reported(w: World, a: Animal, index: Index): Animal | null {
   if (w.tick >= a.alarmUntil) return null;
   const enemy = index.byId.get(a.alarmBy);
   return enemy && enemy.state !== State.Rest && distance(a, enemy) < 16 ? enemy : null;
@@ -150,10 +151,10 @@ function wanderWithHerd(w: World, a: Animal, index: Index, herd: Herd) {
 // ───────────── Chung ─────────────
 
 /** Dò quanh đây tìm chỗ ăn: ngon, gần, đúng vùng, và không phải nơi đồng loại vừa bị bắt. */
-function findFood(w: World, a: Animal, season: number) {
+export function findFood(w: World, a: Animal, season: number) {
   const { vision } = SPECIES[a.species];
   const habit = habitOf(w, a, season);
-  const danger = w.danger[a.species as 'rabbit' | 'deer'];
+  const danger = w.danger[a.species === 'rabbit' ? 'rabbit' : 'deer'];
   let best = -1;
   let spot: { x: number; y: number } | null = null;
   for (let k = 0; k < 12; k++) {
@@ -161,7 +162,8 @@ function findFood(w: World, a: Animal, season: number) {
     const y = a.y + w.rng.range(-vision, vision);
     if (x < 1 || y < 1 || x >= SIZE - 1 || y >= SIZE - 1) continue;
     const t = tileAt(x, y);
-    if (w.blocked[t] || w.fire[t] > 0) continue;
+    // Cỏ trong sân lán để dành cho cừu.
+    if (w.blocked[t] || w.fire[t] > 0 || inYard(w, { x: (t % SIZE) + 0.5, y: Math.floor(t / SIZE) + 0.5 })) continue;
     const { value } = bestFood(w, a, t, habit);
     if (!value) continue;
     const home = habit.zones.includes(w.terrain.zone[t]) ? 0.15 : 0;
@@ -215,7 +217,7 @@ export function decideGrazer(w: World, a: Animal, index: Index, season: number, 
     if (keepWarm(w, a, index)) return;
     setTarget(a, State.Rest, a.x, a.y);
     // Thỏ thỉnh thoảng đào hang mới ở chỗ xa hang cũ.
-    if (rabbit && w.burrowDist[tile] > 5 && w.tree[tile] === 0 && !w.terrain.river[tile] && w.rng.chance(0.004)) {
+    if (rabbit && w.burrowDist[tile] > 5 && w.tree[tile] === 0 && !w.terrain.river[tile] && !inYard(w, a, 6) && w.rng.chance(0.004)) {
       w.burrow[tile] = 1;
       w.burrowsDirty = true;
     }

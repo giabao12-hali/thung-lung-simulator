@@ -1,6 +1,7 @@
 import { SEASON_NAMES, SPECIES_NAMES } from '../sim/calendar';
 import { SIZE } from '../sim/config';
-import { ALL_ZONES, HABITS, ZONE_NAMES } from '../sim/habits';
+import { BIOMES, residents } from '../sim/biomes';
+import { ALL_ZONES, HABITS } from '../sim/habits';
 import { ALL_SPECIES } from '../sim/types';
 import { sim, type WorldInfo } from '../worker/client';
 import { ANIMAL_STRIDE } from '../worker/protocol';
@@ -18,13 +19,15 @@ function countByZone(world: WorldInfo) {
 
 export function ZonePanel({ world, season }: { world: WorldInfo; season: number }) {
   const counts = countByZone(world);
+  const here = residents(world.biome);
+  const { flock } = sim.live;
   return (
     <section className="zones" aria-label="Vùng sống">
       <table>
         <thead>
           <tr>
             <th scope="col">Vùng</th>
-            {ALL_SPECIES.map((s) => (
+            {here.map((s) => (
               <th key={s} scope="col">
                 {SPECIES_NAMES[s]}
               </th>
@@ -36,20 +39,28 @@ export function ZonePanel({ world, season }: { world: WorldInfo; season: number 
             <tr key={z}>
               <th scope="row">
                 <i className={`zone-${z}`} />
-                {ZONE_NAMES[z]}
+                {BIOMES[world.biome].zones[z]}
               </th>
-              {counts[z].map((n, k) => (
-                <td key={ALL_SPECIES[k]} className={n ? undefined : 'none'}>
-                  {n}
-                </td>
-              ))}
+              {here.map((s) => {
+                const n = counts[z][ALL_SPECIES.indexOf(s)];
+                return (
+                  <td key={s} className={n ? undefined : 'none'}>
+                    {n}
+                  </td>
+                );
+              })}
             </tr>
           ))}
         </tbody>
       </table>
+      {flock && (
+        <p className="flock">
+          Đàn cừu {flock.out ? 'đang ở ngoài đồng' : 'đang ở lán'}, cỏ khô còn {Math.round(flock.hay * 100)}%
+        </p>
+      )}
       <h2>Mùa {SEASON_NAMES[season].toLowerCase()} này</h2>
       <dl>
-        {ALL_SPECIES.map((s) => (
+        {here.map((s) => (
           <div key={s}>
             <dt>{SPECIES_NAMES[s]}</dt>
             <dd>{HABITS[s][season].text}</dd>

@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { DAYS_PER_SEASON, TICKS_PER_DAY } from '../sim/config';
+import { BIOMES, residents } from '../sim/biomes';
+import { DAYS_PER_SEASON, DAYS_PER_YEAR, TICKS_PER_DAY, TICKS_PER_SECOND } from '../sim/config';
 import { SEASON_NAMES, SPECIES_NAMES, hourFraction, seasonOf, yearOf } from '../sim/calendar';
-import { ALL_SPECIES, type Sample } from '../sim/types';
+import { ALL_SPECIES, type Sample, type Species } from '../sim/types';
 import { sim, type UiState } from '../worker/client';
 import { AnimalCard } from './AnimalCard';
 import { DebugPanel } from './DebugPanel';
@@ -18,10 +19,19 @@ const SPEEDS = [
   { value: 12, label: '12×' },
 ];
 
+/** Ở tốc độ này một ngày và một năm trong game dài bao lâu ngoài đời */
+function pace(speed: number) {
+  const day = TICKS_PER_DAY / TICKS_PER_SECOND / speed;
+  const vn = (v: number) => v.toLocaleString('vi', { maximumFractionDigits: 1 });
+  const year = day * DAYS_PER_YEAR;
+  return `Một ngày ${vn(day)} giây, một năm ${year < 60 ? `${vn(year)} giây` : `${vn(year / 60)} phút`}`;
+}
+
 const percent = (v: number) => `${Math.round(v * 100)}%`;
-const SERIES: { key: string; label: string; read: (s: Sample) => number; format: (v: number) => string }[] = [
+const SERIES: { key: string; species?: Species; label: string; read: (s: Sample) => number; format: (v: number) => string }[] = [
   ...ALL_SPECIES.map((key) => ({
     key,
+    species: key,
     label: SPECIES_NAMES[key],
     read: (s: Sample) => s.counts[key],
     format: String,
@@ -46,6 +56,7 @@ export function Hud({ state }: { state: UiState }) {
   const minutes = Math.floor(hourFraction(day) * 24 * 60);
   const time = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:00`;
   const last = state.history.at(-1);
+  const { overview, world } = state;
   const [wholeStory, setWholeStory] = useState(false);
   const life = state.life?.id === state.selected?.id ? state.life : null;
 
@@ -53,30 +64,30 @@ export function Hud({ state }: { state: UiState }) {
     <div className="hud">
       <div className="left">
         <header>
-          <h1>Thung Lũng Thở</h1>
+          <h1>{overview || !world ? 'Thung Lũng Thở' : BIOMES[world.biome].name}</h1>
           <p className="season">
             {SEASON_NAMES[seasonOf(day)]}, năm {yearOf(day)}
           </p>
           <p className="time">
             Ngày {(Math.floor(day) % DAYS_PER_SEASON) + 1}/{DAYS_PER_SEASON} của mùa, {time}
           </p>
-          <SkyPanel state={state} season={seasonOf(day)} />
+          {!overview && <SkyPanel state={state} season={seasonOf(day)} />}
         </header>
 
         {state.selected ? (
-          <AnimalCard detail={state.selected} life={life} following={state.following} />
+          <AnimalCard detail={state.selected} biome={world!.biome} life={life} following={state.following} />
         ) : (
           <>
             {state.loved.length > 0 && <LovedList loved={state.loved} />}
-            {state.showZones && state.world && <ZonePanel world={state.world} season={seasonOf(day)} />}
+            {state.showZones && world && !overview && <ZonePanel world={world} season={seasonOf(day)} />}
           </>
         )}
       </div>
 
-      {state.debug && <DebugPanel state={state} />}
-      {!state.debug && last && (
+      {state.debug && !overview && <DebugPanel state={state} />}
+      {!state.debug && !overview && last && world && (
         <section className="census" aria-label="Quần thể, ba năm gần nhất">
-          {SERIES.map(({ key, label, read, format }) => (
+          {SERIES.filter((s) => !s.species || residents(world!.biome).includes(s.species)).map(({ key, label, read, format }) => (
             <div key={key} className={`row ${key}`}>
               <span>{label}</span>
               <strong>{format(read(last))}</strong>
@@ -90,14 +101,14 @@ export function Hud({ state }: { state: UiState }) {
 
       <div className="notices">
         {state.saving !== 'ok' && <p className="trouble">{SAVE_TROUBLE[state.saving]}.</p>}
-        {state.burning && (
+        {state.burning && !overview && (
           <button className="blaze" onClick={() => sim.lookAt(sim.live.weather.fireAt)}>
             {fireCause(state.weather)}, lửa đang lan. <u>Xem</u>
           </button>
         )}
-        {state.hunt > 0 && state.hunt !== state.selected?.id && (
+        {state.hunt > 0 && !overview && state.hunt !== state.selected?.id && (
           <button onClick={() => sim.select(state.hunt)}>
-            Bầy sói đang săn hươu. <u>Xem</u>
+            {state.quarry === 'sheep' ? 'Bầy sói đang rình đàn cừu' : state.quarry === 'buffalo' ? 'Bầy sói đang vây đàn trâu' : 'Bầy sói đang săn hươu'}. <u>Xem</u>
           </button>
         )}
         {state.news.map((n) => (
@@ -106,16 +117,17 @@ export function Hud({ state }: { state: UiState }) {
             className="news"
             role="status"
             onClick={() => {
-              sim.select(n.id);
+              sim.select(n.id, n.biome);
               sim.dismiss(n.key);
             }}
           >
+            {n.biome !== world?.biome && `${BIOMES[n.biome].name}: `}
             {n.text}. <u>Xem</u>
           </button>
         ))}
       </div>
 
-      <section className={wholeStory ? 'chronicle whole' : 'chronicle'} aria-label="Biên niên sử">
+      {!overview && <section className={wholeStory ? 'chronicle whole' : 'chronicle'} aria-label="Biên niên sử">
         <button aria-expanded={wholeStory} onClick={() => setWholeStory(!wholeStory)}>
           Biên niên sử. <u>{wholeStory ? 'Thu gọn' : 'Xem hết'}</u>
         </button>
@@ -131,26 +143,32 @@ export function Hud({ state }: { state: UiState }) {
             </li>
           ))}
         </ol>
-      </section>
+      </section>}
 
       <nav>
         <div className="speeds" role="group" aria-label="Tốc độ thời gian">
           {SPEEDS.map((s) => (
-            <button key={s.value} aria-pressed={state.speed === s.value} onClick={() => sim.setSpeed(s.value)}>
+            <button key={s.value} title={s.value ? pace(s.value) : undefined} aria-pressed={state.speed === s.value} onClick={() => sim.setSpeed(s.value)}>
               {s.label}
             </button>
           ))}
         </div>
-        <button aria-pressed={state.showZones} onClick={() => sim.toggleZones()}>
-          Vùng sống
+        <button aria-pressed={overview} onClick={() => sim.setOverview(!overview)}>
+          Toàn cảnh
         </button>
-        <button aria-pressed={state.debug} onClick={() => sim.toggleDebug()}>
-          Debug
-        </button>
+        {!overview && (
+          <>
+            <button aria-pressed={state.showZones} onClick={() => sim.toggleZones()}>
+              Vùng sống
+            </button>
+            <button aria-pressed={state.debug} onClick={() => sim.toggleDebug()}>
+              Debug
+            </button>
+          </>
+        )}
         <button className="new" aria-pressed={state.showValleys} onClick={() => sim.toggleValleys()}>
-          Thung lũng của bạn
+          Thế giới của bạn
         </button>
-        <span className="seed">Hạt giống {state.world?.seed}</span>
       </nav>
     </div>
   );

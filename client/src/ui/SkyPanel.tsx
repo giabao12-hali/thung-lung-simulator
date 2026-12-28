@@ -25,7 +25,7 @@ function why(w: WeatherFrame): string {
       drought: '',
     }[w.kind],
     humid: w.kind === 'snow' ? 'Hơi ẩm gặp không khí dưới 0 độ, kết thành tuyết.' : 'Hơi nước từ hồ và đất bốc lên, đủ nhiều thì ngưng thành mưa.',
-    ridge: 'Khối không khí nóng khô đứng yên trên thung lũng, chặn mây kéo tới.',
+    ridge: 'Khối không khí nóng khô đứng yên ngay phía trên, chặn mây kéo tới.',
     forced: 'Bạn gọi kiểu trời này từ bảng Debug.',
   };
   return cause[w.cause];

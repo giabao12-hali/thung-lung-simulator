@@ -2,7 +2,8 @@ import { FIRE, SIZE } from './config';
 import { dayOf, seasonOf } from './calendar';
 import { openWay, followField, setTarget } from './body';
 import { record } from './chronicle';
-import { ALL_ZONES, Zone, ZONE_NAMES } from './habits';
+import { BIOMES } from './biomes';
+import { ALL_ZONES, Zone } from './habits';
 import { forNeighbours, tileAt } from './terrain';
 import { State, type Animal, type FireCause, type World } from './types';
 
@@ -62,7 +63,7 @@ export function updateFire(w: World) {
   if (w.burning.length || w.blaze.burnt < FIRE.worthTelling) return;
   const main = w.blaze.zones.indexOf(Math.max(...w.blaze.zones));
   const share = Math.max(1, Math.round((w.blaze.burnt / w.terrain.land.length) * 100));
-  record(w, 'fire', `${origin(w)}, thiêu ${share}% thung lũng, nặng nhất ở ${ZONE_NAMES[main].toLowerCase()}.`);
+  record(w, 'fire', `${origin(w)}, thiêu ${share}% ${BIOMES[w.biome].place}, nặng nhất ở ${BIOMES[w.biome].zones[main].toLowerCase()}.`);
 }
 
 /** Hơi nóng bốc lên hong khô cây cỏ phía trên dốc, nên lửa leo lên nhanh mà bò xuống chậm. */

@@ -2,7 +2,9 @@ import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { Biome } from '../sim/biomes';
 import { SIZE } from '../sim/config';
+import { treeSpots } from '../sim/obstacles';
 import { Rng } from '../sim/rng';
 import { sim, type WorldInfo } from '../worker/client';
 import { SHADOW_LAYER, shared } from './atmosphere';
@@ -10,7 +12,8 @@ import { groundY, riverY, tileY } from './ground';
 import { grassFragment, grassVertex, treeFragment, treeVertex } from './shaders';
 
 const BLADES = 70_000;
-const CONIFER_LINE = 5.5;
+/** Cao hơn mức này thì cây lá rộng nhường chỗ cho cây lá kim */
+const CONIFER_LINE: Record<Biome, number> = { forest: 5.5, steppe: 8, marsh: 99, snow: -99 };
 const size = { uSize: { value: SIZE } };
 
 const grassMaterial = new THREE.ShaderMaterial({
@@ -105,14 +108,15 @@ function showLivingTrees(g: THREE.InstancedBufferGeometry, slots: TreeSlots, fie
 function plant(world: WorldInfo) {
   const rng = new Rng(world.seed ^ 0x77ee);
   const three = () => [rng.next(), rng.next(), rng.next()];
+  const spots = treeSpots(world.seed);
   const low = newSlots();
   const high = newSlots();
   for (const i of world.land) {
     const tx = i % SIZE;
     const ty = Math.floor(i / SIZE);
-    const x = tx + 0.5 + rng.range(-0.35, 0.35);
-    const z = ty + 0.5 + rng.range(-0.35, 0.35);
-    const group = tileY(world, tx, ty) + rng.range(-1.5, 1.5) > CONIFER_LINE ? high : low;
+    const x = spots[i * 2];
+    const z = spots[i * 2 + 1];
+    const group = tileY(world, tx, ty) + rng.range(-1.5, 1.5) > CONIFER_LINE[world.biome] ? high : low;
     group.tiles.push(i);
     group.aOffset.push(x, groundY(world, x, z) - 0.05, z);
     group.aTile.push((tx + 0.5) / SIZE, (ty + 0.5) / SIZE);

@@ -1,5 +1,6 @@
 import { SAVE_VERSION, pack, type SavedWorld } from '../sim/save';
 import { nameOf } from '../sim/lineage';
+import type { Biome } from '../sim/biomes';
 import { ALL_SPECIES, type Species, type World } from '../sim/types';
 
 /** Dòng tóm tắt để liệt kê mà không phải đọc cả thế giới */
@@ -7,6 +8,9 @@ export interface ValleyInfo {
   id: string;
   seed: number;
   tick: number;
+  /** Bản đồ đang xem lúc lưu; bản lưu cũ chỉ có thung lũng rừng */
+  biome?: Biome;
+  /** Tổng của cả bốn bản đồ */
   counts: Record<Species, number>;
   loved: string[];
   savedAt: number;
@@ -44,21 +48,23 @@ function database() {
   return opening;
 }
 
-export async function saveValley(id: string, w: World) {
+export async function saveValley(id: string, lands: World[], biome: Biome) {
   const db = await database();
   const counts = Object.fromEntries(ALL_SPECIES.map((s) => [s, 0])) as Record<Species, number>;
-  for (const a of w.animals) counts[a.species]++;
-  const loved = [...w.kin.values()].filter((k) => k.loved && k.died === null).map(nameOf);
-  const info: ValleyInfo = { id, seed: w.seed, tick: w.tick, counts, loved, savedAt: Date.now(), version: SAVE_VERSION };
+  for (const w of lands) for (const a of w.animals) counts[a.species]++;
+  const loved = lands.flatMap((w) => [...w.kin.values()].filter((k) => k.loved && k.died === null).map(nameOf));
+  const info: ValleyInfo = { id, seed: lands[0].seed, tick: lands[0].tick, biome, counts, loved, savedAt: Date.now(), version: SAVE_VERSION };
   // Cùng một giao dịch: hoặc ghi được cả hai, hoặc giữ nguyên bản cũ.
   const t = db.transaction([WORLDS, INFOS], 'readwrite');
-  t.objectStore(WORLDS).put(pack(w), id);
+  t.objectStore(WORLDS).put(lands.map(pack), id);
   t.objectStore(INFOS).put(info);
   await finished(t);
 }
 
-export async function loadValley(id: string): Promise<SavedWorld | undefined> {
-  return done((await database()).transaction(WORLDS).objectStore(WORLDS).get(id));
+export async function loadValley(id: string): Promise<SavedWorld[] | undefined> {
+  const saved: SavedWorld | SavedWorld[] | undefined = await done((await database()).transaction(WORLDS).objectStore(WORLDS).get(id));
+  // Phiên bản 1 chỉ có một bản đồ.
+  return saved && !Array.isArray(saved) ? [saved] : saved;
 }
 
 /** Bản lưu gần nhất đứng trước */

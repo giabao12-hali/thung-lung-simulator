@@ -4,7 +4,7 @@ export const SEASON_NAMES = ['Xuân', 'Hạ', 'Thu', 'Đông'] as const;
 
 export const SKY_NAMES = { clear: 'Trời quang', rain: 'Mưa', storm: 'Bão', drought: 'Hạn hán', snow: 'Tuyết rơi' } as const;
 
-export const SPECIES_NAMES = { rabbit: 'Thỏ', fox: 'Cáo', deer: 'Hươu', wolf: 'Sói' } as const;
+export const SPECIES_NAMES = { rabbit: 'Thỏ', fox: 'Cáo', deer: 'Hươu', wolf: 'Sói', sheep: 'Cừu', dog: 'Chó', frog: 'Ếch', heron: 'Diệc', buffalo: 'Trâu' } as const;
 
 export const dayOf = (tick: number) => tick / TICKS_PER_DAY;
 export const seasonOf = (day: number) => Math.floor(day / DAYS_PER_SEASON) % 4;

@@ -2,7 +2,8 @@
 export const SIZE = 96;
 export const TILES = SIZE * SIZE;
 
-export const TICKS_PER_SECOND = 20;
+/** Nhịp thời gian ở 1×: chỉ đổi tốc độ trôi trên màn hình, không đụng tới cân bằng. 10 bước/giây thì một ngày dài 20 giây. */
+export const TICKS_PER_SECOND = 10;
 export const TICKS_PER_DAY = 200;
 export const DAYS_PER_SEASON = 6;
 export const DAYS_PER_YEAR = DAYS_PER_SEASON * 4;
@@ -76,12 +77,12 @@ export const RIVER = {
   fordFromMouth: 4,
   /** Để ý chỗ cạn trong tầm này; khả năng quyết định sang mỗi lần đổi hướng; cỏ bờ kia phải hơn bờ này chừng nào */
   scout: 12,
-  crossChance: { rabbit: 0.15, fox: 0.4, deer: 0.5, wolf: 0.4 },
+  crossChance: { rabbit: 0.15, fox: 0.4, deer: 0.5, wolf: 0.4, sheep: 0, dog: 0, frog: 0, heron: 0, buffalo: 0.4 },
   greener: 0.04,
   /** Mưa hơn mức này thì nước lớn, không con nào dám lội */
   tooHigh: 0.6,
   /** Tốc độ còn lại khi lội, và phần giảm thêm lúc mưa to nước lớn */
-  wade: { rabbit: 0.55, fox: 0.65, deer: 0.8, wolf: 0.75 },
+  wade: { rabbit: 0.55, fox: 0.65, deer: 0.8, wolf: 0.75, sheep: 0.6, dog: 0.75, frog: 1, heron: 1, buffalo: 0.9 },
   flood: 0.4,
   /** Nước chảy đóng băng chậm hơn nước hồ */
   freeze: 0.4,
@@ -122,9 +123,9 @@ export const ICE = {
   snowWater: 0.012,
   snowEnergy: 0.0008,
   /** Tốc độ còn lại khi chạy trên băng: móng guốc trượt nhiều nhất */
-  slip: { rabbit: 0.92, fox: 0.95, deer: 0.72, wolf: 0.9 },
+  slip: { rabbit: 0.92, fox: 0.95, deer: 0.72, wolf: 0.9, sheep: 0.7, dog: 0.9, frog: 0.6, heron: 1, buffalo: 0.6 },
   /** Khả năng băng mỏng nứt mỗi tick, tùy cân nặng */
-  crack: { rabbit: 0, fox: 0.002, deer: 0.012, wolf: 0.006 },
+  crack: { rabbit: 0, fox: 0.002, deer: 0.012, wolf: 0.006, sheep: 0.008, dog: 0.003, frog: 0, heron: 0, buffalo: 0.02 },
   coldShock: 0.25,
   /** Bơi vào bờ được từ xa nhất bao nhiêu ô */
   swim: 3,
@@ -270,7 +271,170 @@ export const SPECIES = {
     rescueBelow: 3,
     migrate: 4,
   },
+  sheep: {
+    walk: 0.045,
+    run: 0.112,
+    vision: 9,
+    energyPerDay: 0.2,
+    thirstPerDay: 0.15,
+    adultAge: 10,
+    maxAge: 130,
+    birthCooldown: 18,
+    gestation: 3,
+    litter: [1, 2],
+    /** Cả đàn luôn ở gần nhau nên giới hạn này chính là cỡ đàn tối đa, tính theo con trưởng thành */
+    crowdRadius: 16,
+    crowdLimit: 20,
+    breedSeasons: [true, true, false, false],
+    start: 0,
+    rescueBelow: 7,
+    migrate: 8,
+  },
+  dog: {
+    walk: 0.075,
+    run: 0.195,
+    vision: 18,
+    energyPerDay: 0.3,
+    thirstPerDay: 0.25,
+    adultAge: 8,
+    maxAge: 170,
+    birthCooldown: 24,
+    gestation: 2.5,
+    litter: [1, 2],
+    crowdRadius: 40,
+    crowdLimit: 2,
+    breedSeasons: [true, false, false, false],
+    start: 0,
+    rescueBelow: 2,
+    migrate: 2,
+  },
+  frog: {
+    walk: 0.05,
+    run: 0.14,
+    vision: 3.5,
+    energyPerDay: 0.35,
+    thirstPerDay: 0.5,
+    adultAge: 5,
+    maxAge: 60,
+    birthCooldown: 9,
+    gestation: 1,
+    litter: [3, 5],
+    crowdRadius: 6,
+    crowdLimit: 3,
+    breedSeasons: [true, true, false, false],
+    start: 0,
+    rescueBelow: 15,
+    migrate: 16,
+  },
+  heron: {
+    walk: 0.02,
+    run: 0.3,
+    vision: 8,
+    energyPerDay: 0.16,
+    thirstPerDay: 0.12,
+    adultAge: 10,
+    maxAge: 140,
+    birthCooldown: 18,
+    gestation: 3,
+    litter: [1, 3],
+    crowdRadius: 22,
+    crowdLimit: 4,
+    breedSeasons: [true, true, false, false],
+    start: 0,
+    rescueBelow: 3,
+    migrate: 4,
+  },
+  buffalo: {
+    walk: 0.04,
+    run: 0.15,
+    vision: 9,
+    energyPerDay: 0.18,
+    thirstPerDay: 0.2,
+    adultAge: 14,
+    maxAge: 170,
+    birthCooldown: 24,
+    gestation: 4,
+    litter: [1, 1],
+    crowdRadius: 18,
+    crowdLimit: 12,
+    breedSeasons: [true, true, false, false],
+    start: 0,
+    rescueBelow: 5,
+    migrate: 6,
+  },
 } as const;
+
+/** Đầm lầy: bùn, ếch, diệc, trâu nước */
+export const MARSH = {
+  every: 20,
+  /** Độ lầy tối đa theo số ô cách mép nước; đất khô hơn `dry` thì không có bùn, từ `soaked` trở lên là lầy nhất */
+  reach: [1, 0.8, 0.45, 0.2],
+  dry: 0.45,
+  soaked: 0.75,
+  /** Phần tốc độ mất đi ở chỗ lầy nhất */
+  slow: { rabbit: 0.35, fox: 0.4, deer: 0.45, wolf: 0.45, sheep: 0.5, dog: 0.4, frog: 0, heron: 0, buffalo: 0.1 },
+  swim: 0.6,
+  /** Ếch: lạnh hơn mức này thì ngủ đông; chỉ tốn chừng này sức khi ngủ; ăn côn trùng */
+  sleepBelow: 5,
+  sleepCost: 0.06,
+  insects: 0.012,
+  /** Diệc đứng im thì ếch chỉ nhận ra ở phần này của tầm nhìn */
+  stillness: 0.2,
+  beak: 1.4,
+  strikeStill: 0.6,
+  strikeMoving: 0.35,
+  recover: 40,
+  frogMeal: 0.22,
+  patience: 140,
+  fishChance: 0.012,
+  fish: 0.14,
+  /** Cáo ăn ếch chỉ được chừng này so với một con thỏ */
+  frogForFox: 0.3,
+  /** Trâu: húc khi sói vào gần chừng này; sói mất sức và không dám lại gần một lúc; trời nóng thì đầm mình */
+  charge: 4.5,
+  gore: 0.06,
+  scaredFor: 260,
+  wallowAbove: 21,
+};
+
+/** Đàn cừu, chó chăn cừu và lán */
+export const FLOCK = {
+  every: 10,
+  /** Trời sáng tới mức này thì ra đồng; bãi cách lán bao nhiêu ô; cỏ ít hơn mức này thì đổi bãi */
+  outFrom: 0.15,
+  range: [5.5, 8.5],
+  moveOn: 0.2,
+  rethink: 50,
+  /** Lúc cả đàn cùng ra đồng hoặc về lán thì đi nhanh hơn lúc gặm cỏ */
+  drivePace: 2.6,
+  worthGoing: 0.1,
+  /** Cứ chừng này con thì có một con hay la cà */
+  roamerOneIn: 6,
+  strayFrom: 7,
+  alarm: 8,
+  /** Phần cỏ khô chứa thêm mỗi ngày theo mùa; cả lán nuôi được bao nhiêu đơn vị sức lực */
+  hayPerDay: [0, 0.1, 0.12, 0],
+  hayStore: 60,
+  hayBite: 0.012,
+  bowl: 0.02,
+  /** Chó đi vòng cách tâm đàn bao xa, không rời đàn quá bao xa, và tới gần chừng nào thì sủa đuổi */
+  patrol: 6,
+  leash: 17,
+  bark: 3.5,
+  /** Khả năng một lần giáp mặt làm sói bỏ chạy; sói đói lả lì hơn; sức mất khi giằng co */
+  scare: 0.13,
+  starvingNerve: 0.4,
+  scuffle: 0.008,
+  /** Chó kiệt sức tới mức này thì bỏ đuổi, chạy về lán ăn */
+  tired: 0.35,
+  /** Cừu đói tới mức này thì bớt sợ sói ở xa */
+  bold: 0.4,
+  /** Cừu và chó chạy từng quãng ngắn nên ít tốn sức hơn thú hoang rượt đuổi */
+  trot: 1.2,
+  nightSight: 0.45,
+  /** Sói bị đuổi thì không dám lại gần trong chừng này tick */
+  scaredFor: 300,
+};
 
 /** Năng lượng thu được từ mỗi đơn vị cỏ; hươu to xác nên cần nhiều cỏ hơn hẳn thỏ. */
 export const GRAZE = {
@@ -278,6 +442,8 @@ export const GRAZE = {
   waterPerGrass: 0.35,
   rabbit: { bite: 0.012, energyPerGrass: 0.8 },
   deer: { bite: 0.02, energyPerGrass: 0.3 },
+  sheep: { bite: 0.022, energyPerGrass: 0.42 },
+  buffalo: { bite: 0.03, energyPerGrass: 0.28 },
   /** Hươu ăn trụi cây non thấp hơn mức này, nên quá nhiều hươu thì rừng không lớn nổi */
   sapling: 0.22,
   saplingEnergy: 0.12,

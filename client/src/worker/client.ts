@@ -1,11 +1,13 @@
 import { TICKS_PER_SECOND } from '../sim/config';
-import type { Life, Relative } from '../sim/lineage';
+import type { Biome } from '../sim/biomes';
+import type { Life } from '../sim/lineage';
 import type { Activity, SkipTo } from '../sim/activities';
-import type { ChronicleEntry, Sample, Sky } from '../sim/types';
-import type { AnimalDetail, FromWorker, Saving, ToWorker, WeatherFrame } from './protocol';
+import type { ChronicleEntry, Sample, Sky, Species } from '../sim/types';
+import type { FlockFrame, AnimalDetail, FromWorker, LandPulse, LandShape, LovedOne, Saving, ToWorker, WeatherFrame } from './protocol';
 import type { ValleyInfo } from './storage';
 
 export interface WorldInfo {
+  biome: Biome;
   seed: number;
   height: Float32Array;
   waterLevel: number;
@@ -15,11 +17,14 @@ export interface WorldInfo {
   river: Uint8Array;
   riverTop: Float32Array;
   downstream: Int32Array;
+  /** Ô đặt lán chăn cừu, nếu có */
+  fold: number | null;
 }
 
 export interface News {
   key: number;
   id: number;
+  biome: Biome;
   text: string;
 }
 
@@ -28,6 +33,10 @@ const MAX_NEWS = 3;
 
 export interface UiState {
   world: WorldInfo | null;
+  /** Cả bốn bản đồ, cho màn hình toàn cảnh */
+  lands: LandShape[];
+  pulse: LandPulse[];
+  overview: boolean;
   /** Tick làm tròn theo giờ trong game, để giao diện không vẽ lại 20 lần mỗi giây */
   clock: number;
   history: Sample[];
@@ -37,7 +46,7 @@ export interface UiState {
   selected: AnimalDetail | null;
   /** Gia phả của con đang chọn; tới sau `selected` một chút */
   life: Life | null;
-  loved: Relative[];
+  loved: LovedOne[];
   /** Tin về những con yêu thích, tự ẩn sau ít giây */
   news: News[];
   /** Camera có đang bám theo con vật đó không */
@@ -46,6 +55,8 @@ export interface UiState {
   showZones: boolean;
   /** Con đầu đàn của bầy sói đang săn, 0 = không có cuộc săn nào */
   hunt: number;
+  /** Cuộc săn đó nhắm vào loài nào */
+  quarry: Species | null;
   sky: Sky;
   /** Số đo thời tiết, cập nhật theo nhịp đồng hồ */
   weather: WeatherFrame;
@@ -80,11 +91,14 @@ class SimClient {
     scars: null as Uint8Array | null,
     fieldsVersion: 0,
     weather: CALM,
+    flock: null as FlockFrame | null,
     /** Chỗ camera đang bay tới */
     goTo: null as { x: number; y: number } | null,
   };
-  private state: UiState = { world: null, clock: 0, history: [], chronicle: [], speed: 1, selected: null, life: null, loved: [], news: [], following: false, showZones: true, hunt: 0, sky: 'clear', weather: CALM, burning: false, valleys: [], valley: '', saving: 'ok', showValleys: false, debug: false, activities: {}, missing: null };
+  private state: UiState = { world: null, lands: [], pulse: [], overview: false, clock: 0, history: [], chronicle: [], speed: 1, selected: null, life: null, loved: [], news: [], following: false, showZones: true, hunt: 0, quarry: null, sky: 'clear', weather: CALM, burning: false, valleys: [], valley: '', saving: 'ok', showValleys: false, debug: false, activities: {}, missing: null };
   private selectedId: number | null = null;
+  /** Con cần chọn ngay khi bản đồ của nó mở ra */
+  private waiting: number | null = null;
   private newsKey = 0;
   private listeners = new Set<() => void>();
   private worker = new Worker(new URL('./sim.worker.ts', import.meta.url), { type: 'module' });
@@ -99,7 +113,7 @@ class SimClient {
     return Math.min(1, this.state.speed);
   }
 
-  /** Tiến độ 0..1 giữa hai bước mô phỏng gần nhất, để hình vẽ mượt hơn nhịp 20 lần/giây. */
+  /** Tiến độ 0..1 giữa hai bước mô phỏng gần nhất, để hình vẽ mượt hơn nhịp mô phỏng. */
   progress() {
     // Lúc dừng vẫn đi nốt bước cuối.
     const rate = this.motionRate() || 1;
@@ -130,6 +144,18 @@ class SimClient {
     this.post({ type: 'delete', id });
   }
 
+  /** Vào xem một bản đồ */
+  visit(biome: Biome) {
+    this.setOverview(false);
+    if (biome !== this.state.world?.biome) this.post({ type: 'visit', biome });
+  }
+
+  setOverview(overview: boolean) {
+    if (overview) this.select(null);
+    this.post({ type: 'overview', open: overview });
+    this.set({ overview, ...(overview && { showValleys: false }) });
+  }
+
   toggleValleys() {
     this.set({ showValleys: !this.state.showValleys });
   }
@@ -143,7 +169,14 @@ class SimClient {
     this.set({ speed });
   }
 
-  select(id: number | null) {
+  /** biome: bản đồ của con vật, nếu có thể khác bản đồ đang xem */
+  select(id: number | null, biome?: Biome) {
+    if (biome) {
+      const away = biome !== this.state.world?.biome;
+      if (away) this.waiting = id;
+      if (away || this.state.overview) this.visit(biome);
+      if (away) return;
+    }
     this.selectedId = id;
     this.live.goTo = null;
     this.post({ type: 'watch', id });
@@ -222,9 +255,15 @@ class SimClient {
       live.receivedAt = performance.now();
       const clock = Math.floor(msg.tick / 8) * 8;
       live.weather = msg.weather;
-      const next = { clock, hunt: msg.hunt, weather: msg.weather, sky: msg.weather.kind, burning: msg.weather.burning > 0 };
+      live.flock = msg.flock;
+      const next = { clock, hunt: msg.hunt, quarry: msg.quarry, weather: msg.weather, sky: msg.weather.kind, burning: msg.weather.burning > 0 };
       const { state } = this;
       if (clock !== state.clock || next.hunt !== state.hunt || next.sky !== state.sky || next.burning !== state.burning) this.set(next);
+    } else if (msg.type === 'lands') {
+      this.set({ lands: msg.lands, pulse: [], news: [], overview: false });
+      this.post({ type: 'overview', open: false });
+    } else if (msg.type === 'pulse') {
+      this.set({ pulse: msg.lands });
     } else if (msg.type === 'fields') {
       live.fields = msg.data;
       live.scars = msg.scars;
@@ -232,10 +271,13 @@ class SimClient {
     } else if (msg.type === 'world') {
       live.previous = live.current = new Float32Array(0);
       live.tick = live.previousTick = 0;
-      const { seed, height, waterLevel, land, zone, river, riverTop, downstream } = msg;
+      const { biome, fresh, seed, height, waterLevel, land, zone, river, riverTop, downstream, fold } = msg;
       this.selectedId = null;
       live.goTo = null;
-      this.set({ world: { seed, height, waterLevel, land, zone, river, riverTop, downstream }, selected: null, life: null, news: [], following: false });
+      this.set({ world: { biome, seed, height, waterLevel, land, zone, river, riverTop, downstream, fold }, selected: null, life: null, following: false });
+      if (fresh) this.setOverview(true);
+      if (this.waiting !== null) this.select(this.waiting);
+      this.waiting = null;
     } else if (msg.type === 'detail') {
       // Bỏ qua tin đến muộn của con vật đã bỏ chọn.
       if (msg.detail.id !== this.selectedId) return;
@@ -247,7 +289,7 @@ class SimClient {
     } else if (msg.type === 'loved') {
       this.set({ loved: msg.loved });
     } else if (msg.type === 'news') {
-      const fresh = msg.news.slice(-MAX_NEWS).map((n) => ({ ...n, key: ++this.newsKey }));
+      const fresh = msg.news.slice(-MAX_NEWS).map((n) => ({ ...n, biome: msg.biome, key: ++this.newsKey }));
       this.set({ news: [...this.state.news, ...fresh].slice(-MAX_NEWS) });
       for (const n of fresh) setTimeout(() => this.dismiss(n.key), NEWS_MS);
     } else if (msg.type === 'spot') {

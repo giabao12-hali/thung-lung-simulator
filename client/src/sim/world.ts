@@ -10,11 +10,12 @@ import {
 import { ALL_BIOMES, BIOMES, type Biome, residents } from './biomes';
 import { CELLS } from './body';
 import { refreshBurrows, spawn, updateAnimals } from './animals';
-import { SPECIES_NAMES, dayOf } from './calendar';
+import { dayOf, nameIn } from './calendar';
 import { record } from './chronicle';
 import { buildFold, clearYard } from './flock';
 import { Zone } from './habits';
 import { buildMarsh } from './marsh';
+import { buildAlpine } from './alpine';
 import { closeDay, enroll, newSaga, updateLives } from './lineage';
 import { treeSpots } from './obstacles';
 import { Rng } from './rng';
@@ -35,8 +36,8 @@ const noDeaths = (): Record<DeathCause, number> => ({
   ice: 0,
 });
 
-const NONE_EXTINCT: Record<Species, boolean> = { rabbit: false, fox: false, deer: false, wolf: false, sheep: false, dog: false, frog: false, heron: false, buffalo: false };
-const NO_ONE: Record<Species, number> = { rabbit: 0, fox: 0, deer: 0, wolf: 0, sheep: 0, dog: 0, frog: 0, heron: 0, buffalo: 0 };
+const NONE_EXTINCT: Record<Species, boolean> = { rabbit: false, fox: false, deer: false, wolf: false, sheep: false, dog: false, frog: false, heron: false, buffalo: false, goat: false };
+const NO_ONE: Record<Species, number> = { rabbit: 0, fox: 0, deer: 0, wolf: 0, sheep: 0, dog: 0, frog: 0, heron: 0, buffalo: 0, goat: 0 };
 const isTame = (s: Species) => s === 'sheep' || s === 'dog';
 const isMarshy = (s: Species) => s === 'frog' || s === 'heron' || s === 'buffalo';
 
@@ -77,6 +78,7 @@ export function emptyWorld(seed: number, biome: Biome = 'forest'): World {
     hunts: [],
     flock: null,
     marsh: null,
+    alpine: null,
     danger: { rabbit: new Float32Array(CELLS * CELLS), deer: new Float32Array(CELLS * CELLS) },
     nextId: 1,
     chronicle: [],
@@ -116,7 +118,7 @@ export function createWorld(seed: number, biome: Biome = 'forest', tick = 0): Wo
   refreshBurrows(w);
 
   for (const species of ALL_SPECIES) {
-    if (isTame(species) || isMarshy(species)) continue;
+    if (isTame(species) || isMarshy(species) || species === 'goat') continue;
     const s = SPECIES[species];
     // Hươu và sói xuất phát theo đàn, thỏ và cáo rải rác.
     const groups = species === 'deer' ? 4 : species === 'wolf' ? 1 : b.start[species];
@@ -130,6 +132,7 @@ export function createWorld(seed: number, biome: Biome = 'forest', tick = 0): Wo
   }
   if (b.start.sheep) settleFlock(w);
   if (b.start.frog) settleMarsh(w);
+  if (b.start.goat) settleAlpine(w);
   for (const a of w.animals) enroll(w, a, 'start');
   w.history.push(sample(w));
   record(w, 'year', `${b.place[0].toUpperCase()}${b.place.slice(1)} thức giấc.`);
@@ -165,6 +168,21 @@ function settleMarsh(w: World) {
   for (let k = 0; k < buffalo; k++) put('buffalo', w.rng.pick(near)).female = k % 3 > 0;
 }
 
+/** Thả hai đàn dê núi dưới chân vách. */
+function settleAlpine(w: World) {
+  const { toCliff } = buildAlpine(w);
+  const { land, zone, river } = w.terrain;
+  const base = land.filter((i) => zone[i] === Zone.Highland && toCliff.dist[i] < 4 && !river[i]);
+  const { goat } = BIOMES[w.biome].start;
+  const centres = [0, 1].map(() => w.rng.pick(base));
+  for (let k = 0; k < goat; k++) {
+    const c = centres[k % 2];
+    const near = base.filter((i) => Math.hypot((i % SIZE) - (c % SIZE), Math.floor(i / SIZE) - Math.floor(c / SIZE)) < 5);
+    const i = w.rng.pick(near);
+    spawn(w, 'goat', (i % SIZE) + 0.5, Math.floor(i / SIZE) + 0.5, w.rng.range(4, SPECIES.goat.maxAge * 0.5)).female = k % 5 > 1;
+  }
+}
+
 /** Bổ sung cho thế giới lưu từ trước khi có các loài riêng của từng bản đồ. */
 export function upgrade(w: World): World {
   w.terrain.treeSpot ??= treeSpots(w.seed);
@@ -182,6 +200,11 @@ export function upgrade(w: World): World {
     settleMarsh(w);
     for (const a of w.animals) if (isMarshy(a.species)) enroll(w, a, 'migrant');
     record(w, 'migration', `Ếch, diệc và một đàn trâu nước tìm tới ${BIOMES[w.biome].place}.`);
+  }
+  if (BIOMES[w.biome].start.goat && !w.alpine) {
+    settleAlpine(w);
+    for (const a of w.animals) if (a.species === 'goat') enroll(w, a, 'migrant');
+    record(w, 'migration', 'Hai đàn dê núi tới sống trên các vách đá. Thỏ và cáo ở đây giờ đổi lông theo mùa.');
   }
   return w;
 }
@@ -235,7 +258,7 @@ function migrate(w: World, species: Species, count: number) {
     a.female = k % 2 === 0;
     enroll(w, a, 'migrant');
   }
-  const name = SPECIES_NAMES[species].toLowerCase();
+  const name = nameIn(species, w.biome).toLowerCase();
   if (tame) record(w, 'migration', `Lán nhận thêm ${s.migrate} con ${name}.`);
   else if (species === 'frog' || species === 'heron') record(w, 'migration', species === 'frog' ? `${s.migrate} con ếch theo dòng nước trôi về đầm.` : `${s.migrate} con diệc bay tới đầm.`);
   else record(
@@ -269,7 +292,7 @@ function endOfDay(w: World) {
     if (n === 0 && !w.extinct[species]) {
       w.extinct[species] = true;
       const [main] = (Object.entries(causes) as [DeathCause, number][]).sort((a, b) => b[1] - a[1])[0];
-      record(w, 'extinction', `${SPECIES_NAMES[species]} đã tuyệt chủng. Nguyên nhân chính: ${CAUSES[main]}.`);
+      record(w, 'extinction', `${nameIn(species, w.biome)} đã tuyệt chủng. Nguyên nhân chính: ${CAUSES[main]}.`);
     }
     // Chỉ nhớ những cái chết gần đây để nguyên nhân tuyệt chủng phản ánh đúng giai đoạn cuối.
     for (const c of Object.keys(causes) as DeathCause[]) causes[c] *= 0.85;
@@ -282,7 +305,7 @@ function endOfDay(w: World) {
     for (const species of residents(w.biome)) migrate(w, species, s.counts[species]);
   }
   if (day % DAYS_PER_YEAR === 0) {
-    record(w, 'year', `Khép lại với ${residents(w.biome).map((x) => `${s.counts[x]} ${SPECIES_NAMES[x].toLowerCase()}`).join(', ')}.`);
+    record(w, 'year', `Khép lại với ${residents(w.biome).map((x) => `${s.counts[x]} ${nameIn(x, w.biome).toLowerCase()}`).join(', ')}.`);
     const lastYear = w.history[w.history.length - 1 - DAYS_PER_YEAR];
     if (lastYear && lastYear.counts.rabbit > 20 && s.counts.rabbit > lastYear.counts.rabbit * 2) {
       record(w, 'boom', 'Thỏ bùng nổ số lượng, gấp hơn hai lần năm ngoái.');

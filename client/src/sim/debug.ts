@@ -4,7 +4,8 @@ import { dayOf, hourFraction, seasonOf } from './calendar';
 import { DAYS_PER_YEAR, SIZE, TICKS_PER_DAY } from './config';
 import { onIce } from './ice';
 import { mudAt } from './marsh';
-import { judgeBuffalo, judgeDeer, judgeRabbit, judgeSheep, organisePacks, packOf, pickDecoy } from './hunters';
+import { buried, canBury, digIn, leap, startDuel } from './alpine';
+import { judgeBuffalo, judgeDeer, judgeGoat, judgeRabbit, judgeSheep, organisePacks, packOf, pickDecoy } from './hunters';
 import { tileAt } from './terrain';
 import { State, type Animal, type Hunt, type Species, type World } from './types';
 
@@ -39,6 +40,15 @@ const DOING: Record<Activity, (w: World, a: Animal) => boolean> = {
   frogBirth: expecting('frog'),
   heronBirth: expecting('heron'),
   buffaloBirth: expecting('buffalo'),
+  goatHunt: (w, a) => a.species === 'wolf' && w.hunts.some((h) => h.leader === a.id && w.kin.get(h.prey)?.species === 'goat'),
+  climb: (_, a) => a.intent === 'climb',
+  perch: (_, a) => a.intent === 'perch',
+  duel: (_, a) => a.intent === 'butt' || a.intent === 'backoff',
+  snowhole: (_, a) => buried(a),
+  plunge: (w, a) => leap(w, a) > 0,
+  scavenge: (_, a) => a.intent === 'scavenge' || a.intent === 'tocarrion' || a.intent === 'waitkill',
+  tail: (_, a) => a.intent === 'tail',
+  goatBirth: expecting('goat'),
   bunch: (_, a) => a.intent === 'bunch',
   bark: (_, a) => a.intent === 'bark' || a.intent === 'intercept',
   herd: (_, a) => a.intent === 'herd',
@@ -86,6 +96,10 @@ export function forceActivity(w: World, activity: Activity): number | null {
   }
   if (activity === 'sheepHunt') return forcePackHunt(w, index, 'sheep')?.leader ?? null;
   if (activity === 'buffaloHunt') return forcePackHunt(w, index, 'buffalo')?.leader ?? null;
+  if (activity === 'goatHunt') return forcePackHunt(w, index, 'goat')?.leader ?? null;
+  if (activity === 'duel') return forceDuel(w);
+  if (activity === 'plunge') return forcePlunge(w);
+  if (activity === 'goatBirth') return forceBirth(w, 'goat');
   if (activity === 'frogBirth') return forceBirth(w, 'frog');
   if (activity === 'heronBirth') return forceBirth(w, 'heron');
   if (activity === 'buffaloBirth') return forceBirth(w, 'buffalo');
@@ -125,7 +139,7 @@ function wake(a: Animal, x: number, y: number) {
   setTarget(a, State.Wander, x, y);
 }
 
-function forcePackHunt(w: World, index: Index, target: 'deer' | 'sheep' | 'buffalo' = 'deer') {
+function forcePackHunt(w: World, index: Index, target: 'deer' | 'sheep' | 'buffalo' | 'goat' = 'deer') {
   organisePacks(w, index);
   const wolves = w.animals.filter((a) => a.species === 'wolf');
   const sizes = new Map<number, number>();
@@ -142,7 +156,7 @@ function forcePackHunt(w: World, index: Index, target: 'deer' | 'sheep' | 'buffa
   const season = seasonOf(dayOf(w.tick));
   const judged = w.animals
     .filter((a) => a.species === target)
-    .map((d) => (target === 'sheep' ? judgeSheep(w, d, index, distance(leader, d)) : target === 'buffalo' ? judgeBuffalo(d, index, distance(leader, d)) : judgeDeer(w, d, index, distance(leader, d), season)))
+    .map((d) => (target === 'sheep' ? judgeSheep(w, d, index, distance(leader, d)) : target === 'buffalo' ? judgeBuffalo(d, index, distance(leader, d)) : target === 'goat' ? judgeGoat(w, d, index, distance(leader, d)) : judgeDeer(w, d, index, distance(leader, d), season)))
     .sort((a, b) => b.score - a.score);
   for (const { prey, reasons } of judged) {
     const near = distance(leader, prey) < 16 && landBetween(w, leader, prey);
@@ -193,6 +207,43 @@ function forceFox(w: World, index: Index, spooked: boolean) {
     fox.chase = 1;
   } else setTarget(fox, State.Stalk, rabbit.x, rabbit.y, 'stalk');
   return { fox: fox.id, rabbit: rabbit.id };
+}
+
+/** Một con thỏ vùi mình trong tuyết và một con cáo đang nghe ngóng cách đó vài bước. */
+function forcePlunge(w: World): number | null {
+  const fox = w.animals.filter((a): a is HunterAnimal => a.species === 'fox').sort((a, b) => b.energy - a.energy || a.id - b.id)[0];
+  if (!fox) return null;
+  const hares = w.animals.filter((a) => canBury(w, a)).sort((a, b) => distance(a, fox) - distance(b, fox));
+  for (const hare of hares) {
+    const spot = spotNear(w, fox, hare, 4.5, 6.5);
+    if (!spot || !digIn(w, hare, 'snowhole')) continue;
+    hare.alarmBy = fox.id;
+    hare.alarmUntil = w.tick + 200;
+    wake(fox, spot.x, spot.y);
+    fox.targetId = hare.id;
+    fox.reasons = ['near'];
+    fox.since = w.tick;
+    setTarget(fox, State.Stalk, hare.x, hare.y, 'stalk');
+    return fox.id;
+  }
+  return null;
+}
+
+/** Hai dê đực gần nhau nhất; ở xa thì đưa con thứ hai tới trước mặt con thứ nhất. */
+function forceDuel(w: World): number | null {
+  const bucks = w.animals.filter((a) => a.species === 'goat' && !a.female && isAdult(a));
+  let pair: [Animal, Animal] | null = null;
+  for (const a of bucks) for (const b of bucks) if (a.id < b.id && (!pair || distance(a, b) < distance(...pair))) pair = [a, b];
+  if (!pair) return null;
+  const [a, b] = pair;
+  if (distance(a, b) > 5 || !landBetween(w, a, b)) {
+    const spot = spotNear(w, b, a, 2, 3.5);
+    if (!spot) return null;
+    wake(b, spot.x, spot.y);
+  }
+  for (const g of pair) g.energy = Math.max(0.6, g.energy);
+  startDuel(w, a, b);
+  return a.id;
 }
 
 function forceBirth(w: World, species: Species): number | null {

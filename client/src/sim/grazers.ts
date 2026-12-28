@@ -4,6 +4,7 @@ import { bestFood, fording, habitOf, seekMate, shelter, thirsty, travel, wander 
 import { fleeFire } from './fire';
 import { goDrink, keepWarm, leaveIce } from './ice';
 import { tileAt } from './terrain';
+import { buried, digIn } from './alpine';
 import { inYard } from './obstacles';
 import { State, type Animal, type World } from './types';
 
@@ -45,7 +46,7 @@ export function reported(w: World, a: Animal, index: Index): Animal | null {
 /** Trả về true nếu thỏ đang lo giữ mạng. */
 function rabbitDefence(w: World, a: Animal, index: Index): boolean {
   const s = SPECIES.rabbit;
-  const seen = spotEnemy(w, a, index, a.state === State.Rest ? s.vision * 0.5 : s.vision);
+  const seen = spotEnemy(w, a, index, a.state === State.Rest || buried(a) ? s.vision * 0.5 : s.vision);
   const enemy = seen ?? reported(w, a, index);
   const tile = tileAt(a.x, a.y);
   if (!enemy) {
@@ -59,6 +60,9 @@ function rabbitDefence(w: World, a: Animal, index: Index): boolean {
   const hunted = enemy.state === State.Hunt;
   const far = distance(a, enemy);
   const home = w.burrowDist[tile];
+  // Tuyết dày mà hang ở xa: vùi mình xuống, trừ khi đã bị rượt sát.
+  // Đã nằm dưới tuyết rồi thì tin là chưa bị thấy, chờ tới khi kẻ săn nhảy vào mới vọt lên.
+  if (home > 3 && (!hunted || enemy.targetId !== a.id) && (far > 2.5 || buried(a)) && digIn(w, a, 'snowhole')) return true;
   // Còn xa và chưa bị rượt: nằm im cho khó thấy.
   if (!hunted && far > 4 && home > 3) {
     setTarget(a, State.Alert, a.x, a.y, 'freeze');
@@ -170,7 +174,9 @@ export function findFood(w: World, a: Animal, season: number) {
     const fear = Math.min(1.5, danger[cellAt(x, y)]) * ALARM.fear * Math.min(1, a.energy * 1.5);
     // Thỏ không muốn đi ăn quá xa hang.
     const stray = a.species === 'rabbit' ? Math.min(12, w.burrowDist[t]) * 0.012 : 0;
-    const score = value + home - fear - stray - Math.hypot(x - a.x, y - a.y) * 0.03;
+    // Dê đi ăn không muốn rời vách quá xa.
+    const low = a.species === 'goat' ? Math.min(20, w.alpine!.toCliff.dist[t]) * 0.03 : 0;
+    const score = value + home - fear - stray - low - Math.hypot(x - a.x, y - a.y) * 0.03;
     if (score > best && landBetween(w, a, { x, y })) {
       best = score;
       spot = { x, y };
@@ -215,6 +221,7 @@ export function decideGrazer(w: World, a: Animal, index: Index, season: number, 
 
   if (light < 0.2) {
     if (keepWarm(w, a, index)) return;
+    if (rabbit && w.weather.temp < 0 && digIn(w, a, 'snowbed')) return;
     setTarget(a, State.Rest, a.x, a.y);
     // Thỏ thỉnh thoảng đào hang mới ở chỗ xa hang cũ.
     if (rabbit && w.burrowDist[tile] > 5 && w.tree[tile] === 0 && !w.terrain.river[tile] && !inYard(w, a, 6) && w.rng.chance(0.004)) {

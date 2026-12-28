@@ -32,6 +32,9 @@ export interface BiomeSettings {
   grass: number;
   damp: number;
   temp: readonly number[];
+  /** Phần đất phủ tuyết theo mùa; cao hơn `snowline` (cùng thang với highlandFrom) thì có tuyết quanh năm */
+  cover: readonly [number, number, number, number];
+  snowline: number;
   odds: readonly Record<Sky, number>[];
   start: Record<Species, number>;
 }
@@ -58,8 +61,10 @@ export const BIOMES: Record<Biome, BiomeSettings> = {
     grass: 1,
     damp: 0,
     temp: CLIMATE.temp,
+    cover: [0, 0, 0, 1],
+    snowline: 13.5 / 21,
     odds: WEATHER.odds,
-    start: { rabbit: SPECIES.rabbit.start, fox: SPECIES.fox.start, deer: SPECIES.deer.start, wolf: SPECIES.wolf.start, sheep: 0, dog: 0, frog: 0, heron: 0, buffalo: 0 },
+    start: { rabbit: SPECIES.rabbit.start, fox: SPECIES.fox.start, deer: SPECIES.deer.start, wolf: SPECIES.wolf.start, sheep: 0, dog: 0, frog: 0, heron: 0, buffalo: 0, goat: 0 },
   },
   steppe: {
     name: 'Thảo nguyên',
@@ -82,13 +87,15 @@ export const BIOMES: Record<Biome, BiomeSettings> = {
     grass: 1.15,
     damp: 0.02,
     temp: [13, 28, 11, -10],
+    cover: [0, 0, 0, 0.85],
+    snowline: 9,
     odds: [
       { clear: 6, rain: 4, storm: 1, drought: 0, snow: 0 },
       { clear: 5, rain: 1.8, storm: 1.6, drought: 1, snow: 0 },
       { clear: 6, rain: 3, storm: 0.8, drought: 0.2, snow: 0 },
       { clear: 6, rain: 0, storm: 0, drought: 0, snow: 4 },
     ],
-    start: { rabbit: 100, fox: 10, deer: 50, wolf: 7, sheep: 24, dog: 3, frog: 0, heron: 0, buffalo: 0 },
+    start: { rabbit: 100, fox: 10, deer: 50, wolf: 7, sheep: 24, dog: 3, frog: 0, heron: 0, buffalo: 0, goat: 0 },
   },
   marsh: {
     name: 'Đầm lầy',
@@ -111,13 +118,15 @@ export const BIOMES: Record<Biome, BiomeSettings> = {
     grass: 1.1,
     damp: 0.12,
     temp: [18, 27, 17, 1],
+    cover: [0, 0, 0, 0.2],
+    snowline: 9,
     odds: [
       { clear: 4, rain: 6, storm: 1.2, drought: 0, snow: 0 },
       { clear: 4, rain: 5, storm: 2.5, drought: 0.3, snow: 0 },
       { clear: 4, rain: 6, storm: 1.2, drought: 0.05, snow: 0 },
       { clear: 6, rain: 0, storm: 0, drought: 0, snow: 1.5 },
     ],
-    start: { rabbit: 80, fox: 9, deer: 36, wolf: 6, sheep: 0, dog: 0, frog: 70, heron: 7, buffalo: 14 },
+    start: { rabbit: 80, fox: 9, deer: 36, wolf: 6, sheep: 0, dog: 0, frog: 70, heron: 7, buffalo: 14, goat: 0 },
   },
   snow: {
     name: 'Núi tuyết',
@@ -140,13 +149,15 @@ export const BIOMES: Record<Biome, BiomeSettings> = {
     grass: 1.1,
     damp: 0.05,
     temp: [6, 15, 4, -13],
+    cover: [0.5, 0, 0.35, 1],
+    snowline: 7 / 21,
     odds: [
       { clear: 5, rain: 2.5, storm: 0.5, drought: 0, snow: 2.5 },
       { clear: 6, rain: 3, storm: 1, drought: 0, snow: 0 },
       { clear: 5, rain: 2, storm: 0.4, drought: 0, snow: 3 },
       { clear: 4, rain: 0, storm: 0, drought: 0, snow: 7 },
     ],
-    start: { rabbit: 90, fox: 9, deer: 40, wolf: 6, sheep: 0, dog: 0, frog: 0, heron: 0, buffalo: 0 },
+    start: { rabbit: 90, fox: 9, deer: 40, wolf: 6, sheep: 0, dog: 0, frog: 0, heron: 0, buffalo: 0, goat: 16 },
   },
 };
 

@@ -203,3 +203,24 @@ export const buffaloGeometry = mergeGeometries([
     both((s) => piece(new THREE.CylinderGeometry(0.1, 0.08, 0.66, 5), '#343136', [x, 0.33, s * 0.22])),
   ),
 ]);
+
+export const goatGeometry = mergeGeometries([
+  piece(ball(), '#e9e6dc', [0, 0.68, 0], [0.55, 0.32, 0.24]),
+  piece(ball(), '#f1eee6', [0.5, 0.9, 0], [0.22, 0.19, 0.15], -0.4),
+  piece(ball(0), '#2a2726', [0.7, 0.82, 0], [0.05, 0.06, 0.07]),
+  piece(cone(), '#dcd7ca', [0.58, 0.66, 0], [0.06, 0.2, 0.05], Math.PI),
+  ...both((s) => piece(cone(), '#2a2726', [0.4, 1.14, s * 0.07], [0.04, 0.32, 0.04], 0.5)),
+  ...[0.32, -0.34].flatMap((x) =>
+    both((s) => piece(new THREE.CylinderGeometry(0.055, 0.045, 0.5, 5), '#e0dcd0', [x, 0.25, s * 0.13])),
+  ),
+]);
+
+/** Phần mồi sói bỏ lại: bộ sườn trên mảng da sẫm */
+export const carrionGeometry = mergeGeometries([
+  piece(ball(), '#5b3a2c', [0, 0.05, 0], [0.62, 0.11, 0.36]),
+  piece(new THREE.CylinderGeometry(0.035, 0.035, 0.95, 5).rotateZ(Math.PI / 2), '#e4dccb', [0, 0.32, 0]),
+  ...[-0.3, -0.15, 0, 0.15, 0.3].flatMap((x) =>
+    both((s) => piece(new THREE.TorusGeometry(0.17, 0.022, 4, 6, Math.PI * 0.8).rotateY(s * (Math.PI / 2)).rotateX(s * 0.35), '#ddd4c1', [x, 0.16, s * 0.1])),
+  ),
+  piece(ball(0), '#e4dccb', [0.62, 0.17, 0.1], [0.17, 0.1, 0.09]),
+]);

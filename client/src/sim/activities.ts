@@ -11,6 +11,7 @@ export type Activity =
   | 'sheepHunt' | 'bunch' | 'bark' | 'herd' | 'lure' | 'atFold' | 'sheepBirth' | 'dogBirth'
   | 'buffaloHunt' | 'charge' | 'ring' | 'wallow' | 'heronFish' | 'heronFly' | 'dive' | 'croak' | 'hibernate' | 'mired'
   | 'frogBirth' | 'heronBirth' | 'buffaloBirth'
+  | 'goatHunt' | 'climb' | 'perch' | 'duel' | 'snowhole' | 'plunge' | 'scavenge' | 'tail' | 'goatBirth'
   | 'fleeFire' | 'shelter' | 'waterhole';
 
 interface Entry {
@@ -52,6 +53,21 @@ export const ACTIVITY_GROUPS: { title: string; only?: Biome; items: Entry[] }[] 
       { key: 'frogBirth', label: 'Ếch sắp đẻ', forced: true },
       { key: 'heronBirth', label: 'Diệc sắp có con', forced: true },
       { key: 'buffaloBirth', label: 'Trâu sắp sinh con', forced: true },
+    ],
+  },
+  {
+    title: 'Núi tuyết',
+    only: 'snow',
+    items: [
+      { key: 'goatHunt', label: 'Sói săn dê núi', forced: true },
+      { key: 'climb', label: 'Dê leo vách tránh sói', forced: false },
+      { key: 'perch', label: 'Dê đứng trên vách canh sói', forced: false },
+      { key: 'duel', label: 'Dê đực húc nhau', forced: true },
+      { key: 'snowhole', label: 'Thỏ vùi mình trong tuyết', forced: false },
+      { key: 'plunge', label: 'Cáo nhảy bổ xuống tuyết', forced: true },
+      { key: 'scavenge', label: 'Cáo tìm phần mồi của sói', forced: false },
+      { key: 'tail', label: 'Cáo bám theo bầy sói', forced: false },
+      { key: 'goatBirth', label: 'Dê sắp sinh con', forced: true },
     ],
   },
   {

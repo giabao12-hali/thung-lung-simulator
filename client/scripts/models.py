@@ -39,9 +39,12 @@ MODELS = {
     'heron': ('74guNhJR5Ij', ('y', 1.8), {}, 1.0),
     'stork': ('iO3aMS7KK8', ('z', 2.7), {}, 1.0),
     'buffalo': ('a8PIIYwF7r', ('x', 2.35), LAND, 2.2),
+    # Dê núi nặn lại từ model trâu: lông trắng, cổ và vai dày, sừng đen cong về sau, có râu
+    'goat': ('a8PIIYwF7r', ('x', 1.62), LAND, 1.0),
 }
 # Số tam giác của bản nhìn xa; con nhỏ và đông thì ít hơn
-FAR_TRIANGLES = dict(rabbit=190, frog=150, heron=240, stork=240, sheep=280)
+FAR_TRIANGLES = dict(goat=300, rabbit=190, frog=150, heron=240, stork=240, sheep=280)
+DARK_ON_GOAT = ('Hooves', 'Muzzle', 'Eye_Black')
 TYPES = {5121: np.uint8, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 WIDTH = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}
 
@@ -167,13 +170,50 @@ def horns(g, head, skin):
     return np.array(pos), np.array(tris)
 
 
+def goat(rows, tail):
+    """Trâu thành dê núi: thân ngắn và cao hơn, lông dài dưới bụng, đuôi cụt."""
+    x, y = rows[0][:, 0], rows[0][:, 1]
+    belly = np.exp(-((y / y.max() - 0.45) / 0.16) ** 2) * (np.abs(x) < 0.36 * np.ptp(x)) * (y < 0.55 * y.max())
+    out = rows.copy()
+    out[..., 1] -= belly * 0.05 * y.max()
+    # Dồn đuôi về gốc đuôi ở từng tư thế.
+    root = out[:, tail][:, np.argmax(x[tail] + y[tail])][:, None]
+    out[:, tail] = root + (out[:, tail] - root) * 0.22
+    return out * [0.86, 1.1, 0.92]
+
+
+def curl(side):
+    """Sừng dê: ống thon cong lên rồi vuốt về sau."""
+    rings, sides = 6, 5
+    pos, tris = [], []
+    for r in range(rings):
+        t = r / (rings - 1)
+        a = 0.35 + t * 1.15
+        c = np.array([0.02 - 0.3 * (1 - np.cos(a)), 0.27 * np.sin(a) - 0.09, side * (0.055 + 0.035 * t)])
+        size = 0.036 * (1 - t) ** 0.8 + 0.004
+        for k in range(sides):
+            b = k / sides * 2 * np.pi
+            pos.append(c + size * np.array([np.cos(b) * np.cos(a), np.cos(b) * np.sin(a), np.sin(b)]))
+    for r in range(rings - 1):
+        for k in range(sides):
+            a, b = r * sides + k, r * sides + (k + 1) % sides
+            tris += [(a, a + sides, b), (b, a + sides, b + sides)]
+    return np.array(pos)[np.array(tris)].reshape(-1, 3)
+
+
+def beard():
+    top = [np.array(p) for p in ((0.04, 0, 0.03), (0.04, 0, -0.03), (-0.06, 0.01, 0))]
+    tip = np.array([-0.04, -0.13, 0])
+    return np.concatenate([[top[i], tip, top[(i + 1) % 3]] for i in range(3)])
+
+
 def bake(name, path):
     _, (axis, size), clips, bright = MODELS[name]
     g = Glb(path)
     rest = g.pose([], 0)
-    chunks, colours = [], []
+    chunks, colours, names = [], [], []
     for node, spec, p, idx, colour, material in parts(g):
-        if name == 'buffalo' and material == 'Horns':
+        if name in ('buffalo', 'goat') and material == 'Horns':
             old = g.read(p['attributes']['POSITION'])
             continue
         at = p['attributes']
@@ -188,6 +228,7 @@ def bake(name, path):
             chunk['morphs'] = [g.read(t['POSITION'])[idx].reshape(-1, 3) for t in p['targets']]
         chunks.append(chunk)
         colours.append(colour)
+        names += [material] * len(idx)
 
     def posed(of, morph=None):
         out = []
@@ -245,6 +286,33 @@ def bake(name, path):
             extra.append((soup - a) @ (vt.T @ d @ u.T).T + b)
         rows = np.concatenate([rows, np.array(extra)], 1)
         colour = np.concatenate([colour, np.tile(linear(np.array([0.79, 0.74, 0.62])) / bright, (len(tris), 1))])
+
+    if name == 'goat':
+        def bone(j):
+            return np.concatenate([((c['joints'] == j) * c['weights']).sum(1) for c in chunks])
+
+        tail = sum(bone(i) for i, x in enumerate(g.j['nodes']) if x.get('name', '').startswith('Tail')) > 0.5
+        rows = goat(rows, tail)
+        joint = next(i for i, x in enumerate(g.j['nodes']) if x.get('name') == 'Head')
+        on = bone(joint) > 0.95
+        head = rows[:, on]
+        top, nose = head[0][:, 1].max(), head[0][:, 0].max()
+        crown = head[0][head[0][:, 1] > top - 0.05].mean(0)
+        chin = [nose - 0.13, head[0][head[0][:, 0] > nose - 0.16][:, 1].min() + 0.02, 0]
+        extra = np.concatenate([curl(1) + [crown[0], top, 0], curl(-1) + [crown[0], top, 0], beard() + chin])
+        n = len(curl(1)) // 3 * 2
+        moved = []
+        for f in head:
+            a, b = head[0].mean(0), f.mean(0)
+            u, _, vt = np.linalg.svd((head[0] - a).T @ (f - b))
+            d = np.diag([1, 1, np.sign(np.linalg.det(vt.T @ u.T))])
+            moved.append((extra - a) @ (vt.T @ d @ u.T).T + b)
+        rows = np.concatenate([rows, np.array(moved)], 1)
+        coat = linear(np.array([0.93, 0.92, 0.88]))
+        dark = linear(np.array([0.16, 0.15, 0.15]))
+        mat = np.array(names)
+        colour = np.where(np.isin(mat, DARK_ON_GOAT)[:, None], dark, coat)
+        colour = np.concatenate([colour, np.tile(dark, (n, 1)), np.tile(linear(np.array([0.86, 0.84, 0.78])), (len(extra) // 3 - n, 1))])
 
     if name == 'dog':
         # Đen trắng rõ hơn, để từ xa không lẫn với sói.

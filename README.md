@@ -51,6 +51,7 @@ client/src/
     animals.ts      Vòng đời: đói, khát, già, sinh con; gọi bộ não của từng loài
     obstacles.ts    Vật cản đặc: thân cây, hàng rào, vách lán, máng, đống cỏ; đường vòng qua cổng; các con vật không chồng lên nhau
     hunters.ts      Bộ não sói và cáo: chấm điểm con mồi, vây, rình, rượt
+    alpine.ts       Núi tuyết: vách đá, dê núi, lông đổi màu, thỏ vùi tuyết, cáo ăn phần mồi của sói
     grazers.ts      Bộ não hươu và thỏ: canh gác, báo động, chạy trốn, tìm chỗ ăn
     needs.ts        Nhu cầu chung: ăn, uống, chuyển vùng, tìm bạn đời
     body.ts         Di chuyển, tránh nước, tìm con vật ở gần
@@ -60,7 +61,7 @@ client/src/
   ui/       Bảng thông tin
 client/scripts/models.py   Tải và gói model động vật thành src/scene/animals.bin
 client/tests/     Test cân bằng và test tính đúng đắn
-client/scripts/   sweep.ts: dò nhiều bộ tham số cùng lúc; flock.ts: đo đàn cừu, chó và sói ở thảo nguyên; marsh.ts: đo bùn, ếch, diệc và trâu ở đầm lầy; solid.ts: đếm lần xuyên rào, lọt vào thân cây, kẹt đường; spin.ts: tìm con vật kẹt xoay vòng; hunts.ts: đo chiến thuật săn; seasons.ts: ai ở vùng nào, ăn gì, chết vì sao theo mùa; weather.ts: đo thời tiết, độ ẩm, các đám cháy
+client/scripts/   sweep.ts: dò nhiều bộ tham số cùng lúc; flock.ts: đo đàn cừu, chó và sói ở thảo nguyên; marsh.ts: đo bùn, ếch, diệc và trâu ở đầm lầy; alpine.ts: đo thỏ tuyết, cáo tuyết, dê ở núi tuyết; solid.ts: đếm lần xuyên rào, lọt vào thân cây, kẹt đường; spin.ts: tìm con vật kẹt xoay vòng; hunts.ts: đo chiến thuật săn; seasons.ts: ai ở vùng nào, ăn gì, chết vì sao theo mùa; weather.ts: đo thời tiết, độ ẩm, các đám cháy
 ```
 
 Luồng dữ liệu: worker gửi vị trí động vật 10 lần/giây và một texture 96×96 (cỏ, cây, độ ẩm, hang)
@@ -129,7 +130,7 @@ Nút **Debug** ở góc dưới bên phải. **Xem** đưa camera tới con vậ
 
 ## Model động vật
 
-Model lấy từ [Poly Pizza](https://poly.pizza), đã gộp đỉnh, chỉnh cỡ và độ sáng, nướng sẵn các động tác vào `client/src/scene/animals.bin`. Muốn đổi model: sửa bảng `MODELS` trong `client/scripts/models.py`, cách chạy ghi ở đầu file (cần khóa API riêng trong biến môi trường, đừng commit khóa).
+Model lấy từ [Poly Pizza](https://poly.pizza), đã gộp đỉnh, chỉnh cỡ và độ sáng, nướng sẵn các động tác vào `client/src/scene/animals.bin`. Dê núi được nặn lại từ model trâu của Quaternius. Muốn đổi model: sửa bảng `MODELS` trong `client/scripts/models.py`, cách chạy ghi ở đầu file (cần khóa API riêng trong biến môi trường, đừng commit khóa).
 
 Theo giấy phép [CC-BY 3.0](https://creativecommons.org/licenses/by/3.0/):
 

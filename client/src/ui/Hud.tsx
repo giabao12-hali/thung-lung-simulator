@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { BIOMES, residents } from '../sim/biomes';
 import { DAYS_PER_SEASON, DAYS_PER_YEAR, TICKS_PER_DAY, TICKS_PER_SECOND } from '../sim/config';
-import { SEASON_NAMES, SPECIES_NAMES, hourFraction, seasonOf, yearOf } from '../sim/calendar';
+import { SEASON_NAMES, SPECIES_NAMES, hourFraction, nameIn, seasonOf, yearOf } from '../sim/calendar';
 import { ALL_SPECIES, type Sample, type Species } from '../sim/types';
 import { sim, type UiState } from '../worker/client';
 import { AnimalCard } from './AnimalCard';
@@ -87,9 +87,9 @@ export function Hud({ state }: { state: UiState }) {
       {state.debug && !overview && <DebugPanel state={state} />}
       {!state.debug && !overview && last && world && (
         <section className="census" aria-label="Quần thể, ba năm gần nhất">
-          {SERIES.filter((s) => !s.species || residents(world!.biome).includes(s.species)).map(({ key, label, read, format }) => (
+          {SERIES.filter((s) => !s.species || residents(world!.biome).includes(s.species)).map(({ key, species, label, read, format }) => (
             <div key={key} className={`row ${key}`}>
-              <span>{label}</span>
+              <span>{species ? nameIn(species, world!.biome) : label}</span>
               <strong>{format(read(last))}</strong>
               <Sparkline values={state.history.map(read)} />
             </div>
@@ -108,7 +108,7 @@ export function Hud({ state }: { state: UiState }) {
         )}
         {state.hunt > 0 && !overview && state.hunt !== state.selected?.id && (
           <button onClick={() => sim.select(state.hunt)}>
-            {state.quarry === 'sheep' ? 'Bầy sói đang rình đàn cừu' : state.quarry === 'buffalo' ? 'Bầy sói đang vây đàn trâu' : 'Bầy sói đang săn hươu'}. <u>Xem</u>
+            {state.quarry === 'sheep' ? 'Bầy sói đang rình đàn cừu' : state.quarry === 'buffalo' ? 'Bầy sói đang vây đàn trâu' : state.quarry === 'goat' ? 'Bầy sói đang săn dê núi' : 'Bầy sói đang săn hươu'}. <u>Xem</u>
           </button>
         )}
         {state.news.map((n) => (

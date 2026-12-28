@@ -92,6 +92,7 @@ class SimClient {
     fieldsVersion: 0,
     weather: CALM,
     flock: null as FlockFrame | null,
+    carrion: [] as number[],
     /** Chỗ camera đang bay tới */
     goTo: null as { x: number; y: number } | null,
   };
@@ -256,6 +257,7 @@ class SimClient {
       const clock = Math.floor(msg.tick / 8) * 8;
       live.weather = msg.weather;
       live.flock = msg.flock;
+      live.carrion = msg.carrion;
       const next = { clock, hunt: msg.hunt, quarry: msg.quarry, weather: msg.weather, sky: msg.weather.kind, burning: msg.weather.burning > 0 };
       const { state } = this;
       if (clock !== state.clock || next.hunt !== state.hunt || next.sky !== state.sky || next.burning !== state.burning) this.set(next);

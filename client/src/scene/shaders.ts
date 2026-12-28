@@ -72,6 +72,7 @@ export const terrainFragment = /* glsl */ `
   uniform sampler2D uZones;
   uniform float uZoneMix;
   uniform float uSnowline;
+  uniform float uAlpine;
   uniform sampler2D uScars;
   uniform float uRain;
   uniform float uTime;
@@ -117,7 +118,11 @@ export const terrainFragment = /* glsl */ `
 
     vec4 scar = texture2D(uScars, vPos.xz / uSize);
     // Bùn: nâu sẫm, lốm đốm vũng nước phản chiếu trời.
-    float mire = smoothstep(0.22, 0.7, scar.a + (grain - 0.5) * 0.45);
+    float mire = (1.0 - uAlpine) * smoothstep(0.22, 0.7, scar.a + (grain - 0.5) * 0.45);
+    // Núi tuyết: kênh này là vách đá, có vân lớp và ít đọng tuyết.
+    float cliff = uAlpine * smoothstep(0.3, 0.62, scar.a + (grain - 0.5) * 0.3);
+    float strata = noise(vec2((vPos.x - vPos.z) * 0.9 + grain, vPos.y * 1.7)) * 0.4 + grain * 0.35 + pebble * 0.25;
+    color = mix(color, mix(vec3(0.17, 0.168, 0.175), vec3(0.35, 0.34, 0.335), smoothstep(0.25, 0.75, strata)), cliff * 0.9);
     vec3 mud = vec3(0.135, 0.09, 0.055) * (0.75 + 0.5 * pebble);
     float puddle = smoothstep(0.62, 0.72, noise(vPos.xz * 1.1 + 31.0) * (0.55 + 0.5 * scar.a));
     mud = mix(mud, uSkyColor * 0.42 + vec3(0.03, 0.045, 0.045), puddle * 0.8);
@@ -127,7 +132,7 @@ export const terrainFragment = /* glsl */ `
 
     // Tuyết đọng quanh năm trên đỉnh núi, phủ khắp thung lũng vào mùa đông.
     float cap = smoothstep(uSnowline, uSnowline + 3.0, vPos.y + grain * 2.5);
-    float snow = max(cap, uSnow * smoothstep(0.25, 0.6, 0.35 + grain * 0.6)) * smoothstep(0.55, 0.8, n.y);
+    float snow = max(cap, uSnow * smoothstep(0.25, 0.6, 0.35 + grain * 0.6)) * smoothstep(0.55, 0.8, n.y) * (1.0 - cliff * (0.95 - 0.45 * smoothstep(0.55, 0.85, grain)));
     color = mix(color, vec3(0.60, 0.67, 0.76), snow * step(0.0, vPos.y) * 0.92);
 
     // Phủ màu nhạt theo vùng sống và kẻ đậm ở ranh giới.
@@ -476,6 +481,7 @@ export const creatureVertex = /* glsl */ `
   attribute vec3 aColor;
   attribute vec4 aNow;
   attribute vec4 aOld;
+  attribute float aCoat;
   varying vec3 vColor;
   varying vec3 vPos;
   vec3 pose(vec4 a) {
@@ -484,6 +490,14 @@ export const creatureVertex = /* glsl */ `
   }
   void main() {
     vColor = aColor;
+    // Thỏ tuyết, cáo tuyết (aCoat từ 1 trở lên): nâu xám mùa hè, trắng dần khi vào đông; mắt mũi vẫn đen.
+    if (aCoat > 0.5) {
+      float tone = dot(aColor, vec3(0.45, 0.4, 0.15));
+      float fur = smoothstep(0.012, 0.05, tone);
+      vec3 brown = vec3(0.21, 0.165, 0.125) * (0.55 + 1.3 * min(1.0, tone * 2.2));
+      vec3 white = vec3(0.74, 0.77, 0.81) * (0.86 + 0.2 * min(1.0, tone * 2.0));
+      vColor = mix(aColor * 0.6, mix(brown, white, aCoat - 1.0), fur);
+    }
     vec3 p = pose(aNow);
     if (aNow.w < 1.0) p = mix(pose(aOld), p, aNow.w);
     vPos = (instanceMatrix * vec4(p, 1.0)).xyz;

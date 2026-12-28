@@ -1,7 +1,7 @@
 import { SEASON_NAMES, SPECIES_NAMES } from '../sim/calendar';
 import { SIZE } from '../sim/config';
 import { BIOMES, residents } from '../sim/biomes';
-import { ALL_ZONES, HABITS } from '../sim/habits';
+import { ALL_ZONES, HABITS, SNOW_TEXT } from '../sim/habits';
 import { ALL_SPECIES } from '../sim/types';
 import { sim, type WorldInfo } from '../worker/client';
 import { ANIMAL_STRIDE } from '../worker/protocol';
@@ -63,7 +63,7 @@ export function ZonePanel({ world, season }: { world: WorldInfo; season: number 
         {here.map((s) => (
           <div key={s}>
             <dt>{SPECIES_NAMES[s]}</dt>
-            <dd>{HABITS[s][season].text}</dd>
+            <dd>{(world.biome === 'snow' && SNOW_TEXT[s]?.[season]) || HABITS[s][season].text}</dd>
           </div>
         ))}
       </dl>

@@ -7,6 +7,7 @@ import { freezeLake } from '../sim/ice';
 import { packOf } from '../sim/hunters';
 import { lifeStory, lovedOnes, rename, setLoved } from '../sim/lineage';
 import { setWeather } from '../sim/weather';
+import { leap } from '../sim/alpine';
 import { mudAt } from '../sim/marsh';
 import { ALL_SPECIES, State, type Animal, type DeathCause, type World } from '../sim/types';
 import { ALL_BIOMES, type Biome } from '../sim/biomes';
@@ -75,12 +76,12 @@ function sendFrame(w: World) {
     out[o++] = a.state;
     out[o++] = 0.45 + 0.55 * grown;
     const flying = a.species === 'heron' && (a.state === State.Mate || a.state === State.Flee || a.intent === 'fly');
-    out[o++] = flying || (a.species === 'deer' && !a.female && grown === 1) ? 1 : 0;
+    out[o++] = flying || (a.species === 'deer' && !a.female && grown === 1) ? 1 : leap(w, a);
   }
   const hunt = w.hunts[0];
   const quarry = hunt ? (w.kin.get(hunt.prey)?.species ?? null) : null;
   const flock = w.flock && { out: w.flock.out, hay: w.flock.hay };
-  send({ type: 'frame', tick: w.tick, animals: out, hunt: hunt?.leader ?? 0, quarry, weather: weatherOf(w), flock }, [out.buffer]);
+  send({ type: 'frame', tick: w.tick, animals: out, hunt: hunt?.leader ?? 0, quarry, weather: weatherOf(w), flock, carrion: w.alpine?.carrion.flatMap((c) => [c.x, c.y, c.meat]) ?? [] }, [out.buffer]);
 }
 
 function sendFields(w: World) {
@@ -97,7 +98,7 @@ function sendFields(w: World) {
     // Texture được làm mượt giữa các ô, nên ô đất sát hồ mượn độ băng của hồ để mép băng liền với bờ.
     if (w.iceShare && !w.terrain.water[i] && !w.terrain.river[i] && w.terrain.shoreDist[i] === 0) forNeighbours(i, (j) => (ice = Math.max(ice, w.ice[j])));
     scars[i * 4 + 2] = ice * 255;
-    scars[i * 4 + 3] = (w.marsh?.mud[i] ?? 0) * 255;
+    scars[i * 4 + 3] = (w.marsh?.mud[i] ?? w.alpine?.cliff[i] ?? 0) * 255;
   }
   send({ type: 'fields', data, scars }, [data.buffer, scars.buffer]);
 }

@@ -15,7 +15,7 @@ it('mỗi loài có chiến thuật riêng và thú săn biết chọn con mồi
   let foxUnprepared = 0;
   let packHunts = 0;
   let encircled = 0;
-  const intents = { rabbit: new Set<Intent>(), fox: new Set<Intent>(), deer: new Set<Intent>(), wolf: new Set<Intent>(), sheep: new Set<Intent>(), dog: new Set<Intent>(), frog: new Set<Intent>(), heron: new Set<Intent>(), buffalo: new Set<Intent>() };
+  const intents = { rabbit: new Set<Intent>(), fox: new Set<Intent>(), deer: new Set<Intent>(), wolf: new Set<Intent>(), sheep: new Set<Intent>(), dog: new Set<Intent>(), frog: new Set<Intent>(), heron: new Set<Intent>(), buffalo: new Set<Intent>(), goat: new Set<Intent>() };
 
   for (const seed of [7, 42]) {
     const w = createWorld(seed);

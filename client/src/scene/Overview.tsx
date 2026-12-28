@@ -2,7 +2,7 @@ import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { ALL_BIOMES, type Biome } from '../sim/biomes';
+import { ALL_BIOMES, BIOMES, type Biome } from '../sim/biomes';
 import { SIZE, TICKS_PER_DAY } from '../sim/config';
 import { ALL_SPECIES, type Species } from '../sim/types';
 import { sim } from '../worker/client';
@@ -29,9 +29,9 @@ const SNOW = new THREE.Color('#dfe6ee');
 const FROZEN = new THREE.Color('#b4c9d6');
 const NEEDLES = new THREE.Color('#355c40');
 const WATER: Record<Biome, string> = { forest: '#3d7f86', steppe: '#4a8b8c', marsh: '#5d7048', snow: '#4d8ea0' };
-const SIZES: Partial<Record<Species, number>> = { deer: 1.35, frog: 0.6, buffalo: 1.7 };
-/** Cùng thứ tự với ALL_SPECIES: thỏ, cáo, hươu, sói, cừu, chó, ếch, diệc, trâu */
-const COATS = ['#e2cba8', '#ec7a3c', '#b0713f', '#6f7883', '#fbf6ea', '#1f1f24', '#8fd04e', '#dfe8ef', '#3a363c'].map((c) => new THREE.Color(c));
+const SIZES: Partial<Record<Species, number>> = { deer: 1.35, frog: 0.6, buffalo: 1.7, goat: 1.15 };
+/** Cùng thứ tự với ALL_SPECIES: thỏ, cáo, hươu, sói, cừu, chó, ếch, diệc, trâu, dê */
+const COATS = ['#e2cba8', '#ec7a3c', '#b0713f', '#6f7883', '#fbf6ea', '#1f1f24', '#8fd04e', '#dfe8ef', '#3a363c', '#f4f1e8'].map((c) => new THREE.Color(c));
 
 const cone = new THREE.ConeGeometry(0.62, 2.1, 6).translate(0, 1.2, 0);
 const ball = new THREE.IcosahedronGeometry(0.75, 0).translate(0, 1.05, 0);
@@ -52,6 +52,7 @@ function paint(shape: LandShape, pulse: LandPulse, land: THREE.BufferGeometry, t
   const { snow } = seasonLook(shape.biome, pulse.tick / TICKS_PER_DAY, grass, leaf);
   const colors = land.getAttribute('color') as THREE.BufferAttribute;
   const water = new THREE.Color(WATER[shape.biome]);
+  const line = BIOMES[shape.biome].snowline * 21;
   let n = 0;
   for (let i = 0; i < SIZE * SIZE; i++) {
     const x = i % SIZE;
@@ -64,7 +65,7 @@ function paint(shape: LandShape, pulse: LandPulse, land: THREE.BufferGeometry, t
       color.copy(SOIL).lerp(grass, Math.min(1, pulse.grass[i] / 110));
       color.lerp(ROCK, THREE.MathUtils.smoothstep(y + grain * 3, 9, 13));
       if (y < 0.5) color.lerp(SAND, 0.7);
-      const cap = shape.biome === 'snow' ? THREE.MathUtils.smoothstep(y + grain * 2.5, 7, 10) : shape.biome === 'forest' ? THREE.MathUtils.smoothstep(y + grain * 2.5, 13.5, 16.5) : 0;
+      const cap = THREE.MathUtils.smoothstep(y + grain * 2.5, line, line + 3);
       if (y > 0) color.lerp(SNOW, Math.max(cap, snow * (0.6 + 0.4 * grain)) * 0.92);
       color.multiplyScalar(0.88 + grain * 0.2);
     }

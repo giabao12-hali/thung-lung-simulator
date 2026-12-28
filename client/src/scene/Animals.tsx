@@ -6,7 +6,8 @@ import { sim, type WorldInfo } from '../worker/client';
 import { ANIMAL_STRIDE as N } from '../worker/protocol';
 import { CREATURES, Motion, loadCreatures, useCreatures, type Creature } from './creatures';
 import { SHADOW_LAYER, shared } from './atmosphere';
-import { SIZE } from '../sim/config';
+import { coatOf } from '../sim/calendar';
+import { SIZE, TICKS_PER_DAY } from '../sim/config';
 import { groundY, riverY } from './ground';
 import { animalFragment, animalVertex } from './shaders';
 
@@ -29,6 +30,7 @@ const LOOKS: Record<Creature, Look> = {
   frog: { max: 900, scale: 1.1, hop: 0.34, rock: 0.16, lie: 0 },
   heron: { max: 150, scale: 0.95, hop: 0.02, rock: 0.03, lie: 0 },
   buffalo: { max: 150, scale: 1.02, hop: 0.05, rock: 0.03, lie: 0.5 },
+  goat: { max: 250, scale: 1, hop: 0.08, rock: 0.05, lie: 0.42 },
   stag: { max: 400, scale: 0.88, hop: 0.12, rock: 0.07, lie: 0.75 },
   stork: { max: 150, scale: 0.95, hop: 0, rock: 0, lie: 0 },
 };
@@ -54,6 +56,8 @@ const lift = new Map<number, number>();
 const FROG = ALL_SPECIES.indexOf('frog');
 const HERON = ALL_SPECIES.indexOf('heron');
 const BUFFALO = ALL_SPECIES.indexOf('buffalo');
+const RABBIT = ALL_SPECIES.indexOf('rabbit');
+const FOX = ALL_SPECIES.indexOf('fox');
 const DEER = ALL_SPECIES.indexOf('deer');
 const motions = new Map<number, Motion>();
 let frame = 0;
@@ -73,7 +77,9 @@ export function Animals({ world }: { world: WorldInfo }) {
         const [now, old] = [0, 1].map(() => new THREE.InstancedBufferAttribute(new Float32Array(LOOKS[name].max * 4), 4).setUsage(THREE.DynamicDrawUsage));
         geometry.setAttribute('aNow', now);
         geometry.setAttribute('aOld', old);
-        return { name, geometry, material, clips, now, old };
+        const coat = new THREE.InstancedBufferAttribute(new Float32Array(LOOKS[name].max), 1).setUsage(THREE.DynamicDrawUsage);
+        geometry.setAttribute('aCoat', coat);
+        return { name, geometry, material, clips, now, old, coat };
       })),
     [models],
   );
@@ -94,6 +100,7 @@ export function Animals({ world }: { world: WorldInfo }) {
     drawn.count = 0;
     frame++;
     const pace = dt * sim.motionRate();
+    const day = sim.live.tick / TICKS_PER_DAY;
     for (let o = 0; o < current.length; o += N) {
       const id = current[o];
       const kind = current[o + 1];
@@ -144,7 +151,8 @@ export function Animals({ world }: { world: WorldInfo }) {
       count[part]++;
       drawn.data.set([id, x, y, z], drawn.count++ * 4);
 
-      const { clips, now, old } = parts[part];
+      const { clips, now, old, coat } = parts[part];
+      coat.array[at] = world.biome === 'snow' && (kind === RABBIT || kind === FOX) ? 1 + coatOf(id, day) : 0;
       const eating = state === State.Eat || state === State.Drink;
       const gait = moving ? ((running && clips.run) || clips.walk) : null;
       const clip = clips.fly ?? gait ?? (eating && !moving ? clips.eat : null) ?? clips.idle ?? null;
@@ -164,9 +172,17 @@ export function Animals({ world }: { world: WorldInfo }) {
       const beat = shared.uTime.value * (running ? 15 : 9) + id;
       const stiff = moving && !gait && shape !== STORK;
       const hop = stiff ? Math.abs(Math.sin(beat)) * look.hop * (low ? 0.3 : 1) : 0;
-      dummy.position.set(x, y + hop - motion.sink + (shape === STORK ? 0.7 * size : 0), z);
+      // Cáo tuyết bật lên cao rồi cắm đầu xuống.
+      let jump = 0;
+      if (kind === FOX && current[o + 7]) {
+        const before = p !== undefined ? previous[p + 7] : 0;
+        jump = before < current[o + 7] ? before + (current[o + 7] - before) * t : current[o + 7];
+      }
+      dummy.position.set(x, y + Math.sin(jump * Math.PI) * 1.15 * size + hop - motion.sink + (shape === STORK ? 0.7 * size : 0), z);
       dummy.rotation.y = -heading;
-      dummy.rotation.z = stiff
+      dummy.rotation.z = jump
+        ? Math.cos(jump * Math.PI) * 0.95
+        : stiff
         ? Math.cos(beat) * look.rock
         : eating && !moving && !clips.eat
           ? -0.22 - Math.sin(shared.uTime.value * 5 + id) * 0.05
@@ -183,9 +199,9 @@ export function Animals({ world }: { world: WorldInfo }) {
       if (!mesh) return;
       mesh.count = count[k];
       mesh.instanceMatrix.needsUpdate = true;
-      for (const a of [parts[k].now, parts[k].old]) {
+      for (const a of [parts[k].now, parts[k].old, parts[k].coat]) {
         a.clearUpdateRanges();
-        a.addUpdateRange(0, count[k] * 4);
+        a.addUpdateRange(0, count[k] * a.itemSize);
         a.needsUpdate = true;
       }
     });

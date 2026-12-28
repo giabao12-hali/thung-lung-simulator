@@ -1,5 +1,5 @@
 import { DAYS_PER_YEAR, FOOD } from '../sim/config';
-import { SPECIES_NAMES } from '../sim/calendar';
+import { nameIn } from '../sim/calendar';
 import { BIOMES, type Biome } from '../sim/biomes';
 import { State, type DeathCause, type Food, type Intent, type Reason } from '../sim/types';
 import type { Life } from '../sim/lineage';
@@ -81,6 +81,20 @@ const PLANS: Record<Intent, string> = {
   wallow: 'Đầm mình trong bùn cho mát',
   towallow: 'Tìm chỗ bùn để đầm mình',
   rejoin: 'Đi tìm lại đàn',
+  snowhole: 'Vùi mình trong tuyết để trốn',
+  snowbed: 'Ngủ trong hố tuyết cho ấm',
+  plunge: 'Nhảy bổ đầu xuống tuyết',
+  scavenge: 'Ăn phần mồi sói bỏ lại',
+  waitkill: 'Chờ sói đi khỏi con mồi',
+  tocarrion: 'Lần theo mùi con mồi sói vừa hạ',
+  tail: 'Bám theo bầy sói từ xa',
+  perch: 'Đứng trên vách nhìn sói bên dưới',
+  climb: 'Leo lên vách tránh sói',
+  ledge: 'Nghỉ trên vách đá',
+  backoff: 'Lùi lại lấy đà',
+  butt: 'Lao vào húc đối thủ',
+  yield: 'Húc thua, bỏ đi',
+  won: 'Vừa húc thắng',
 };
 const REASONS: Record<Reason, string> = {
   young: 'còn non',
@@ -95,6 +109,8 @@ const REASONS: Record<Reason, string> = {
   ice: 'đang trượt trên băng',
   unguarded: 'không có chó ở gần',
   mud: 'đang lún trong bùn',
+  offcliff: 'ở xa vách đá',
+  stark: 'lộ màu lông',
 };
 const EATING: Record<Food, string> = {
   grass: 'Đang gặm cỏ',
@@ -107,6 +123,8 @@ const EATING: Record<Food, string> = {
   insects: 'Đang bắt côn trùng',
   frog: 'Đang nuốt con ếch',
   fish: 'Đang nuốt con cá',
+  lichen: 'Đang gặm địa y trên đá',
+  carrion: 'Đang ăn phần mồi sói bỏ lại',
 };
 const DIED: Record<DeathCause, string> = {
   hunger: 'Đã chết đói',
@@ -148,14 +166,14 @@ export function AnimalCard({ detail: d, biome, life, following }: { detail: Anim
     <section className="animal" aria-label="Con vật đang chọn">
       {life && <NameTag key={life.id} life={life} />}
       <p>
-        {SPECIES_NAMES[d.species]} {sex}, {d.died ? `thọ ${age(d.age).replace(' tuổi', '')}` : age(d.age)}, {BIOMES[biome].zones[d.zone].toLowerCase()}
+        {nameIn(d.species, biome)} {sex}, {d.died ? `thọ ${age(d.age).replace(' tuổi', '')}` : age(d.age)}, {BIOMES[biome].zones[d.zone].toLowerCase()}
         {d.pregnant && !d.died && ', đang mang thai'}
       </p>
       <p className="doing">{doing(d)}</p>
       {!d.died && d.mired && <p>Đang ở chỗ bùn lầy, chân đi chậm lại</p>}
       {!d.died && d.target && (
         <p>
-          Nhắm một con {SPECIES_NAMES[d.target.species].toLowerCase()} {d.target.reasons.map((r) => REASONS[r]).join(', ')}
+          Nhắm một con {nameIn(d.target.species, biome).toLowerCase()} {d.target.reasons.map((r) => REASONS[r]).join(', ')}
         </p>
       )}
       {!d.died && d.mates.length > 0 && (

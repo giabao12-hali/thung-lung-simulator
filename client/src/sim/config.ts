@@ -77,12 +77,12 @@ export const RIVER = {
   fordFromMouth: 4,
   /** Để ý chỗ cạn trong tầm này; khả năng quyết định sang mỗi lần đổi hướng; cỏ bờ kia phải hơn bờ này chừng nào */
   scout: 12,
-  crossChance: { rabbit: 0.15, fox: 0.4, deer: 0.5, wolf: 0.4, sheep: 0, dog: 0, frog: 0, heron: 0, buffalo: 0.4 },
+  crossChance: { rabbit: 0.15, fox: 0.4, deer: 0.5, wolf: 0.4, sheep: 0, dog: 0, frog: 0, heron: 0, buffalo: 0.4, goat: 0.3 },
   greener: 0.04,
   /** Mưa hơn mức này thì nước lớn, không con nào dám lội */
   tooHigh: 0.6,
   /** Tốc độ còn lại khi lội, và phần giảm thêm lúc mưa to nước lớn */
-  wade: { rabbit: 0.55, fox: 0.65, deer: 0.8, wolf: 0.75, sheep: 0.6, dog: 0.75, frog: 1, heron: 1, buffalo: 0.9 },
+  wade: { rabbit: 0.55, fox: 0.65, deer: 0.8, wolf: 0.75, sheep: 0.6, dog: 0.75, frog: 1, heron: 1, buffalo: 0.9, goat: 0.65 },
   flood: 0.4,
   /** Nước chảy đóng băng chậm hơn nước hồ */
   freeze: 0.4,
@@ -123,9 +123,9 @@ export const ICE = {
   snowWater: 0.012,
   snowEnergy: 0.0008,
   /** Tốc độ còn lại khi chạy trên băng: móng guốc trượt nhiều nhất */
-  slip: { rabbit: 0.92, fox: 0.95, deer: 0.72, wolf: 0.9, sheep: 0.7, dog: 0.9, frog: 0.6, heron: 1, buffalo: 0.6 },
+  slip: { rabbit: 0.92, fox: 0.95, deer: 0.72, wolf: 0.9, sheep: 0.7, dog: 0.9, frog: 0.6, heron: 1, buffalo: 0.6, goat: 0.8 },
   /** Khả năng băng mỏng nứt mỗi tick, tùy cân nặng */
-  crack: { rabbit: 0, fox: 0.002, deer: 0.012, wolf: 0.006, sheep: 0.008, dog: 0.003, frog: 0, heron: 0, buffalo: 0.02 },
+  crack: { rabbit: 0, fox: 0.002, deer: 0.012, wolf: 0.006, sheep: 0.008, dog: 0.003, frog: 0, heron: 0, buffalo: 0.02, goat: 0.008 },
   coldShock: 0.25,
   /** Bơi vào bờ được từ xa nhất bao nhiêu ô */
   swim: 3,
@@ -362,7 +362,84 @@ export const SPECIES = {
     rescueBelow: 5,
     migrate: 6,
   },
+  goat: {
+    walk: 0.045,
+    /** Chậm hơn sói trên đất bằng; chỉ hơn khi có vách */
+    run: 0.15,
+    vision: 12,
+    energyPerDay: 0.2,
+    thirstPerDay: 0.14,
+    adultAge: 11,
+    maxAge: 140,
+    birthCooldown: 6,
+    /** Phối giống mùa thu, mang thai qua đông, đầu xuân mới sinh */
+    gestation: 9,
+    litter: [1, 2],
+    crowdRadius: 14,
+    crowdLimit: 11,
+    breedSeasons: [false, false, true, false],
+    start: 0,
+    rescueBelow: 6,
+    migrate: 7,
+  },
 } as const;
+
+/** Núi tuyết: vách đá, tuyết dày, xác mồi, dê núi */
+export const ALPINE = {
+  /** Phân vị độ dốc của đất: từ đâu bắt đầu tính là vách, tới đâu là dốc đứng nhất */
+  steep: [0.78, 0.94],
+  /** Vách từ mức này trở lên thì chỉ dê đứng vững */
+  foothold: 0.5,
+  /** Phần tốc độ mất đi ở chỗ dốc đứng nhất */
+  slow: { rabbit: 0.25, fox: 0.35, deer: 0.4, wolf: 0.55, sheep: 0.5, dog: 0.5, frog: 0.5, heron: 0, buffalo: 0.7, goat: 0 },
+  /** Phần tốc độ mất đi trong tuyết dày ngoài rừng; bàn chân to của thỏ và cáo tuyết không lún */
+  sink: { rabbit: 0, fox: 0, deer: 0, wolf: 0.05, sheep: 0, dog: 0, frog: 0, heron: 0, buffalo: 0, goat: 0.1 },
+  /** Lông hợp màu nền và lông lệch hẳn màu nền: nhân với tầm nhìn của thú săn */
+  blend: 0.72,
+  stark: 1.25,
+  /** Tuyết dày từ mức này thì vùi mình được; cáo chỉ nghe ra con đang vùi ở phần này của tầm nhìn */
+  digFrom: 0.6,
+  hearing: 0.45,
+  /** Nhảy bổ xuống tuyết: từ xa bao nhiêu ô, bay trong bao nhiêu tick, trúng kém hơn vồ thường */
+  plungeAt: 2.3,
+  leapTicks: 12,
+  plungeHit: 0.8,
+  mouseEvery: 55,
+  /** Xác mồi: lượng thịt, mấy ngày thì hết, mỗi tick ăn được bao nhiêu, đánh hơi từ bao xa, đói mức nào thì tìm */
+  meat: 0.9,
+  rots: 4,
+  carrionBite: 0.012,
+  smell: 28,
+  scavengeBelow: 0.75,
+  /** Sói còn ở xác mồi thì cáo chờ cách chừng này ô; bám theo sói cách chừng này ô */
+  waitAt: 6.5,
+  /** Mỗi xác mồi chỉ chừng này con cáo tới ăn */
+  guests: 2,
+  tailAt: 9,
+  /** Dê: tầm nhìn thêm khi đứng trên cao; báo động xa bao nhiêu; sói tới gần hơn mức này thì chuyền mỏm */
+  lookout: 1.3,
+  alarm: 10,
+  tooClose: 2.5,
+  climbFrom: 26,
+  /** Chưa đói lắm mà đã xuống xa vách chừng này thì quay lên tìm cỏ gần vách */
+  tooLow: 13,
+  peckish: 0.4,
+  /** Trên cao có tuyết quanh năm: khát tới mức này thì ăn tuyết, khỏi xuống hồ */
+  eatSnow: 0.5,
+  /** Không la cà xa vách quá chừng này bước */
+  stray: 7,
+  lichen: 0.0022,
+  /** Sói rượt dê tới vách: khả năng bỏ cuộc mỗi tick; vồ con đang đứng trên vách thì hiếm khi trúng */
+  baffled: 0.08,
+  perched: 0.25,
+  /** Húc nhau: khả năng gây sự mỗi lần quyết định, số tick mỗi hiệp và phần lùi lấy đà, số hiệp, nghỉ mấy ngày */
+  duelChance: 0.02,
+  round: 48,
+  windup: 30,
+  rounds: 4,
+  runup: 1.7,
+  truce: 1.5,
+};
 
 /** Đầm lầy: bùn, ếch, diệc, trâu nước */
 export const MARSH = {
@@ -372,7 +449,7 @@ export const MARSH = {
   dry: 0.45,
   soaked: 0.75,
   /** Phần tốc độ mất đi ở chỗ lầy nhất */
-  slow: { rabbit: 0.35, fox: 0.4, deer: 0.45, wolf: 0.45, sheep: 0.5, dog: 0.4, frog: 0, heron: 0, buffalo: 0.1 },
+  slow: { rabbit: 0.35, fox: 0.4, deer: 0.45, wolf: 0.45, sheep: 0.5, dog: 0.4, frog: 0, heron: 0, buffalo: 0.1, goat: 0.45 },
   swim: 0.6,
   /** Ếch: lạnh hơn mức này thì ngủ đông; chỉ tốn chừng này sức khi ngủ; ăn côn trùng */
   sleepBelow: 5,
@@ -444,6 +521,7 @@ export const GRAZE = {
   deer: { bite: 0.02, energyPerGrass: 0.3 },
   sheep: { bite: 0.022, energyPerGrass: 0.42 },
   buffalo: { bite: 0.03, energyPerGrass: 0.28 },
+  goat: { bite: 0.018, energyPerGrass: 0.42 },
   /** Hươu ăn trụi cây non thấp hơn mức này, nên quá nhiều hươu thì rừng không lớn nổi */
   sapling: 0.22,
   saplingEnergy: 0.12,

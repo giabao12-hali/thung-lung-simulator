@@ -1,7 +1,8 @@
-import { FLOCK, FOOD, GRAZE, HUNT, ICE, RIVER, SIZE, SPECIES, TICKS_PER_DAY, WEATHER } from './config';
+import { ALPINE, FLOCK, FOOD, GRAZE, HUNT, ICE, RIVER, SIZE, SPECIES, TICKS_PER_DAY, WEATHER } from './config';
 import { dayOf, seasonOf } from './calendar';
 import { DROUGHT_ZONES, HABITS, Zone, type Habit } from './habits';
 import { arrived, distance, followField, isHunter, landBetween, openWay, setTarget, zoneOf, type Index } from './body';
+import { biteCarrion } from './alpine';
 import { flowField, tileAt } from './terrain';
 import { State, type Animal, type Food, type Species, type World } from './types';
 
@@ -118,6 +119,7 @@ export function foodValue(w: World, a: Animal, tile: number, food: Food): number
   if (food === 'grass') return w.grass[tile] > GRAZE.minGrass * 1.5 ? w.grass[tile] : 0;
   if (food === 'fruit') return w.fruit[tile] > 0.05 ? 0.5 + w.fruit[tile] : 0;
   if (food === 'sapling') return w.tree[tile] > 0 && w.tree[tile] < GRAZE.sapling ? 0.35 : 0;
+  if (food === 'lichen') return (w.alpine?.cliff[tile] ?? 0) >= ALPINE.foothold ? 0.22 : 0;
   if (food === 'bark') return w.tree[tile] > FOOD.barkFrom ? (a.species === 'deer' ? 0.45 : a.species === 'buffalo' ? 0.2 : 0.3) : 0;
   return 0;
 }
@@ -164,7 +166,7 @@ export function seekMate(w: World, a: Animal, index: Index, season: number): boo
     if (prey < h.preyPerHunter * hunters) return false;
   }
   // Thú săn mồi thưa thớt nên lần theo mùi bạn đời trên khắp thung lũng.
-  const reach = isHunter(a) ? SIZE : a.species === 'deer' ? 30 : a.species === 'heron' || a.species === 'buffalo' ? 45 : 12;
+  const reach = isHunter(a) ? SIZE : a.species === 'deer' ? 30 : a.species === 'heron' || a.species === 'buffalo' || a.species === 'goat' ? 45 : 12;
   const mate = index.nearest(a.species, a.x, a.y, reach, (b) => !b.female && b.age >= s.adultAge);
   if (!mate) return false;
   if (landBetween(w, a, mate)) setTarget(a, State.Mate, mate.x, mate.y);
@@ -191,9 +193,15 @@ export function eat(w: World, a: Animal, tile: number) {
   }
   const season = seasonOf(dayOf(w.tick));
   const habit = habitOf(w, a, season);
+  if (a.intent === 'scavenge') {
+    a.food = 'carrion';
+    // Ăn no rồi thì tha phần còn lại đi giấu.
+    return feed(a, biteCarrion(w, a), { ...habit, store: true });
+  }
   const food = isHunter(a) && habit.foods.includes('mice') ? 'mice' : bestFood(w, a, tile, habit).food;
   a.food = food;
   if (food === 'mice') feed(a, FOOD.miceEnergy, habit);
+  else if (food === 'lichen') feed(a, ALPINE.lichen, habit);
   else if (food === 'fruit') {
     const bite = Math.min(FOOD.fruitBite, w.fruit[tile]);
     w.fruit[tile] -= bite;
@@ -205,7 +213,7 @@ export function eat(w: World, a: Animal, tile: number) {
     w.tree[tile] -= FOOD.barkDamage;
     feed(a, FOOD.barkEnergy[a.species === 'rabbit' ? 'rabbit' : 'deer'], habit);
   } else if (food === 'grass') {
-    const g = GRAZE[a.species as 'rabbit' | 'deer' | 'sheep' | 'buffalo'];
+    const g = GRAZE[a.species as 'rabbit' | 'deer' | 'sheep' | 'buffalo' | 'goat'];
     const snow = season < 3 ? 1 : w.terrain.zone[tile] === Zone.Forest ? FOOD.grassInSnowyForest : FOOD.grassInSnow;
     const bite = Math.min(g.bite * snow, w.grass[tile] - GRAZE.minGrass);
     w.grass[tile] -= bite;

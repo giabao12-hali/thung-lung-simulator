@@ -18,6 +18,7 @@ export const BODY: Record<Species, { long: number; wide: number }> = {
   frog: { long: 0.3, wide: 0.15 },
   heron: { long: 0.4, wide: 0.2 },
   buffalo: { long: 1, wide: 0.48 },
+  goat: { long: 0.65, wide: 0.27 },
 };
 
 // ───────────── Cây ─────────────

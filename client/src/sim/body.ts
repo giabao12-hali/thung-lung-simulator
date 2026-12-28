@@ -1,8 +1,10 @@
-import { ICE, MARSH, RIVER, SIZE, SPECIES } from './config';
+import { ALPINE, ICE, MARSH, RIVER, SIZE, SPECIES } from './config';
 import { beyondYard, bumps, routeTo, spreadOut, swerve } from './obstacles';
 import { tileAt } from './terrain';
 import { ALL_SPECIES, State, type Animal, type Hunter, type Intent, type Species, type World } from './types';
-import type { Zone } from './habits';
+import { Zone } from './habits';
+import { BIOMES } from './biomes';
+import { dayOf, snowCover } from './calendar';
 
 const CELL = 8;
 export const CELLS = SIZE / CELL;
@@ -125,7 +127,10 @@ export function footing(w: World, a: Animal) {
     if (w.marsh.mud[here]) return 1 - w.marsh.mud[here] * MARSH.slow[a.species];
   }
   if (w.terrain.water[here]) return ICE.slip[a.species];
-  return w.terrain.river[here] ? RIVER.wade[a.species] * (1 - w.weather.rain * RIVER.flood) : 1;
+  if (w.terrain.river[here]) return RIVER.wade[a.species] * (1 - w.weather.rain * RIVER.flood);
+  if (!w.alpine) return 1;
+  const deep = w.terrain.zone[here] === Zone.Forest ? 0 : snowCover(BIOMES[w.biome].cover, dayOf(w.tick)) * ALPINE.sink[a.species];
+  return 1 - w.alpine.cliff[here] * ALPINE.slow[a.species] - deep;
 }
 
 /** Đi về phía đích, tự lách sang bên khi gặp nước hoặc mép bản đồ. */

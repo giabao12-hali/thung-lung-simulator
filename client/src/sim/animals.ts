@@ -7,6 +7,7 @@ import { decideGrazer } from './grazers';
 import { decideHunter, organisePacks, pursue, updateHunts } from './hunters';
 import { checkIce, drink } from './ice';
 import { bury, gaveBirth } from './lineage';
+import { decideGoat, updateAlpine } from './alpine';
 import { catchInsects, decideBuffalo, decideFrog, decideHeron, strike, updateMarsh } from './marsh';
 import { inYard } from './obstacles';
 import { eat } from './needs';
@@ -72,6 +73,7 @@ export function updateAnimals(w: World) {
   updateHunts(w, index);
   updateFlock(w);
   updateMarsh(w);
+  updateAlpine(w);
 
   // Con mới sinh được nối vào cuối mảng và chỉ bắt đầu sống từ tick sau.
   const count = w.animals.length;
@@ -115,6 +117,7 @@ export function updateAnimals(w: World) {
       else if (a.species === 'frog') decideFrog(w, a, index, season, light);
       else if (a.species === 'heron') decideHeron(w, a, index, season, light);
       else if (a.species === 'buffalo') decideBuffalo(w, a, index, season, light);
+      else if (a.species === 'goat') decideGoat(w, a, index, season, light);
       else if (isHunter(a)) decideHunter(w, a, index, season, light);
       else decideGrazer(w, a, index, season, light);
     }
@@ -137,6 +140,8 @@ export function updateAnimals(w: World) {
 /** Phần cái lạnh mà con vật phải chịu ở chỗ đang đứng */
 function exposed(w: World, a: Animal) {
   if (a.state === State.Hide) return CLIMATE.inBurrow;
+  // Lông dài của dê núi, lông dày của cáo tuyết.
+  if (a.species === 'goat' || (w.alpine && a.species === 'fox')) return CLIMATE.huddled;
   if (a.intent === 'huddle') return CLIMATE.huddled;
   // Trong lán có mái che và rơm ấm.
   if ((a.species === 'sheep' || a.species === 'dog') && inYard(w, a)) return CLIMATE.inBurrow;

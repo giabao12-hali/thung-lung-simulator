@@ -88,7 +88,7 @@ Thế giới 109 có cáo 76%. Ở vài thế giới thỏ có lúc biến mất
 
 Chưa có: xuất ra tệp, đồng bộ giữa các máy (dự kiến cùng .NET và PostgreSQL).
 
-## V3: Những vùng đất mới (đang làm)
+## V3: Những vùng đất mới (hoàn thành)
 
 Khung thế giới (hoàn thành):
 
@@ -97,7 +97,7 @@ Khung thế giới (hoàn thành):
 - [x] Màn hình toàn cảnh; bấm vào bản đồ để vào xem
 - [x] Bản lưu cũ mở được, tự thêm ba bản đồ mới từ đúng ngày đó
 
-Bên trong từng bản đồ (núi tuyết hiện vẫn dùng chung thỏ, cáo, hươu, sói):
+Bên trong từng bản đồ:
 
 - [x] V3.1 Thảo nguyên
   - [x] Cừu: sáng ra bãi cỏ, tối về lán, đổi bãi khi cỏ thưa, dồn cụm khi thấy sói, mùa đông ở lán ăn cỏ khô
@@ -114,7 +114,12 @@ Bên trong từng bản đồ (núi tuyết hiện vẫn dùng chung thỏ, cáo
 - [x] Model động vật low poly từ Poly Pizza, có bước chân thật, kèm mục ghi công
 - [x] Vật cản thật: hàng rào, vách lán, máng, đống cỏ, thân cây chặn đường; ra vào lán qua cổng; cừu tới máng uống, tới đống cỏ ăn; các con vật nhường chỗ cho nhau
 - [x] Thời gian trôi chậm lại một nửa ở mọi mức: 1× giờ là một ngày 20 giây, một năm 8 phút; rê chuột vào nút tốc độ để xem
-- [ ] V3.3 Núi tuyết: thỏ tuyết, cáo tuyết, dê núi
+- [x] V3.3 Núi tuyết
+  - [x] Vách đá: dê đi vững, sói, hươu, cáo chậm hẳn; vẽ thành mảng đá lộ ra giữa tuyết
+  - [x] Dê núi: thấy sói thì leo vách, đứng trên cao nhìn xuống, ngủ trên vách, ăn địa y; mùa thu dê đực húc nhau, đầu xuân sinh con; đông xuống thấp tìm cỏ thì dễ bị săn
+  - [x] Thỏ tuyết: lông nâu mùa hè, trắng mùa đông, hợp màu nền thì khó bị thấy; xa hang thì vùi mình trong tuyết
+  - [x] Cáo tuyết: đổi lông, nhảy bổ đầu xuống tuyết bắt thỏ và chuột, bám theo sói và ăn phần mồi sói bỏ lại
+  - [x] Nhóm Núi tuyết trong Debug, thế giới lưu từ trước tự có thêm dê
 
 ## Các giai đoạn sau (đề xuất, chưa chốt)
 

@@ -6,6 +6,7 @@ import type { Biome } from '../sim/biomes';
 import { sim, type WorldInfo } from '../worker/client';
 import { Animals } from './Animals';
 import { background, easeWeather, shared, updateAtmosphere } from './atmosphere';
+import { Carrion } from './Carrion';
 import { Fold } from './Fold';
 import { Overview } from './Overview';
 import { Plants } from './Plants';
@@ -57,6 +58,7 @@ export function Valley({ world, overview }: { world: WorldInfo; overview: boolea
             <RiverWater world={world} />
             <Plants world={world} />
             <Animals world={world} />
+            {world.biome === 'snow' && <Carrion world={world} />}
             {world.fold !== null && <Fold world={world} fold={world.fold} />}
             <Selection />
             <Zones world={world} />

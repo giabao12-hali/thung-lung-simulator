@@ -1,5 +1,5 @@
 import { DAYS_PER_YEAR, SPECIES, TICKS_PER_DAY } from './config';
-import { SPECIES_NAMES, dayOf } from './calendar';
+import { dayOf, nameIn } from './calendar';
 import { record } from './chronicle';
 import { freshName } from './names';
 import { tileAt } from './terrain';
@@ -26,7 +26,7 @@ const DIED: Record<DeathCause, string> = {
   fire: 'chết cháy',
   ice: 'chết vì sụt băng',
 };
-const lower = (s: Species) => SPECIES_NAMES[s].toLowerCase();
+const lower = (w: World, s: Species) => nameIn(s, w.biome).toLowerCase();
 const upperFirst = (s: string) => s[0].toUpperCase() + s.slice(1);
 const lowerFirst = (s: string) => s[0].toLowerCase() + s.slice(1);
 
@@ -97,13 +97,13 @@ function note(w: World, k: Kin, kind: LifeEvent['kind'], text: string, gap = 0):
 
 export function escaped(w: World, prey: Animal, by: Species) {
   const k = lifeOf(w, prey);
-  if (note(w, k, 'escape', `Thoát khỏi ${lower(by)}`, 0.25)) k.escapes++;
+  if (note(w, k, 'escape', `Thoát khỏi ${lower(w, by)}`, 0.25)) k.escapes++;
 }
 
 export function caught(w: World, prey: Animal, hunter: Animal) {
   const k = lifeOf(w, hunter);
   lifeOf(w, prey).killer = { id: k.id, species: k.species };
-  if (++k.kills === 1) note(w, k, 'kill', `Hạ được con mồi đầu tiên, một con ${lower(prey.species)}`);
+  if (++k.kills === 1) note(w, k, 'kill', `Hạ được con mồi đầu tiên, một con ${lower(w, prey.species)}`);
 }
 
 /** Chó đuổi được sói khỏi đàn cừu */
@@ -138,7 +138,7 @@ export function howDied(w: World, k: Kin): string {
   if (!k.cause) return '';
   if (k.cause !== 'hunted' || !k.killer) return DIED[k.cause];
   const killer = w.kin.get(k.killer.id);
-  return `bị ${lower(k.killer.species)}${killer ? ` ${nameOf(killer)}` : ''} bắt`;
+  return `bị ${lower(w, k.killer.species)}${killer ? ` ${nameOf(killer)}` : ''} bắt`;
 }
 
 export function bury(w: World, a: Animal, cause: DeathCause, winter: boolean) {
@@ -157,7 +157,7 @@ export function bury(w: World, a: Animal, cause: DeathCause, winter: boolean) {
   const age = years(a.age);
   if (k.loved) {
     tell(w, k, `${nameOf(k)} đã ${how}, thọ ${age}`);
-    record(w, 'life', `${nameOf(k)}, con ${lower(k.species)} bạn yêu thích, ${how}, thọ ${age}.`, k.id);
+    record(w, 'life', `${nameOf(k)}, con ${lower(w, k.species)} bạn yêu thích, ${how}, thọ ${age}.`, k.id);
   } else if (k.alpha && a.leader === a.id) {
     record(w, 'life', `Sói đầu đàn ${nameOf(k)} ${how} sau ${Math.round(k.ledTicks / TICKS_PER_DAY)} ngày dẫn bầy.`, k.id);
   } else if (k.children.length >= 8) {
@@ -165,7 +165,7 @@ export function bury(w: World, a: Animal, cause: DeathCause, winter: boolean) {
     const alive = descendants(w, k);
     if (alive >= 12 && alive >= w.saga.lineage[k.species] * 1.3) {
       w.saga.lineage[k.species] = alive;
-      record(w, 'life', `${SPECIES_NAMES[k.species]} ${k.female ? 'cái' : 'đực'} ${nameOf(k)} ${how}, để lại ${alive} con cháu còn sống.`, k.id);
+      record(w, 'life', `${nameIn(k.species, w.biome)} ${k.female ? 'cái' : 'đực'} ${nameOf(k)} ${how}, để lại ${alive} con cháu còn sống.`, k.id);
     }
   }
 }
@@ -200,7 +200,7 @@ export function updateLives(w: World) {
       const prey = w.kin.get(a.targetId);
       if (prey?.loved && prey.died === null && dayOf(w.tick) - prey.warned > 0.5) {
         prey.warned = dayOf(w.tick);
-        tell(w, prey, `${nameOf(prey)} đang bị ${lower(a.species)} đuổi`);
+        tell(w, prey, `${nameOf(prey)} đang bị ${lower(w, a.species)} đuổi`);
       }
     }
   }

@@ -42,6 +42,7 @@ export const DROUGHT_ZONES: Record<Species, readonly Zone[]> = {
   frog: [Shore],
   heron: [Shore],
   buffalo: [Shore, Meadow],
+  goat: [Highland, Shore],
 };
 
 /** Tập tính của từng loài theo mùa: xuân, hạ, thu, đông. */
@@ -100,4 +101,16 @@ export const HABITS: Record<Species, readonly [Habit, Habit, Habit, Habit]> = {
     { zones: [Meadow, Shore], foods: ['grass'], store: true, text: 'Ăn nhiều để tích mỡ' },
     { zones: [Meadow, Forest], foods: ['grass', 'bark'], text: 'Nằm sát nhau cho ấm, tìm cỏ khô' },
   ],
+  goat: [
+    { zones: [Highland, Meadow], foods: ['grass', 'sapling', 'lichen'], text: 'Dê mẹ sinh con trên vách, xuống ăn cỏ non' },
+    { zones: [Highland], foods: ['grass', 'sapling', 'lichen'], text: 'Ở trên cao, thấy sói là leo vách' },
+    { zones: [Highland], foods: ['grass', 'sapling', 'lichen'], store: true, text: 'Dê đực húc nhau giành bạn, ăn tích mỡ' },
+    { zones: [Highland, Forest], foods: ['grass', 'lichen'], text: 'Gặm địa y trên vách, xuống thấp tìm cỏ thì dễ gặp sói' },
+  ],
+};
+
+/** Núi tuyết: thỏ và cáo có nếp sống riêng, chỉ khác phần lời kể và món ăn mùa đông. */
+export const SNOW_TEXT: Partial<Record<Species, readonly [string, string, string, string]>> = {
+  rabbit: ['Lông trắng còn sót lại nên dễ lộ khi tuyết tan', 'Lông nâu lẫn vào cỏ, trưa nắng thì nghỉ', 'Ăn tích mỡ, lông trắng dần', 'Lông trắng lẫn vào tuyết, xa hang thì vùi mình trong tuyết'],
+  fox: ['Thay lông nâu, rình thỏ còn lông trắng', 'Săn thỏ, ăn thêm quả rừng', 'Giấu mồi cho mùa đông, lông trắng dần', 'Nhảy bổ xuống tuyết bắt chuột, theo sói ăn phần thừa'],
 };

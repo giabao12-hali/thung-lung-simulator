@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { antlerGeometry, buffaloGeometry, deerGeometry, dogGeometry, foxGeometry, frogGeometry, heronGeometry, rabbitGeometry, sheepGeometry, wingGeometry, wolfGeometry } from './animalModels';
+import { antlerGeometry, buffaloGeometry, deerGeometry, dogGeometry, foxGeometry, frogGeometry, goatGeometry, heronGeometry, rabbitGeometry, sheepGeometry, wingGeometry, wolfGeometry } from './animalModels';
 import packed from './animals.bin?url';
 import { shared } from './atmosphere';
 import { animalFragment, creatureVertex } from './shaders';
 
 /** Cùng tên với các model trong scripts/models.py; `stag` là hươu đực trưởng thành, `stork` là diệc đang bay. */
-export const CREATURES = ['rabbit', 'fox', 'deer', 'wolf', 'sheep', 'dog', 'frog', 'heron', 'buffalo', 'stag', 'stork'] as const;
+export const CREATURES = ['rabbit', 'fox', 'deer', 'wolf', 'sheep', 'dog', 'frog', 'heron', 'buffalo', 'goat', 'stag', 'stork'] as const;
 export type Creature = (typeof CREATURES)[number];
 export type ClipName = 'idle' | 'walk' | 'run' | 'eat' | 'fly';
 
@@ -61,6 +61,7 @@ const spare = (): Models => ({
   frog: drawnByHand(frogGeometry),
   heron: drawnByHand(heronGeometry),
   buffalo: drawnByHand(buffaloGeometry),
+  goat: drawnByHand(goatGeometry),
   stag: drawnByHand(mergeGeometries([deerGeometry, antlerGeometry])),
   stork: drawnByHand(mergeGeometries([heronGeometry.clone().translate(0, -1, 0), wingGeometry])),
 });

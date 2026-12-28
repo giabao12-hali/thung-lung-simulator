@@ -12,7 +12,7 @@ const FREE = [
   { what: 'Sói', id: 'P1gU3Qkr9r' },
   { what: 'Cừu', id: 'C39AUXUUes' },
   { what: 'Chó', id: 'wcWiuEqwzq' },
-  { what: 'Trâu', id: 'a8PIIYwF7r' },
+  { what: 'Trâu và dê núi (nặn lại từ trâu)', id: 'a8PIIYwF7r' },
 ];
 const link = (id: string, text: string) => (
   <a href={`https://poly.pizza/m/${id}`} target="_blank" rel="noreferrer">

@@ -2,7 +2,7 @@ import type { Biome } from './biomes';
 import type { Rivers } from './rivers';
 import type { Rng } from './rng';
 
-export const ALL_SPECIES = ['rabbit', 'fox', 'deer', 'wolf', 'sheep', 'dog', 'frog', 'heron', 'buffalo'] as const;
+export const ALL_SPECIES = ['rabbit', 'fox', 'deer', 'wolf', 'sheep', 'dog', 'frog', 'heron', 'buffalo', 'goat'] as const;
 export type Species = (typeof ALL_SPECIES)[number];
 export type Hunter = 'fox' | 'wolf';
 export type DeathCause = 'hunger' | 'thirst' | 'hunted' | 'age' | 'fire' | 'ice';
@@ -26,7 +26,7 @@ export const enum State {
 }
 
 /** Thức ăn ngoài con mồi */
-export type Food = 'grass' | 'sapling' | 'fruit' | 'bark' | 'mice' | 'hay' | 'bowl' | 'insects' | 'frog' | 'fish';
+export type Food = 'grass' | 'sapling' | 'fruit' | 'bark' | 'mice' | 'hay' | 'bowl' | 'insects' | 'frog' | 'fish' | 'lichen' | 'carrion';
 
 /** Con vật đang tính làm gì, chi tiết hơn State; giao diện dùng để kể lại */
 export type Intent =
@@ -40,10 +40,12 @@ export type Intent =
   | 'patrol' | 'watch' | 'herd' | 'intercept' | 'bark'
   | 'lure' | 'repelled'
   | 'dive' | 'croak' | 'hibernate' | 'fly' | 'takeoff' | 'roost' | 'stand' | 'wadestalk'
-  | 'charge' | 'ring' | 'inside' | 'wallow' | 'towallow' | 'rejoin';
+  | 'charge' | 'ring' | 'inside' | 'wallow' | 'towallow' | 'rejoin'
+  | 'snowhole' | 'snowbed' | 'plunge' | 'scavenge' | 'waitkill' | 'tocarrion' | 'tail'
+  | 'perch' | 'climb' | 'ledge' | 'backoff' | 'butt' | 'yield' | 'won';
 
 /** Vì sao con mồi này bị chọn */
-export type Reason = 'young' | 'old' | 'weak' | 'lone' | 'snow' | 'cornered' | 'exposed' | 'distracted' | 'near' | 'ice' | 'unguarded' | 'mud';
+export type Reason = 'young' | 'old' | 'weak' | 'lone' | 'snow' | 'cornered' | 'exposed' | 'distracted' | 'near' | 'ice' | 'unguarded' | 'mud' | 'offcliff' | 'stark';
 
 /** Kế hoạch săn chung của một bầy sói */
 export interface Hunt {
@@ -89,6 +91,18 @@ export interface Marsh {
   /** Ngày biên niên sử kể chuyện trâu húc sói gần nhất; năm gần nhất đã kể chuyện ếch kêu */
   told: number;
   sang: number;
+}
+
+/** Riêng của núi tuyết */
+export interface Alpine {
+  /** Độ dốc đứng của từng ô, 0..1 */
+  cliff: Float32Array;
+  toCliff: { next: Int32Array; dist: Int32Array };
+  /** Xác mồi sói bỏ lại: còn bao nhiêu thịt, thối rữa ở tick nào, đường tới đó */
+  carrion: { x: number; y: number; meat: number; until: number; way: Int32Array }[];
+  /** Ngày biên niên sử kể chuyện dê thoát sói trên vách, và chuyện dê húc nhau, gần nhất */
+  told: number;
+  dueled: number;
 }
 
 export interface Animal {
@@ -312,6 +326,7 @@ export interface World {
   hunts: Hunt[];
   flock: Flock | null;
   marsh: Marsh | null;
+  alpine: Alpine | null;
   /** Ký ức về nơi đồng loại bị bắt, theo ô lớn của lưới hàng xóm; phai dần mỗi ngày */
   danger: { rabbit: Float32Array; deer: Float32Array };
   nextId: number;

@@ -21,7 +21,7 @@ it('file model đủ các con vật, tư thế nằm trong bảng, chân chạm 
     expect(Math.abs(low)).toBeLessThan(0.02);
     for (const c of Object.values(clips)) expect(c.row + c.count).toBeLessThanOrEqual(height);
   }
-  for (const name of ['fox', 'deer', 'stag', 'wolf', 'dog', 'buffalo'] as const) {
+  for (const name of ['fox', 'deer', 'stag', 'wolf', 'dog', 'buffalo', 'goat'] as const) {
     expect(Object.keys(models[name].clips).sort()).toEqual(['eat', 'idle', 'run', 'walk']);
     expect(models[name].clips.walk!.stride).toBeGreaterThan(0.4);
   }

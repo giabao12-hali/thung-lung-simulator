@@ -12,6 +12,7 @@
   --frog: #a5d65f;
   --heron: #b9d3e6;
   --buffalo: #b59a92;
+  --goat: #d9d3bf;
   --grass: #a3c862;
   --tree: #6fae79;
   --zone-0: #4fb3bf;
@@ -69,6 +70,7 @@ h1 { font-size: 13px; font-weight: 400; color: var(--muted); }
 .frog svg { color: var(--frog); }
 .heron svg { color: var(--heron); }
 .buffalo svg { color: var(--buffalo); }
+.goat svg { color: var(--goat); }
 .grass svg { color: var(--grass); }
 .trees svg { color: var(--tree); }
 

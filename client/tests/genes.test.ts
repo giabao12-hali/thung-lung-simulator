@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { GENES, TICKS_PER_DAY } from '../src/sim/config';
-import { ALL_GENES, chill, founder, inherit, runOf, swelter, upkeep, visionOf, type Genes } from '../src/sim/genes';
+import { DAYS_PER_YEAR, GENES, TICKS_PER_DAY } from '../src/sim/config';
+import { ALL_GENES, chill, founder, inherit, logGenes, runOf, swelter, tellGenes, upkeep, visionOf, type Genes } from '../src/sim/genes';
 import { pack, unpack } from '../src/sim/save';
 import { createWorld, step } from '../src/sim/world';
 
@@ -75,5 +75,45 @@ describe('di truyền', () => {
     expect(one.animals.map((a) => a.genes)).toEqual(two.animals.map((a) => a.genes));
     for (let k = 0; k < 50; k++) step(one);
     expect(one.animals.every((a) => a.energy > 0 && Number.isFinite(a.energy))).toBe(true);
+  });
+
+  it('sổ gen ghi vài ngày một lần, đúng trung bình, và không đổi diễn biến', () => {
+    const w = createWorld(3, 'snow');
+    expect(w.evolution).toHaveLength(1);
+    while (w.tick < GENES.logEvery * 2 * TICKS_PER_DAY) step(w);
+    expect(w.evolution.map((e) => e.day)).toEqual([0, GENES.logEvery, GENES.logEvery * 2]);
+    const goats = w.animals.filter((a) => a.species === 'goat');
+    expect(w.evolution.at(-1)!.means.goat!.coat).toBeCloseTo(mean(goats.map((a) => a.genes.coat)), 2);
+    const state = w.rng.state;
+    logGenes(w, 0);
+    tellGenes(w, DAYS_PER_YEAR);
+    expect(w.rng.state).toBe(state);
+  });
+
+  it('biên niên sử kể khi cả loài đã đổi hẳn, mỗi gen một mốc riêng, và không kể lại', () => {
+    const w = createWorld(3, 'snow');
+    const deer = w.animals.filter((a) => a.species === 'deer');
+    const told = () => w.chronicle.filter((e) => e.kind === 'evolution').map((e) => e.text);
+    tellGenes(w, DAYS_PER_YEAR);
+    expect(told()).toEqual([]);
+    for (const a of deer) a.genes = { ...a.genes, coat: a.genes.coat * 1.15, speed: a.genes.speed * 1.1 };
+    tellGenes(w, DAYS_PER_YEAR * 2);
+    expect(told()).toEqual(['Hươu ở núi tuyết giờ lông dày hơn 15% so với 2 năm trước.']);
+    // Gen đổi ít hơn vẫn được kể ở năm sau, tính từ mốc cũ của nó.
+    tellGenes(w, DAYS_PER_YEAR * 3);
+    expect(told().slice(1)).toEqual(['Hươu ở núi tuyết giờ chạy nhanh hơn 10% so với 3 năm trước.']);
+    tellGenes(w, DAYS_PER_YEAR * 4);
+    expect(told()).toHaveLength(2);
+  });
+
+  it('bản lưu cũ chưa có sổ gen thì bắt đầu ghi từ ngày mở lại', () => {
+    const w = createWorld(3);
+    while (w.tick < 4 * TICKS_PER_DAY) step(w);
+    const old: Partial<ReturnType<typeof pack>> = structuredClone(pack(w));
+    delete old.evolution;
+    delete old.told;
+    const open = unpack(old as ReturnType<typeof pack>);
+    expect(open.evolution.map((e) => e.day)).toEqual([4]);
+    expect(open.told.rabbit!.coat.day).toBe(4);
   });
 });

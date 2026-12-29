@@ -187,6 +187,12 @@ export const GENES = {
   warmth: 5,
   stuffy: 1.5,
   hotFrom: 16,
+  /** Mấy ngày ghi sổ gen một lần, và giữ bao nhiêu lần ghi */
+  logEvery: 3,
+  logKept: 800,
+  /** Biên niên sử chỉ kể khi gen đã đổi chừng này kể từ lần trước, và loài còn ít nhất chừng này con */
+  tellFrom: 0.07,
+  tellCrowd: 10,
 };
 
 export const ICE = {

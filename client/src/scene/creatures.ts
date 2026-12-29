@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { antlerGeometry, buffaloGeometry, deerGeometry, dogGeometry, foxGeometry, frogGeometry, goatGeometry, heronGeometry, rabbitGeometry, sheepGeometry, wingGeometry, wolfGeometry } from './animalModels';
 import packed from './animals.bin?url';
 import { shared } from './atmosphere';
+import { furMap, hipOf } from './figure';
 import { animalFragment, creatureVertex } from './shaders';
 
 /** Cùng tên với các model trong scripts/models.py; `stag` là hươu đực trưởng thành, `stork` là diệc đang bay. */
@@ -28,14 +29,15 @@ export interface Model {
 }
 
 /** Mỗi hàng của texture là một tư thế, mỗi cột là một đỉnh. */
-function build(width: number, rows: number, poses: Float32Array, colors: THREE.BufferAttribute, index: THREE.BufferAttribute | null, far: THREE.BufferAttribute | null, clips: Model['clips']): Model {
+function build(name: Creature, width: number, rows: number, poses: Float32Array, colors: THREE.BufferAttribute, index: THREE.BufferAttribute | null, far: THREE.BufferAttribute | null, clips: Model['clips']): Model {
   const texture = new THREE.DataTexture(poses, width, rows, THREE.RGBAFormat, THREE.FloatType);
   texture.needsUpdate = true;
   // three cần thuộc tính này để biết số đỉnh; vị trí thật lấy từ texture.
   const position = new THREE.BufferAttribute(new Uint8Array(width * 3), 3);
-  const [geometry, distant] = [index, far].map((i) => new THREE.BufferGeometry().setAttribute('aColor', colors).setAttribute('position', position).setIndex(i));
+  const fur = new THREE.BufferAttribute(furMap(name, poses, width, index?.array ?? null), 3);
+  const [geometry, distant] = [index, far].map((i) => new THREE.BufferGeometry().setAttribute('aColor', colors).setAttribute('position', position).setAttribute('aFur', fur).setIndex(i));
   const material = new THREE.ShaderMaterial({
-    uniforms: { ...shared, uPoses: { value: texture } },
+    uniforms: { ...shared, uPoses: { value: texture }, uHip: { value: hipOf(name) } },
     vertexShader: creatureVertex,
     fragmentShader: `#define FLAT\n${animalFragment}`,
   });
@@ -43,27 +45,27 @@ function build(width: number, rows: number, poses: Float32Array, colors: THREE.B
 }
 
 /** Hình vẽ bằng code, dùng khi file model chưa tải xong hoặc tải hỏng. */
-function drawnByHand(g: THREE.BufferGeometry): Model {
+function drawnByHand(name: Creature, g: THREE.BufferGeometry): Model {
   const { array, count } = g.attributes.position;
   const poses = new Float32Array(count * 4);
   for (let i = 0; i < count; i++) poses.set([array[i * 3], array[i * 3 + 1], array[i * 3 + 2]], i * 4);
-  return build(count, 1, poses, g.attributes.aColor as THREE.BufferAttribute, null, null, {});
+  return build(name, count, 1, poses, g.attributes.aColor as THREE.BufferAttribute, null, null, {});
 }
 
 type Models = Record<Creature, Model>;
 const spare = (): Models => ({
-  rabbit: drawnByHand(rabbitGeometry),
-  fox: drawnByHand(foxGeometry),
-  deer: drawnByHand(deerGeometry),
-  wolf: drawnByHand(wolfGeometry),
-  sheep: drawnByHand(sheepGeometry),
-  dog: drawnByHand(dogGeometry),
-  frog: drawnByHand(frogGeometry),
-  heron: drawnByHand(heronGeometry),
-  buffalo: drawnByHand(buffaloGeometry),
-  goat: drawnByHand(goatGeometry),
-  stag: drawnByHand(mergeGeometries([deerGeometry, antlerGeometry])),
-  stork: drawnByHand(mergeGeometries([heronGeometry.clone().translate(0, -1, 0), wingGeometry])),
+  rabbit: drawnByHand('rabbit', rabbitGeometry),
+  fox: drawnByHand('fox', foxGeometry),
+  deer: drawnByHand('deer', deerGeometry),
+  wolf: drawnByHand('wolf', wolfGeometry),
+  sheep: drawnByHand('sheep', sheepGeometry),
+  dog: drawnByHand('dog', dogGeometry),
+  frog: drawnByHand('frog', frogGeometry),
+  heron: drawnByHand('heron', heronGeometry),
+  buffalo: drawnByHand('buffalo', buffaloGeometry),
+  goat: drawnByHand('goat', goatGeometry),
+  stag: drawnByHand('stag', mergeGeometries([deerGeometry, antlerGeometry])),
+  stork: drawnByHand('stork', mergeGeometries([heronGeometry.clone().translate(0, -1, 0), wingGeometry])),
 });
 
 interface Entry {
@@ -101,7 +103,7 @@ export function unpackCreatures(file: ArrayBuffer): Models {
     const clips: Model['clips'] = {};
     for (const [clip, [row, count, seconds, stride]] of Object.entries(e.clips)) clips[clip as ClipName] = { row, count, seconds, stride };
     const [index, far] = [new Uint16Array(file, base + e.index, e.indices), new Uint16Array(file, base + e.far, e.farIndices)].map((a) => new THREE.BufferAttribute(a, 1));
-    return [name, build(e.vertices, e.rows, poses, new THREE.BufferAttribute(colors, 3), index, far, clips)];
+    return [name, build(name, e.vertices, e.rows, poses, new THREE.BufferAttribute(colors, 3), index, far, clips)];
   });
   return Object.fromEntries(models) as Models;
 }

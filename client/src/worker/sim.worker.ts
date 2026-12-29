@@ -88,6 +88,8 @@ function sendFrame(w: World) {
     out[o++] = 0.45 + 0.55 * grown;
     const flying = a.species === 'heron' && ((a.state === State.Mate && !arrived(a)) || a.state === State.Flee || a.intent === 'fly');
     out[o++] = flying || (a.species === 'deer' && !a.female && grown === 1) ? 1 : leap(w, a);
+    out[o++] = a.genes.speed;
+    out[o++] = a.genes.coat;
   }
   const hunt = w.hunts[0];
   const quarry = hunt ? (w.kin.get(hunt.prey)?.species ?? null) : null;
@@ -169,7 +171,7 @@ function sendDay(w: World) {
 
 function sendStats(w: World) {
   const rows = w.books?.rows ?? [];
-  send({ type: 'stats', stats: { biome: w.biome, history: w.history, rows, events: findEvents(w.history, rows, residents(w.biome)) } });
+  send({ type: 'stats', stats: { biome: w.biome, history: w.history, rows, events: findEvents(w.history, rows, residents(w.biome)), evolution: lands.map(({ biome, evolution }) => ({ biome, log: evolution })) } });
 }
 
 const sendValleys = async () => send({ type: 'valleys', valleys: await listValleys().catch(() => []), current: valley, saving });

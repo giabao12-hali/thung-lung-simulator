@@ -10,6 +10,7 @@ import { coatOf, daylight } from '../sim/calendar';
 import { SIZE, TICKS_PER_DAY } from '../sim/config';
 import { groundY, riverY } from './ground';
 import { drawn } from './drawn';
+import { furOf, hipOf, legsOf } from './figure';
 import { pose, predict } from './Rider';
 import { SIGHTS } from './sight';
 import { animalFragment, animalVertex } from './shaders';
@@ -45,6 +46,7 @@ const LENS = 2.4;
 const CROWD = 1.6;
 const TOUCHING = 0.3;
 const LOOK_AT = CREATURES.map((c) => LOOKS[c]);
+const HIPS = CREATURES.map(hipOf);
 const STAG = CREATURES.indexOf('stag');
 const STORK = CREATURES.indexOf('stork');
 
@@ -85,7 +87,9 @@ export function Animals({ world }: { world: WorldInfo }) {
         geometry.setAttribute('aCoat', coat);
         const glow = new THREE.InstancedBufferAttribute(new Float32Array(LOOKS[name].max), 1).setUsage(THREE.DynamicDrawUsage);
         geometry.setAttribute('aGlow', glow);
-        return { name, geometry, material, clips, now, old, coat, glow };
+        const build = new THREE.InstancedBufferAttribute(new Float32Array(LOOKS[name].max * 2), 2).setUsage(THREE.DynamicDrawUsage);
+        geometry.setAttribute('aBuild', build);
+        return { name, geometry, material, clips, now, old, coat, glow, build };
       })),
     [models],
   );
@@ -140,7 +144,9 @@ export function Animals({ world }: { world: WorldInfo }) {
       const size = current[o + 6] * look.scale;
       const lying = state === State.Rest || state === State.Hide;
       // Thỏ trong hang chỉ thò nửa người lên; ếch lặn hoặc vùi trong bùn chỉ còn hai mắt.
-      const sink = state === State.Hide ? (kind === FROG ? 0.24 * size : 0.25) : lying ? look.lie * size : 0;
+      // Chân dài hơn thì lúc nằm phải hạ thấp hơn.
+      const legs = legsOf(current[o + 8]);
+      const sink = state === State.Hide ? (kind === FROG ? 0.24 * size : 0.25) : lying ? (look.lie + (look.lie && HIPS[kind] * legs)) * size : 0;
       // Trên hồ thì đứng trên mặt băng chứ không phải dưới đáy.
       const onRiver = world.river[Math.floor(z) * SIZE + Math.floor(x)] === 1;
       const ground = groundY(world, x, z);
@@ -174,8 +180,10 @@ export function Animals({ world }: { world: WorldInfo }) {
       count[part]++;
       drawn.data.set([id, x, y, z], drawn.count++ * 4);
 
-      const { clips, now, old, coat, glow } = parts[part];
+      const { clips, now, old, coat, glow, build } = parts[part];
       coat.array[at] = world.biome === 'snow' && (kind === RABBIT || kind === FOX) ? 1 + coatOf(id, day) : 0;
+      build.array[at * 2] = legs;
+      build.array[at * 2 + 1] = furOf(current[o + 9]);
       const eating = state === State.Eat || state === State.Drink;
       const gait = moving ? ((running && clips.run) || clips.walk) : null;
       const clip = clips.fly ?? gait ?? (eating && !moving ? clips.eat : null) ?? clips.idle ?? null;
@@ -225,7 +233,7 @@ export function Animals({ world }: { world: WorldInfo }) {
       if (!mesh) return;
       mesh.count = count[k];
       mesh.instanceMatrix.needsUpdate = true;
-      for (const a of [parts[k].now, parts[k].old, parts[k].coat, parts[k].glow]) {
+      for (const a of [parts[k].now, parts[k].old, parts[k].coat, parts[k].glow, parts[k].build]) {
         a.clearUpdateRanges();
         a.addUpdateRange(0, count[k] * a.itemSize);
         a.needsUpdate = true;

@@ -148,7 +148,11 @@ Mỗi con mang ba gen, tính theo mức thường của loài:
 | **Mắt** | Thấy mồi và thú săn từ xa hơn | Tốn sức hơn một chút |
 | **Lông** | Đỡ tốn sức khi lạnh | Mau khát và mệt khi nóng |
 
-Con non lấy trung bình của cha và mẹ, cộng một chút đột biến. Không có luật nào bảo loài nào phải tiến hóa ra sao: con nào hợp nơi mình sống thì sống lâu và đẻ nhiều hơn. Chạy thử 8 năm, hươu ở núi tuyết có lông dày lên 6 đến 11% ở cả năm hạt giống. Bầy ít con như sói thì gen trôi nhiều theo may rủi. Số liệu chỉnh ở `GENES` trong `client/src/sim/config.ts`.
+Con non lấy trung bình của cha và mẹ, cộng một chút đột biến. Không có luật nào bảo loài nào phải tiến hóa ra sao: con nào hợp nơi mình sống thì sống lâu và đẻ nhiều hơn. Chạy thử 8 năm, hươu ở núi tuyết có lông dày lên 6 đến 11% ở cả năm hạt giống. Bầy ít con như sói thì gen trôi nhiều theo may rủi. Muốn xem cả loài thay đổi thì mở **Thống kê**, chọn loài, kéo tới phần **Gen**: ba biểu đồ từ ngày đầu, mỗi bản đồ một đường. Biên niên sử cũng kể vào cuối năm khi một loài đã đổi từ 7% trở lên và còn ít nhất 10 con. Bản lưu cũ thì sổ gen bắt đầu từ ngày mở lại.
+
+Hai gen hiện ra trên thân: gen chân cao thì chân dài, thân được nâng lên; gen lông cao thì thân phồng và hơi xù, thấp thì thân thon lại. Hình vẽ cường điệu hơn số liệu một chút (nhanh hơn 10% thì chân dài hơn 14%), nhưng con lệch ít thì vẫn phải lại gần mới thấy. Diệc lúc đang bay giữ nguyên hình. Gen mắt chỉ xem được trong thẻ con vật. Phần này nằm ở `client/src/scene/figure.ts`, chỉ là hình vẽ nên không đổi diễn biến.
+
+Số liệu chỉnh ở `GENES` trong `client/src/sim/config.ts`.
 
 ## Thời tiết
 

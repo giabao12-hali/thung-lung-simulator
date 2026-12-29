@@ -7,6 +7,9 @@ import { deathsOf, sumUp, type Row, type Tally } from '../sim/ledger';
 import { DEATHS } from '../sim/tell';
 import type { Sample, Species } from '../sim/types';
 import { sim, type UiState } from '../worker/client';
+import { ALL_GENES, type Genes } from '../sim/genes';
+import type { Stats } from '../worker/protocol';
+import { traitName, traitText } from './AnimalCard';
 import { EventItem } from './EventItem';
 
 const RANGES = [
@@ -172,6 +175,85 @@ function Rain({ rows, span }: { rows: Row[]; span: Span }) {
   );
 }
 
+type Log = Stats['evolution'][number]['log'];
+/** Sổ ghi vài ngày một lần, nên lấy lần ghi gần nhất tính tới ngày đang trỏ */
+const lastBefore = (log: Log, day: number) => log.filter((e) => e.day <= day + 1e-6).at(-1);
+
+/** Đường gen của một loài; quãng loài vắng mặt thì để hở */
+function traces(log: Log, species: Species, g: keyof Genes, x: (day: number) => number, y: (v: number) => number) {
+  const parts: string[][] = [[]];
+  for (const { day, means } of log) {
+    const m = means[species];
+    if (m) parts.at(-1)!.push(`${x(day)},${y(m[g])}`);
+    else if (parts.at(-1)!.length) parts.push([]);
+  }
+  return parts.filter((p) => p.length > 1).map((p) => p.join(' '));
+}
+
+/** Gen trung bình của một loài từ ngày đầu, mỗi bản đồ một đường; bảng bên dưới vừa là chú giải vừa là số đọc được */
+function Evolution({ evolution, species, biome }: { evolution: Stats['evolution']; species: Species; biome: Biome }) {
+  const [at, onAt] = useState<number | null>(null);
+  const homes = evolution.filter((e) => residents(e.biome).includes(species) && e.log.length > 0);
+  const from = Math.min(...homes.map((e) => e.log[0].day));
+  const to = Math.max(...homes.map((e) => e.log.at(-1)!.day));
+  if (!homes.length || to <= from) return <p className="note">Vài ngày nữa sẽ có số liệu về gen.</p>;
+  const span: Span = { from, to, at, onAt };
+  const day = at ?? to;
+  const all = homes.flatMap((e) => e.log.flatMap(({ means }) => (means[species] ? ALL_GENES.map((g) => means[species]![g]) : [])));
+  // Ba hình dùng chung một thang để so được với nhau; mức thường luôn ở giữa.
+  const reach = Math.max(0.1, ...all.map((v) => Math.abs(v - 1)));
+  const x = (d: number) => ((d - from) / (to - from)) * 1000;
+  const y = (v: number) => 50 - ((v - 1) / reach) * 47;
+  const signed = (v: number) => `${v > 1.005 ? '+' : v < 0.995 ? '−' : ''}${Math.abs(Math.round((v - 1) * 100))}%`;
+  const own = homes.find((e) => e.biome === biome);
+  const here = own && lastBefore(own.log, day)?.means[species];
+  // Đường của bản đồ đang xem nằm trên cùng.
+  const drawn = [...homes].sort((p, q) => Number(p.biome === biome) - Number(q.biome === biome));
+  return (
+    <>
+      <div className="trio">
+        {ALL_GENES.map((g) => (
+          <Plot key={g} title={traitName(g, species)} reading={here ? cap(traitText(g, here[g])) : 'Đang vắng mặt'} top={`+${Math.round(reach * 100)}%`} bottom={`−${Math.round(reach * 100)}%`} span={span}>
+            <line className="usual" x1="0" x2="1000" y1="50" y2="50" vectorEffect="non-scaling-stroke" />
+            {drawn.flatMap((e) =>
+              traces(e.log, species, g, x, y).map((points, k) => <polyline key={`${e.biome}${k}`} className={`land ${e.biome}${e.biome === biome ? ' own' : ''}`} points={points} vectorEffect="non-scaling-stroke" />),
+            )}
+          </Plot>
+        ))}
+      </div>
+      <div className="scroll">
+        <table className="lands">
+          <thead>
+            <tr>
+              <th>{cap(when(day))}</th>
+              {ALL_GENES.map((g) => (
+                <th key={g}>{traitName(g, species)}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {homes.map((e) => {
+              const m = lastBefore(e.log, day)?.means[species];
+              return (
+                <tr key={e.biome} className={e.biome === biome ? 'on' : undefined}>
+                  <th>
+                    <svg viewBox="0 0 28 8" aria-hidden="true">
+                      <line className={`land ${e.biome}`} x1="0" x2="28" y1="4" y2="4" />
+                    </svg>
+                    {BIOMES[e.biome].name}
+                  </th>
+                  {m ? ALL_GENES.map((g) => <td key={g}>{signed(m[g])}</td>) : <td colSpan={3}>đang vắng mặt</td>}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="note">Trung bình cả loài so với mức thường. Đàn ít con thì gen đổi nhiều do may rủi.</p>
+    </>
+  );
+}
+
 function BarList({ title, items }: { title: string; items: [string, number][] }) {
   const max = Math.max(1, ...items.map(([, n]) => n));
   return (
@@ -313,6 +395,8 @@ export function StatsPanel({ state }: { state: UiState }) {
             {hunter && <BarList title="Bị loài nào săn" items={ranked(t.by).map(([k, n]) => [nameIn(k, biome), n])} />}
           </div>
         )}
+        <h3>Gen của {lower(species, biome)} từ ngày đầu{ready.evolution.filter((e) => residents(e.biome).includes(species)).length > 1 && ', so các bản đồ'}</h3>
+        <Evolution key={species} evolution={ready.evolution} species={species} biome={biome} />
         {other && (
           <>
             <h3>{prey ? `${nameIn(species, biome)} và con mồi chính` : `${nameIn(species, biome)} và loài săn nhiều nhất`}</h3>

@@ -238,6 +238,11 @@ Xong khi: mỗi chuyện trong báo cáo đều dẫn về một cột mốc có
   - [x] Gen nào cũng có lợi và có giá: chân nhanh, mắt tinh thì tốn sức; lông dày thì chịu nóng kém
   - [x] Thẻ con vật cho biết gen so với mức thường của loài
   - [x] Bản lưu cũ mở được, mỗi con được cho một bộ gen
-- [ ] **7.2** Xem tiến hóa: biểu đồ gen của từng loài qua các năm, so bốn bản đồ, ghi vào biên niên sử
-- [ ] **7.3** Nhìn thấy được: lông dày hay mỏng, chân dài hay ngắn hiện ra trên con vật
+- [x] **7.2** Xem tiến hóa: biểu đồ gen của từng loài qua các năm, so bốn bản đồ, ghi vào biên niên sử
+  - [x] Sổ gen ghi ba ngày một lần, giữ khoảng 100 năm
+  - [x] Bảng Thống kê: ba biểu đồ chân, mắt, lông, mỗi bản đồ một đường, kèm bảng số
+  - [x] Biên niên sử kể khi cả loài đã đổi từ 7% trở lên
+- [x] **7.3** Nhìn thấy được: lông dày hay mỏng, chân dài hay ngắn hiện ra trên con vật
+  - [x] Chân dài ra hay ngắn lại, thân nâng theo, bàn chân không bị nhấc khỏi mặt đất
+  - [x] Lông phồng hay xẹp ở thân, cổ và đuôi, không đụng đầu, sừng và cẳng chân
 - [ ] **7.4** Chọn giống: thấy gen của bạn đời khi nhập vai, chọn con nối dõi theo gen

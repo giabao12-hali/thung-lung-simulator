@@ -304,6 +304,20 @@ h1 { font-size: 13px; font-weight: 400; color: var(--muted); }
 .stats tbody button { min-height: 28px; padding: 0 8px; }
 .stats .on td { font-weight: 600; }
 .stats .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 24px; margin-bottom: 12px; }
+.stats .trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 20px; }
+.stats .usual { stroke: var(--muted); stroke-dasharray: 2 4; }
+/* Mỗi bản đồ một màu và một kiểu nét, để không phải phân biệt chỉ bằng màu. */
+.stats .land { fill: none; stroke-width: 1.5; }
+.stats .land.own { stroke-width: 3; }
+.stats .land.forest { stroke: #199e70; }
+.stats .land.steppe { stroke: #d28e05; stroke-dasharray: 9 4; }
+.stats .land.marsh { stroke: #e24d8b; stroke-dasharray: 3 3; }
+.stats .land.snow { stroke: #338ced; stroke-dasharray: 12 3 3 3; }
+.stats .lands { width: auto; min-width: 60%; }
+.stats .lands th svg { display: inline-block; width: 28px; height: 8px; margin-right: 8px; vertical-align: middle; }
+.stats .lands th svg line { stroke-width: 2.5; }
+.stats .lands th:last-child, .stats .lands td:last-child { text-align: right; padding: 2px 10px 2px 0; }
+.stats .lands .on th { font-weight: 600; }
 .stats figure { min-width: 0; }
 .stats figcaption { display: flex; flex-direction: column; color: var(--muted); font-size: 13px; }
 .stats figcaption strong { color: var(--ink); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -481,7 +495,7 @@ kbd { font: inherit; font-size: 12px; padding: 1px 6px; margin-right: 4px; borde
   .hud > .valleys { left: 8px; right: 8px; bottom: 104px; width: auto; max-height: calc(100vh - 120px); }
   .hud > .compare { padding: 10px 12px; }
   .hud > .stats { padding: 10px 12px; }
-  .stats .pair { grid-template-columns: 1fr; }
+  .stats .pair, .stats .trio { grid-template-columns: 1fr; }
   .stats .events button, .stats .why ol > li { grid-template-columns: 1fr; gap: 0; }
   .compare .line { grid-template-columns: 62px 1fr 76px 76px; gap: 6px; font-size: 13px; }
   .land-card { width: 142px; padding: 4px 10px; font-size: 13px; line-height: 1.35; }

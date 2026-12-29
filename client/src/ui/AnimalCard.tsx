@@ -162,21 +162,27 @@ const TRAITS: Record<keyof Genes, { label: string; more: string; less: string }>
   coat: { label: 'Lông', more: 'dày hơn', less: 'mỏng hơn' },
 };
 
+/** "nhanh hơn 8%", so với mức thường của loài */
+export function traitText(g: keyof Genes, value: number) {
+  const off = Math.round((value - 1) * 100);
+  return off === 0 ? 'như thường' : `${off > 0 ? TRAITS[g].more : TRAITS[g].less} ${Math.abs(off)}%`;
+}
+export const traitName = (g: keyof Genes, species: Species) => (g === 'coat' && species === 'frog' ? 'Da' : TRAITS[g].label);
+
 /** Ba gen so với mức thường của loài; vạch giữa là mức thường */
 function GeneRows({ genes, species }: { genes: Genes; species: Species }) {
   return (
     <div className="genes" role="group" aria-label="Gen, so với mức thường của loài">
       {ALL_GENES.map((g) => {
         const off = Math.round((genes[g] - 1) * 100);
-        const { label, more, less } = TRAITS[g];
         const width = Math.min(50, (Math.abs(genes[g] - 1) / (GENES.max - 1)) * 50);
         return (
           <div key={g}>
-            <span>{g === 'coat' && species === 'frog' ? 'Da' : label}</span>
+            <span>{traitName(g, species)}</span>
             <div aria-hidden="true">
               <i style={{ width: `${width}%`, left: off < 0 ? `${50 - width}%` : '50%' }} />
             </div>
-            <span>{off === 0 ? 'như thường' : `${off > 0 ? more : less} ${Math.abs(off)}%`}</span>
+            <span>{traitText(g, genes[g])}</span>
           </div>
         );
       })}

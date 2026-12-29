@@ -13,7 +13,7 @@ import { CELLS } from './body';
 import { refreshBurrows, spawn, updateAnimals } from './animals';
 import { dayOf, nameIn } from './calendar';
 import { record } from './chronicle';
-import { founder, migrant } from './genes';
+import { founder, logGenes, migrant, startTelling, tellGenes } from './genes';
 import { closeBooks, noteWeather, openBooks } from './ledger';
 import { buildFold, clearYard } from './flock';
 import { Zone } from './habits';
@@ -91,6 +91,8 @@ export function emptyWorld(seed: number, biome: Biome = 'forest'): World {
     news: [],
     saga: newSaga(),
     history: [],
+    evolution: [],
+    told: {},
     books: null,
     deaths: Object.fromEntries(ALL_SPECIES.map((s) => [s, noDeaths()])) as World['deaths'],
     extinct: { ...NONE_EXTINCT },
@@ -144,6 +146,7 @@ export function createWorld(seed: number, biome: Biome = 'forest', tick = 0): Wo
   for (const a of w.animals) enroll(w, a, 'start');
   w.books = openBooks(w);
   w.history.push(sample(w));
+  startTelling(w);
   record(w, 'year', `${b.place[0].toUpperCase()}${b.place.slice(1)} thức giấc.`);
   return w;
 }
@@ -221,6 +224,7 @@ export function upgrade(w: World): World {
     for (const a of w.animals) if (a.species === 'goat') enroll(w, a, 'migrant');
     record(w, 'migration', 'Hai đàn dê núi tới sống trên các vách đá. Thỏ và cáo ở đây giờ đổi lông theo mùa.');
   }
+  startTelling(w);
   return w;
 }
 
@@ -311,6 +315,7 @@ function endOfDay(w: World) {
     const causes = w.deaths[species];
     if (n === 0 && !w.extinct[species]) {
       w.extinct[species] = true;
+      delete w.told[species];
       const [main] = (Object.entries(causes) as [DeathCause, number][]).sort((a, b) => b[1] - a[1])[0];
       record(w, 'extinction', `${nameIn(species, w.biome)} đã tuyệt chủng. Nguyên nhân chính: ${CAUSES[main]}.`);
     }
@@ -320,6 +325,7 @@ function endOfDay(w: World) {
 
   const day = Math.round(dayOf(w.tick));
   closeDay(w, day);
+  logGenes(w, day);
   // Đầu xuân và đầu thu là lúc thú trẻ rời đàn đi tìm đất mới.
   if (day % (DAYS_PER_YEAR / 2) === 0) {
     for (const species of residents(w.biome)) migrate(w, species, s.counts[species]);
@@ -330,5 +336,6 @@ function endOfDay(w: World) {
     if (lastYear && lastYear.counts.rabbit > 20 && s.counts.rabbit > lastYear.counts.rabbit * 2) {
       record(w, 'boom', 'Thỏ bùng nổ số lượng, gấp hơn hai lần năm ngoái.');
     }
+    tellGenes(w, day);
   }
 }

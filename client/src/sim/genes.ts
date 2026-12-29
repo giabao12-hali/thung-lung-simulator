@@ -1,6 +1,9 @@
-import { GENES, SPECIES } from './config';
+import { residents, BIOMES } from './biomes';
+import { dayOf, nameIn } from './calendar';
+import { record } from './chronicle';
+import { DAYS_PER_YEAR, GENES, SPECIES } from './config';
 import { Rng } from './rng';
-import type { Animal, World } from './types';
+import type { Animal, GeneSample, Species, World } from './types';
 
 /**
  * Mỗi con vật mang ba gen, 1 là mức thường của loài. Gen nào cũng có cái giá của nó, nên không có hướng nào
@@ -31,12 +34,15 @@ export function founder(w: World, id: number): Genes {
   return { speed: limit(1 + off(GENES.founder)), sight: limit(1 + off(GENES.founder)), coat: limit(1 + off(GENES.founder)) };
 }
 
+function average(list: Animal[]): Genes {
+  const mean = (g: keyof Genes) => list.reduce((n, b) => n + b.genes[g], 0) / list.length;
+  return { speed: mean('speed'), sight: mean('sight'), coat: mean('coat') };
+}
+
 /** Đàn từ ngoài núi tới là họ hàng của đàn còn sống ở đây, nên gen cũng gần giống; không còn con nào thì như lúc đầu. */
 export function migrant(w: World, a: Animal): Genes {
   const kin = w.animals.filter((b) => b.species === a.species && b !== a);
-  if (!kin.length) return a.genes;
-  const mean = (g: keyof Genes) => kin.reduce((n, b) => n + b.genes[g], 0) / kin.length;
-  return inherit(w, a.id, { speed: mean('speed'), sight: mean('sight'), coat: mean('coat') }, null);
+  return kin.length ? inherit(w, a.id, average(kin), null) : a.genes;
 }
 
 /** Trung bình của cha và mẹ, cộng một chút đột biến. Không rõ cha thì lấy theo mẹ. */
@@ -56,3 +62,59 @@ export const upkeep = (g: Genes) => g.speed ** GENES.speedCost * g.sight ** GENE
 export const chill = (g: Genes) => Math.max(0, 1 - (g.coat - 1) * GENES.warmth);
 /** Mức khát và mệt khi trời nóng: lông dày thì nhiều hơn, lông mỏng thì đỡ */
 export const swelter = (g: Genes, temp: number) => Math.max(0.5, 1 + (g.coat - 1) * GENES.stuffy * Math.min(1, Math.max(0, (temp - GENES.hotFrom) / 10)));
+
+const round = (v: number) => Math.round(v * 1000) / 1000;
+
+export function geneSample(w: World): GeneSample {
+  const means: GeneSample['means'] = {};
+  for (const s of residents(w.biome)) {
+    const list = w.animals.filter((a) => a.species === s);
+    if (!list.length) continue;
+    const { speed, sight, coat } = average(list);
+    means[s] = { speed: round(speed), sight: round(sight), coat: round(coat) };
+  }
+  return { day: Math.round(dayOf(w.tick)), means };
+}
+
+const TURNED: Record<keyof Genes, [more: string, less: string]> = {
+  speed: ['chạy nhanh hơn', 'chạy chậm hơn'],
+  sight: ['mắt tinh hơn', 'mắt kém hơn'],
+  coat: ['lông dày hơn', 'lông mỏng hơn'],
+};
+
+/** Mỗi cuối ngày: ghi sổ gen. Chỉ đọc con vật và không dùng số ngẫu nhiên, nên không đổi diễn biến. */
+export function logGenes(w: World, day: number) {
+  if (day % GENES.logEvery) return;
+  const now = geneSample(w);
+  w.evolution.push(now);
+  if (w.evolution.length > GENES.logKept) w.evolution.shift();
+}
+
+const marks = (day: number, g: Genes) => ({ speed: { day, value: g.speed }, sight: { day, value: g.sight }, coat: { day, value: g.coat } });
+
+/** Mỗi cuối năm: với mỗi loài, kể gen nào đã đổi hẳn so với lần cuối kể về gen đó; nhiều gen cùng đổi thì kể gen đổi nhiều nhất trước */
+export function tellGenes(w: World, day: number) {
+  const now = geneSample(w).means;
+  for (const s of residents(w.biome)) {
+    const genes = now[s];
+    const told = w.told[s];
+    if (!genes) delete w.told[s];
+    else if (!told) w.told[s] = marks(day, genes);
+    else if (w.animals.filter((a) => a.species === s).length >= GENES.tellCrowd) {
+      const off = (g: keyof Genes) => genes[g] / told[g].value - 1;
+      const [g] = [...ALL_GENES].sort((p, q) => Math.abs(off(q)) - Math.abs(off(p)));
+      if (Math.abs(off(g)) < GENES.tellFrom) continue;
+      const turned = TURNED[g][off(g) > 0 ? 0 : 1];
+      const ago = Math.max(1, Math.round((day - told[g].day) / DAYS_PER_YEAR));
+      record(w, 'evolution', `${nameIn(s, w.biome)} ở ${BIOMES[w.biome].place} giờ ${s === 'frog' ? turned.replace('lông', 'da') : turned} ${Math.round(Math.abs(off(g)) * 100)}% so với ${ago} năm trước.`);
+      told[g] = { day, value: genes[g] };
+    }
+  }
+}
+
+/** Lấy mốc so sánh cho những loài chưa có */
+export function startTelling(w: World) {
+  const { day, means } = geneSample(w);
+  if (!w.evolution.length) w.evolution.push({ day, means });
+  for (const s of Object.keys(means) as Species[]) w.told[s] ??= marks(day, means[s]!);
+}

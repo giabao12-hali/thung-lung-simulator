@@ -163,9 +163,15 @@ export interface Sample {
   trees: number;
 }
 
+/** Gen trung bình của mỗi loài vào một ngày; loài vắng mặt thì không có */
+export interface GeneSample {
+  day: number;
+  means: Partial<Record<Species, Genes>>;
+}
+
 export interface ChronicleEntry {
   day: number;
-  kind: 'extinction' | 'migration' | 'year' | 'boom' | 'weather' | 'fire' | 'life' | 'power';
+  kind: 'extinction' | 'migration' | 'year' | 'boom' | 'weather' | 'fire' | 'life' | 'power' | 'evolution';
   text: string;
   /** Con vật được nhắc tới, để bấm vào xem */
   who?: number;
@@ -368,6 +374,10 @@ export interface World {
   /** Số liệu để biên niên sử so sánh: số chết trong mùa đông, số bầy sói, dòng dõi đông nhất */
   saga: { toll: number; worst: number; packs: number; seen: number; steady: number; lineage: Record<Species, number> };
   history: Sample[];
+  /** Sổ gen, vài ngày ghi một lần */
+  evolution: GeneSample[];
+  /** Mức của từng gen ở lần cuối biên niên sử nhắc tới gen đó, để chỉ kể khi đã đổi thêm nhiều */
+  told: Partial<Record<Species, Record<keyof Genes, { day: number; value: number }>>>;
   /** Sổ sinh, chết và trời đất, chỉ để đọc lại; không ảnh hưởng tới diễn biến */
   books: Books | null;
   deaths: Record<Species, Record<DeathCause, number>>;

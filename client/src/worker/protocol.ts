@@ -10,10 +10,10 @@ import type { Aim } from '../sim/powers';
 import type { Chances, Courtship, Deed, Heir, Threat } from '../sim/ride';
 import type { Beast } from '../sim/prowl';
 import type { Power } from '../sim/powerlist';
-import type { ChronicleEntry, DeathCause, FireCause, Food, Intent, Miracle, Reason, Sample, Sky, Species, State, Weather } from '../sim/types';
+import type { ChronicleEntry, DeathCause, FireCause, Food, Intent, Miracle, Reason, GeneSample, Sample, Sky, Species, State, Weather } from '../sim/types';
 
-/** Mỗi con vật chiếm ANIMAL_STRIDE số trong `animals`: id, loài (thứ tự trong ALL_SPECIES), x, y, hướng, trạng thái, cỡ, hươu: có gạc, diệc: đang bay (0/1), cáo tuyết: cú nhảy đang tới đâu (0..1) */
-export const ANIMAL_STRIDE = 8;
+/** Mỗi con vật chiếm ANIMAL_STRIDE số trong `animals`: id, loài (thứ tự trong ALL_SPECIES), x, y, hướng, trạng thái, cỡ, hươu: có gạc, diệc: đang bay (0/1), cáo tuyết: cú nhảy đang tới đâu (0..1), gen chân, gen lông */
+export const ANIMAL_STRIDE = 10;
 
 export type ToWorker =
   /** Mở lại thung lũng lưu gần nhất; chưa có thì tạo từ hạt giống này */
@@ -149,6 +149,8 @@ export interface Stats {
   history: Sample[];
   rows: Row[];
   events: WorldEvent[];
+  /** Sổ gen của cả bốn bản đồ, để so với nhau */
+  evolution: { biome: Biome; log: GeneSample[] }[];
 }
 
 export type FromWorker =

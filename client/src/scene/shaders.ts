@@ -766,6 +766,10 @@ export const creatureVertex = /* glsl */ `
   attribute vec4 aNow;
   attribute vec4 aOld;
   attribute float aCoat;
+  // Lông ở đỉnh này phồng về phía nào; con này chân dài thêm và lông dày thêm bao nhiêu
+  attribute vec3 aFur;
+  attribute vec2 aBuild;
+  uniform float uHip;
   attribute float aGlow;
   varying float vGlow;
   varying vec3 vColor;
@@ -787,6 +791,9 @@ export const creatureVertex = /* glsl */ `
     }
     vec3 p = pose(aNow);
     if (aNow.w < 1.0) p = mix(pose(aOld), p, aNow.w);
+    // Chỉ phần chân dài ra, cả thân được nâng theo; bàn chân vẫn chạm đất.
+    p.y += clamp(p.y, 0.0, uHip) * aBuild.x;
+    p += aFur * aBuild.y;
     vPos = (instanceMatrix * vec4(p, 1.0)).xyz;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(vPos, 1.0);
   }

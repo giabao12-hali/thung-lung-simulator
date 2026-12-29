@@ -231,6 +231,13 @@ Xong khi: mỗi chuyện trong báo cáo đều dẫn về một cột mốc có
   - [x] Mắt thường: đứng ở mắt con vật nhưng thấy như người
   - [x] Mép bóng đổ mượt hơn khi nhìn sát đất
 
-## Các giai đoạn sau (đề xuất, chưa chốt)
+## V7 Di truyền
 
-- **V7** Di truyền: tốc độ, tầm nhìn, độ dày lông tiến hóa qua các đời
+- [x] **7.1** Gen và di truyền: chân, mắt, lông thay đổi qua các đời
+  - [x] Con lấy trung bình của cha và mẹ, cộng một chút đột biến
+  - [x] Gen nào cũng có lợi và có giá: chân nhanh, mắt tinh thì tốn sức; lông dày thì chịu nóng kém
+  - [x] Thẻ con vật cho biết gen so với mức thường của loài
+  - [x] Bản lưu cũ mở được, mỗi con được cho một bộ gen
+- [ ] **7.2** Xem tiến hóa: biểu đồ gen của từng loài qua các năm, so bốn bản đồ, ghi vào biên niên sử
+- [ ] **7.3** Nhìn thấy được: lông dày hay mỏng, chân dài hay ngắn hiện ra trên con vật
+- [ ] **7.4** Chọn giống: thấy gen của bạn đời khi nhập vai, chọn con nối dõi theo gen

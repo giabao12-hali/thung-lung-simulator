@@ -1,4 +1,5 @@
 import { ALPINE, ICE, MARSH, RIVER, SIZE, SPECIES } from './config';
+import { runOf } from './genes';
 import { beyondYard, bumps, routeTo, spreadOut, swerve } from './obstacles';
 import { tileAt } from './terrain';
 import { ALL_SPECIES, State, type Animal, type Hunter, type Intent, type Species, type World } from './types';
@@ -144,7 +145,7 @@ export function move(w: World, a: Animal, speed: number) {
   if (dist < 0.001) return;
   const slip = footing(w, a);
   const step = Math.min(speed * slip * (a.age < 2 ? 0.8 : 1), dist);
-  const flying = a.species === 'heron' && speed === SPECIES.heron.run;
+  const flying = a.species === 'heron' && speed === runOf(a);
   const via = routeTo(w, a, a.tx, a.ty);
   let want = Math.atan2(via.y - a.y, via.x - a.x);
   if (!flying) want += swerve(w, a, want, step, Math.hypot(via.x - a.x, via.y - a.y));

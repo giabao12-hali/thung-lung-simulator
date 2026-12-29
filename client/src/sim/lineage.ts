@@ -65,6 +65,7 @@ export function enroll(w: World, a: Animal, origin: Kin['origin'], mother?: Kin,
     low: null,
     forded: false,
     warned: -1,
+    genes: a.genes,
   };
   w.kin.set(a.id, k);
   mother?.children.push(a.id);

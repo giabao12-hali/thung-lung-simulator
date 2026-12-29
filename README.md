@@ -82,6 +82,7 @@ client/src/
     vegetation.ts   Cỏ, cây, độ ẩm, dinh dưỡng
     weather.ts      Các đợt thời tiết theo mùa, sét
     lineage.ts      Gia phả, tiểu sử, tin về con được yêu thích (chỉ ghi chép)
+    genes.ts        Gen, di truyền, đột biến và cái giá của từng gen
     names.ts        Tên có sẵn
     rivers.ts       Khoét sông từ núi xuống hồ, đặt chỗ cạn
     ice.ts          Hồ đóng băng, cách uống nước và giữ ấm mùa đông
@@ -136,6 +137,18 @@ Vì sao thú ăn cỏ và thú ăn thịt cùng tồn tại được:
 | **Thỏ** | Thú săn còn xa hay gần, hang cách bao xa | Xa thì nằm im; gần thì báo động rồi về hang; quá xa hang thì chạy zíc zắc |
 
 Chỉnh ở `config.ts`: `STALK` (rình, vây), `ALARM` (canh gác, trí nhớ về nơi nguy hiểm), `STRIKE` (cơ hội vồ trúng).
+
+## Di truyền
+
+Mỗi con mang ba gen, tính theo mức thường của loài:
+
+| Gen | Lợi | Giá phải trả |
+|---|---|---|
+| **Chân** | Đi và chạy nhanh hơn | Tốn sức hơn |
+| **Mắt** | Thấy mồi và thú săn từ xa hơn | Tốn sức hơn một chút |
+| **Lông** | Đỡ tốn sức khi lạnh | Mau khát và mệt khi nóng |
+
+Con non lấy trung bình của cha và mẹ, cộng một chút đột biến. Không có luật nào bảo loài nào phải tiến hóa ra sao: con nào hợp nơi mình sống thì sống lâu và đẻ nhiều hơn. Chạy thử 8 năm, hươu ở núi tuyết có lông dày lên 6 đến 11% ở cả năm hạt giống. Bầy ít con như sói thì gen trôi nhiều theo may rủi. Số liệu chỉnh ở `GENES` trong `client/src/sim/config.ts`.
 
 ## Thời tiết
 

@@ -1,4 +1,5 @@
 import { ALPINE, DAYS_PER_YEAR, FLOCK, HUNT, MARSH, RIDE, SIZE, SPECIES, STALK, STRIKE, WEATHER, ZONES } from './config';
+import { runOf, visionOf } from './genes';
 import { jinking, noticed, rideOf, vanished } from './ride';
 import { dayOf, daylight, seasonOf } from './calendar';
 import { Zone, type Habit } from './habits';
@@ -153,7 +154,7 @@ function chooseDeer(w: World, pack: Animal[], index: Index, season: number): Cho
   const seen = new Set<number>();
   const player = rideOf(w)?.id;
   for (const wolf of pack) {
-    const vision = SPECIES.wolf.vision * hunterSight(w);
+    const vision = visionOf(wolf) * hunterSight(w);
     index.near('deer', wolf.x, wolf.y, vision, (d) => {
       if (seen.has(d.id) || warded(w, d)) return;
       const far = distance(wolf, d);
@@ -355,7 +356,7 @@ export function judgeRabbit(w: World, r: Animal, far: number): Choice {
 
 function chooseRabbit(w: World, a: HunterAnimal, index: Index): Choice | null {
   let best: Choice | null = null;
-  const vision = SPECIES[a.species].vision * hunterSight(w);
+  const vision = visionOf(a) * hunterSight(w);
   const ride = rideOf(w);
   index.near('rabbit', a.x, a.y, vision * (ride ? RIDE.notice.run : 1), (r, d2) => {
     const ridden = r.id === ride?.id;
@@ -405,7 +406,7 @@ function decideFox(w: World, a: HunterAnimal, index: Index, season: number, ligh
       escaped(w, prey, a.species);
       return loseTrack(w, a);
     }
-    const ok = prey && !w.burrow[tileAt(prey.x, prey.y)] && far < SPECIES.fox.vision * 1.2 && landBetween(w, a, prey);
+    const ok = prey && !w.burrow[tileAt(prey.x, prey.y)] && far < visionOf(a) * 1.2 && landBetween(w, a, prey);
     if (ok && w.tick - a.since < STALK.fox.maxTicks) {
       // Tới gần hoặc bị lộ thì vồ ngay; còn xa mà mồi đã chạy thì bỏ.
       if (buried(prey) && prey.state === State.Hide) {
@@ -560,7 +561,7 @@ export function pursue(w: World, a: HunterAnimal, index: Index, dead: Map<number
   }
   const slope = zoneOf(w, a) === Zone.Highland ? ZONES.hunterOnSlope : 1;
   const burst = (a.intent === 'pounce' || a.intent === 'plunge') && a.chase < STALK[a.species].burstTicks ? STALK[a.species].burst : 1;
-  move(w, a, SPECIES[a.species].run * slope * burst);
+  move(w, a, runOf(a) * slope * burst);
   if (distance(a, prey) >= 0.55) return;
   bite(w, a, prey, index, dead);
   giveUp();

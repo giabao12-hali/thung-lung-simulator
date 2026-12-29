@@ -286,9 +286,9 @@ class SimClient {
     const was = live.steering;
     const same = angle === was.angle || (angle !== null && was.angle !== null && Math.abs(angle - was.angle) < 0.02);
     if (same && run === was.run && sneak === was.sneak) return;
-    const species = this.state.selected?.species;
+    const me = this.state.selected;
     const gait = run ? 'run' : sneak ? 'sneak' : 'walk';
-    live.steering = { angle, run, sneak, pace: species && isRideable(species) ? ridePace(species, gait) : 0, at: performance.now() };
+    live.steering = { angle, run, sneak, pace: me && isRideable(me.species) ? ridePace(me.species, gait) * (me.genes?.speed ?? 1) : 0, at: performance.now() };
     this.post({ type: 'steer', angle, run, sneak });
   }
 

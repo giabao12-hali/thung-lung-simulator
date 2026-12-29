@@ -1,4 +1,5 @@
 import { ALPINE, FLOCK, FOOD, GRAZE, HUNT, ICE, RIVER, SIZE, SPECIES, TICKS_PER_DAY, WEATHER } from './config';
+import { walkOf } from './genes';
 import { dayOf, seasonOf } from './calendar';
 import { DROUGHT_ZONES, HABITS, Zone, type Habit } from './habits';
 import { arrived, distance, followField, isHunter, landBetween, openWay, setTarget, zoneOf, type Index } from './body';
@@ -143,7 +144,7 @@ export function thirsty(w: World, a: Animal): boolean {
   const s = SPECIES[a.species];
   // Mùa đông xa nước thì còn tuyết để ăn, nên không phải lo quãng đường dài hơn mức đáng đi.
   const far = w.toWater.dist[tileAt(a.x, a.y)];
-  const tripDays = (w.iceShare ? Math.min(ICE.worthWalk, far) : far) / (s.walk * TICKS_PER_DAY);
+  const tripDays = (w.iceShare ? Math.min(ICE.worthWalk, far) : far) / (walkOf(a) * TICKS_PER_DAY);
   return a.water < 0.2 + tripDays * s.thirstPerDay * (1 + w.weather.heat * WEATHER.droughtThirst) * 1.6;
 }
 
@@ -174,6 +175,7 @@ export function seekMate(w: World, a: Animal, index: Index, season: number): boo
   if ((mate.x - a.x) ** 2 + (mate.y - a.y) ** 2 < 1) {
     a.pregnant = s.gestation;
     a.mate = mate.id;
+    a.sire = mate.genes;
   }
   return true;
 }

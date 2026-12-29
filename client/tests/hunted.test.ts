@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { RIDE, SIZE, SPECIES } from '../src/sim/config';
+import { RIDE, SIZE } from '../src/sim/config';
+import { runOf, walkOf } from '../src/sim/genes';
 import { chances, coverAt, mount, noticed, rideOf, threats } from '../src/sim/ride';
 import { State, type Animal, type World } from '../src/sim/types';
 import { step } from '../src/sim/world';
@@ -53,15 +54,15 @@ it('chạy mãi thì hụt hơi, chỉ còn đi được; nghỉ một lúc thì
     }
     return far / n;
   };
-  expect(go(40)).toBeCloseTo(SPECIES.rabbit.run, 2);
+  expect(go(40)).toBeCloseTo(runOf(a), 2);
   go(12);
   expect(ride.spent).toBe(true);
-  expect(go(10)).toBeCloseTo(SPECIES.rabbit.walk * RIDE.walk.rabbit, 2);
+  expect(go(10)).toBeCloseTo(walkOf(a) * RIDE.walk.rabbit, 2);
   expect(a.state).toBe(State.Wander);
   ride.angle = null;
   for (let k = 0; k < 30; k++) step(w);
   expect(ride.spent).toBe(false);
-  expect(go(5)).toBeCloseTo(SPECIES.rabbit.run, 2);
+  expect(go(5)).toBeCloseTo(runOf(a), 2);
 });
 
 it('càng ồn càng lộ; cỏ cao che được, nhưng đang chạy thì không', () => {

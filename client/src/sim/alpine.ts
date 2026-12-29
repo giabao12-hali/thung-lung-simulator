@@ -1,4 +1,5 @@
-import { ALPINE, DAYS_PER_YEAR, FOOD, SIZE, SPECIES, TICKS_PER_DAY, TILES } from './config';
+import { ALPINE, DAYS_PER_YEAR, FOOD, SIZE, TICKS_PER_DAY, TILES } from './config';
+import { visionOf } from './genes';
 import { BIOMES } from './biomes';
 import { arrived, distance, followField, isAdult, landBetween, openWay, setTarget, zoneOf, type HunterAnimal, type Index } from './body';
 import { coatOf, dayOf, snowCover } from './calendar';
@@ -158,7 +159,7 @@ interface Herd {
 /** Thấy sói thì leo lên vách; đã ở trên vách thì đứng nhìn xuống, chỉ đổi chỗ khi sói mò lên tận nơi. */
 function goatDefence(w: World, a: Animal, index: Index): boolean {
   const safe = onCliff(w, a);
-  const sight = SPECIES.goat.vision * (a.state === State.Rest ? 0.6 : safe ? ALPINE.lookout : 1);
+  const sight = visionOf(a) * (a.state === State.Rest ? 0.6 : safe ? ALPINE.lookout : 1);
   const seen = spotEnemy(w, a, index, sight);
   const enemy = seen ?? reported(w, a, index);
   if (!enemy) return false;

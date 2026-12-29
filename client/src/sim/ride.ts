@@ -263,6 +263,7 @@ function woo(w: World, a: Animal, ride: Ride): boolean {
   const [mother, father] = a.female ? [a, b] : [b, a];
   mother.pregnant = SPECIES[mother.species].gestation;
   mother.mate = father.id;
+  mother.sire = father.genes;
   return false;
 }
 
@@ -360,7 +361,7 @@ export function steer(w: World, a: Animal, ride: Ride) {
     const turn = ride.angle - a.heading;
     if (run && Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) > RIDE.jink) ride.jinked = w.tick;
     const gait: Gait = run ? 'run' : ride.sneak ? 'sneak' : 'walk';
-    stride(w, a, ride.angle, ridePace(kind, gait));
+    stride(w, a, ride.angle, ridePace(kind, gait) * a.genes.speed);
     setTarget(a, GAITS[isHunter(a) ? 'hunter' : 'prey'][gait], a.x, a.y);
     return;
   }
@@ -370,7 +371,7 @@ export function steer(w: World, a: Animal, ride: Ride) {
   const spot = ride.deed === 'hide' ? hole(w, a) : ride.deed === 'drink' ? brink(w, a) : -1;
   if (spot >= 0 && spot !== tileAt(a.x, a.y)) {
     const from = { x: a.x, y: a.y };
-    stride(w, a, Math.atan2(Math.floor(spot / SIZE) + 0.5 - a.y, (spot % SIZE) + 0.5 - a.x), ridePace(kind, 'walk'));
+    stride(w, a, Math.atan2(Math.floor(spot / SIZE) + 0.5 - a.y, (spot % SIZE) + 0.5 - a.x), ridePace(kind, 'walk') * a.genes.speed);
     // Vướng gì đó không bước tới được thì thôi.
     if (a.x === from.x && a.y === from.y) ride.deed = null;
     return setTarget(a, State.Wander, a.x, a.y);

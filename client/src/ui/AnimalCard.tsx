@@ -1,7 +1,8 @@
-import { DAYS_PER_YEAR, FOOD, isRideable } from '../sim/config';
+import { DAYS_PER_YEAR, FOOD, GENES, isRideable } from '../sim/config';
 import { nameIn } from '../sim/calendar';
 import { BIOMES, type Biome } from '../sim/biomes';
-import { State, type DeathCause, type Food, type Intent, type Reason } from '../sim/types';
+import { ALL_GENES, type Genes } from '../sim/genes';
+import { State, type DeathCause, type Food, type Intent, type Reason, type Species } from '../sim/types';
 import type { Life } from '../sim/lineage';
 import { sim } from '../worker/client';
 import type { AnimalDetail } from '../worker/protocol';
@@ -155,6 +156,34 @@ export function Gauge({ label, value, warn }: { label: string; value: number; wa
   );
 }
 
+const TRAITS: Record<keyof Genes, { label: string; more: string; less: string }> = {
+  speed: { label: 'Chân', more: 'nhanh hơn', less: 'chậm hơn' },
+  sight: { label: 'Mắt', more: 'tinh hơn', less: 'kém hơn' },
+  coat: { label: 'Lông', more: 'dày hơn', less: 'mỏng hơn' },
+};
+
+/** Ba gen so với mức thường của loài; vạch giữa là mức thường */
+function GeneRows({ genes, species }: { genes: Genes; species: Species }) {
+  return (
+    <div className="genes" role="group" aria-label="Gen, so với mức thường của loài">
+      {ALL_GENES.map((g) => {
+        const off = Math.round((genes[g] - 1) * 100);
+        const { label, more, less } = TRAITS[g];
+        const width = Math.min(50, (Math.abs(genes[g] - 1) / (GENES.max - 1)) * 50);
+        return (
+          <div key={g}>
+            <span>{g === 'coat' && species === 'frog' ? 'Da' : label}</span>
+            <div aria-hidden="true">
+              <i style={{ width: `${width}%`, left: off < 0 ? `${50 - width}%` : '50%' }} />
+            </div>
+            <span>{off === 0 ? 'như thường' : `${off > 0 ? more : less} ${Math.abs(off)}%`}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export function doing(d: AnimalDetail) {
   if (d.died) return DIED[d.died];
   if (d.intent) return PLANS[d.intent];
@@ -189,6 +218,7 @@ export function AnimalCard({ detail: d, biome, life, following }: { detail: Anim
           {d.reserve > 0.01 && <Gauge label={d.species === 'fox' ? 'Mồi giấu' : 'Mỡ'} value={d.reserve / FOOD.maxReserve} />}
         </>
       )}
+      {d.genes && <GeneRows genes={d.genes} species={d.species} />}
       <div className="actions">
         {!d.died && (
           <button aria-pressed={following} onClick={() => sim.setFollowing(!following)}>

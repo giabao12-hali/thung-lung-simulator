@@ -1,4 +1,5 @@
-import { FOOD, MARSH, SIZE, SPECIES, TICKS_PER_DAY, TILES } from './config';
+import { FOOD, MARSH, SIZE, TICKS_PER_DAY, TILES } from './config';
+import { visionOf } from './genes';
 import { arrived, distance, followField, isAdult, landBetween, openWay, setTarget, warded, zoneOf, type Index } from './body';
 import { dayOf, hourFraction, seasonOf } from './calendar';
 import { record } from './chronicle';
@@ -92,7 +93,7 @@ export function decideFrog(w: World, a: Animal, index: Index, season: number, li
     return setTarget(a, State.Hide, a.x, a.y, 'hibernate');
   }
   if (fleeFire(w, a)) return;
-  const sight = SPECIES.frog.vision;
+  const sight = visionOf(a);
   // Diệc đứng im như khúc cây thì ếch khó nhận ra.
   const seen = (still: number) => (h: Animal) =>
     h.state !== State.Rest && distance(a, h) < sight * (h.state === State.Alert ? still : h.state === State.Stalk ? still * 2 : 1) * w.rng.range(0.6, 1.2);
@@ -248,7 +249,7 @@ function driveBack(w: World, a: Animal, wolf: Animal) {
 
 /** Con khỏe đứng thành vòng quay sừng ra ngoài, con non và con yếu lùi vào giữa. */
 function standTogether(w: World, a: Animal, index: Index, herd: { x: number; y: number; strong: number }): boolean {
-  const wolf = index.nearest('wolf', a.x, a.y, SPECIES.buffalo.vision, (h) => h.state !== State.Rest && h.alarmUntil <= w.tick);
+  const wolf = index.nearest('wolf', a.x, a.y, visionOf(a), (h) => h.state !== State.Rest && h.alarmUntil <= w.tick);
   if (!wolf) return false;
   const strong = isAdult(a) && a.energy > 0.3;
   if (strong && herd.strong >= 2) {

@@ -1,4 +1,5 @@
-import { FLOCK, FOOD, SIZE, SPECIES, TICKS_PER_DAY } from './config';
+import { FLOCK, FOOD, SIZE, TICKS_PER_DAY } from './config';
+import { visionOf } from './genes';
 import { arrived, cellAt, distance, followField, isAdult, landBetween, openWay, setTarget, type Index } from './body';
 import { dayOf, daylight, seasonOf } from './calendar';
 import { record } from './chronicle';
@@ -123,7 +124,7 @@ const goHome = (w: World, a: Animal, f: Flock, state = State.Travel) => followFi
 
 /** Thấy sói thì dồn vào nhau và nép về phía chó; lẻ loi thì chạy về đàn. */
 function bunch(w: World, a: Animal, index: Index, f: Flock): boolean {
-  const seen = spotEnemy(w, a, index, SPECIES.sheep.vision * (a.state === State.Rest ? 0.5 : 1));
+  const seen = spotEnemy(w, a, index, visionOf(a) * (a.state === State.Rest ? 0.5 : 1));
   const enemy = seen ?? reported(w, a, index);
   if (!enemy) return false;
   // Đói thì liều ăn tiếp, miễn là sói chưa tới sát và chưa lao vào.
@@ -220,9 +221,9 @@ function threat(w: World, a: Animal, index: Index, f: Flock, light: number): Ani
   const keen = (light < 0.3 ? FLOCK.nightSight : 1) * (1 - w.weather.rain * 0.4) * hunterSight(w) * (a.state === State.Rest ? 0.6 : 1);
   let best: Animal | null = null;
   let score = Infinity;
-  index.near('wolf', a.x, a.y, SPECIES.dog.vision, (wolf, d2) => {
+  index.near('wolf', a.x, a.y, visionOf(a), (wolf, d2) => {
     // Sói đã lao vào đàn thì ồn ào, ai cũng biết.
-    if (wolf.state !== State.Hunt && Math.sqrt(d2) > SPECIES.dog.vision * keen) return;
+    if (wolf.state !== State.Hunt && Math.sqrt(d2) > visionOf(a) * keen) return;
     if (wolf.state === State.Rest || repelled(w, wolf)) return;
     const toFlock = distance(wolf, f);
     // Không để bị dụ đi quá xa đàn.

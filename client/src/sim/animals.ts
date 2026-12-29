@@ -6,6 +6,7 @@ import { decideDog, decideSheep, updateFlock } from './flock';
 import { decideGrazer } from './grazers';
 import { decideHunter, organisePacks, pursue, updateHunts } from './hunters';
 import { checkIce, drink } from './ice';
+import { chill, founder, inherit, runOf, swelter, upkeep, walkOf } from './genes';
 import { bury, gaveBirth } from './lineage';
 import { decideGoat, updateAlpine } from './alpine';
 import { catchInsects, decideBuffalo, decideFrog, decideHeron, strike, updateMarsh } from './marsh';
@@ -50,6 +51,8 @@ export function spawn(w: World, species: Species, x: number, y: number, age: num
     alarmBy: -1,
     alarmUntil: 0,
     veer: 0,
+    genes: founder(w, w.nextId - 1),
+    sire: null,
   };
   w.animals.push(a);
   return a;
@@ -71,6 +74,7 @@ export function updateAnimals(w: World) {
   index.rebuild(w.animals);
   const dead = (w.justDied = new Map<number, DeathCause>());
   const cold = Math.max(0, 5 - w.weather.temp + w.weather.snow * WEATHER.snowCold) * CLIMATE.coldPerDegree;
+  const temp = w.weather.temp;
   const thirst = 1 + w.weather.heat * WEATHER.droughtThirst;
   if (w.tick % 30 === 1) organisePacks(w, index);
   updateHunts(w, index);
@@ -92,8 +96,8 @@ export function updateAnimals(w: World) {
     const tame = a.species === 'sheep' || a.species === 'dog';
     const effort = running ? (tame ? FLOCK.trot : ride?.id === a.id ? RIDE.effort : 1.8) : a.intent === 'hibernate' ? MARSH.sleepCost : idle ? 0.55 : 1;
     a.age += 1 / TICKS_PER_DAY;
-    a.energy -= (s.energyPerDay * effort * (1 + (cold ? cold * exposed(w, a) : 0))) / TICKS_PER_DAY;
-    a.water -= (s.thirstPerDay * thirst * (idle ? 0.6 : 1)) / TICKS_PER_DAY;
+    a.energy -= (s.energyPerDay * upkeep(a.genes) * swelter(a.genes, temp) * effort * (1 + (cold ? cold * exposed(w, a) * chill(a.genes) : 0))) / TICKS_PER_DAY;
+    a.water -= (s.thirstPerDay * thirst * swelter(a.genes, temp) * (idle ? 0.6 : 1)) / TICKS_PER_DAY;
     if (a.cooldown > 0) a.cooldown -= 1 / TICKS_PER_DAY;
 
     // Đói thì mới dùng tới mỡ hoặc mồi giấu.
@@ -167,16 +171,18 @@ function giveBirth(w: World, a: Animal) {
   const litter: Animal[] = [];
   for (let k = 0; k < n; k++) {
     const child = spawn(w, a.species, a.x, a.y, 0);
+    child.genes = inherit(w, child.id, a.genes, a.sire);
     child.energy = 0.6;
     child.female = balance < 0 || (balance === 0 && w.rng.chance(0.5));
     balance += child.female ? 1 : -1;
     litter.push(child);
   }
+  a.sire = null;
   gaveBirth(w, a, litter);
 }
 
 function act(w: World, a: Animal, index: Index, dead: Map<number, DeathCause>) {
-  const s = SPECIES[a.species];
+  const run = runOf(a);
   if (a.species === 'heron') strike(w, a, index, dead);
   if (a.chase < 0) a.chase++;
   if (a.state === State.Hunt && isHunter(a) && rideOf(w)?.id !== a.id) return pursue(w, a, index, dead);
@@ -187,8 +193,8 @@ function act(w: World, a: Animal, index: Index, dead: Map<number, DeathCause>) {
     const snowbound = fleeing && a.species === 'deer' && seasonOf(dayOf(w.tick)) === 3 && zoneOf(w, a) !== Zone.Forest;
     const pace =
       a.species === 'sheep' && a.state === State.Travel ? FLOCK.drivePace : a.state === State.Travel ? ZONES.travelPace : a.state === State.Stalk && isHunter(a) ? STALK[a.species].pace : 1;
-    const walk = a.state === State.Guard || a.intent === 'fly' || (a.species === 'heron' && a.state === State.Mate) ? s.run : s.walk * pace;
-    move(w, a, fleeing ? s.run * (snowbound ? ZONES.deerInSnow : 1) : walk);
+    const walk = a.state === State.Guard || a.intent === 'fly' || (a.species === 'heron' && a.state === State.Mate) ? run : walkOf(a) * pace;
+    move(w, a, fleeing ? run * (snowbound ? ZONES.deerInSnow : 1) : walk);
     return;
   }
 

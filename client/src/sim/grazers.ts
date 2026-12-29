@@ -1,4 +1,5 @@
-import { ALARM, FOOD, RIDE, SIZE, SPECIES, STALK } from './config';
+import { ALARM, FOOD, RIDE, SIZE, STALK } from './config';
+import { visionOf } from './genes';
 import { preySight } from './water';
 import { cellAt, arrived, distance, followField, isAdult, landBetween, openWay, setTarget, type Index } from './body';
 import { bestFood, fording, habitOf, seekMate, shelter, thirsty, travel, wander } from './needs';
@@ -46,8 +47,7 @@ export function reported(w: World, a: Animal, index: Index): Animal | null {
 
 /** Trả về true nếu thỏ đang lo giữ mạng. */
 function rabbitDefence(w: World, a: Animal, index: Index): boolean {
-  const s = SPECIES.rabbit;
-  const seen = spotEnemy(w, a, index, a.state === State.Rest || buried(a) ? s.vision * 0.5 : s.vision);
+  const seen = spotEnemy(w, a, index, a.state === State.Rest || buried(a) ? visionOf(a) * 0.5 : visionOf(a));
   const enemy = seen ?? reported(w, a, index);
   const tile = tileAt(a.x, a.y);
   if (!enemy) {
@@ -117,9 +117,8 @@ function guardFawn(w: World, a: Animal, index: Index): boolean {
 }
 
 function deerDefence(w: World, a: Animal, index: Index, herd: Herd): boolean {
-  const s = SPECIES.deer;
   const guard = a.state === State.Alert ? ALARM.sentinelSight : a.state === State.Rest ? 0.5 : 1;
-  const seen = spotEnemy(w, a, index, s.vision * guard * Math.min(1.3, 0.9 + herd.size * 0.05));
+  const seen = spotEnemy(w, a, index, visionOf(a) * guard * Math.min(1.3, 0.9 + herd.size * 0.05));
   const enemy = seen ?? reported(w, a, index);
   if (!enemy) return false;
   if (seen) raiseAlarm(w, a, index, enemy, ALARM.deerRadius);
@@ -167,7 +166,7 @@ function wanderWithHerd(w: World, a: Animal, index: Index, herd: Herd) {
 
 /** Dò quanh đây tìm chỗ ăn: ngon, gần, đúng vùng, và không phải nơi đồng loại vừa bị bắt. */
 export function findFood(w: World, a: Animal, season: number) {
-  const { vision } = SPECIES[a.species];
+  const vision = visionOf(a);
   const habit = habitOf(w, a, season);
   const danger = w.danger[a.species === 'rabbit' ? 'rabbit' : 'deer'];
   let best = -1;

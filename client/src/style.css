@@ -171,6 +171,12 @@ h1 { font-size: 13px; font-weight: 400; color: var(--muted); }
 .gauge div { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
 .gauge i { display: block; height: 100%; background: var(--ink); }
 .gauge.low i { background: #ff8a5c; }
+.genes { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.genes > div { display: grid; grid-template-columns: 62px 1fr 104px; align-items: center; gap: 8px; }
+.genes > div > div { position: relative; height: 6px; border-radius: 3px; background: var(--line); }
+.genes > div > div::after { content: ''; position: absolute; left: calc(50% - 1px); top: -2px; width: 2px; height: 10px; background: var(--muted); }
+.genes i { position: absolute; top: 0; height: 100%; background: var(--ink); }
+.genes span:last-child { text-align: right; }
 .actions { display: flex; gap: 4px; margin: 10px 0 0 -4px; }
 .animal .actions { flex-wrap: wrap; }
 
@@ -465,6 +471,8 @@ kbd { font: inherit; font-size: 12px; padding: 1px 6px; margin-right: 4px; borde
   .kinrow { grid-template-columns: 1fr; }
   .left > .region, .left > .region.small { width: min(340px, calc(100vw - 16px)); background: rgb(24 32 25 / 0.95); z-index: 1; }
   .gauge { grid-template-columns: 52px 1fr 34px; gap: 6px; font-size: 13px; }
+  .genes > div { grid-template-columns: 52px 1fr; gap: 6px; font-size: 13px; }
+  .genes > div > div { display: none; }
   .debug, .powers { top: auto; bottom: 104px; left: 8px; right: 8px; width: auto; max-height: 38vh; }
   .hud.menu > .notices { display: none; }
   .hud > .notices { top: auto; bottom: 250px; width: calc(100vw - 16px); }

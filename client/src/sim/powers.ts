@@ -1,4 +1,5 @@
 import { SPECIES, SIZE, SPIRIT, TICKS_PER_DAY } from './config';
+import { migrant } from './genes';
 import { BIOMES, residents } from './biomes';
 import { dayOf, nameIn, seasonOf } from './calendar';
 import { record } from './chronicle';
@@ -120,6 +121,7 @@ function callHerd(w: World, x: number, y: number, species: Species, spawn: Spawn
     const i = free.length ? w.rng.pick(free) : tileAt(x, y);
     const a = spawn(w, species, (i % SIZE) + 0.5, Math.floor(i / SIZE) + 0.5, s.adultAge + w.rng.range(0, 6));
     a.female = k % 2 === 0;
+    a.genes = migrant(w, a);
     enroll(w, a, 'migrant', undefined, undefined, true);
   }
   const name = nameIn(species, w.biome).toLowerCase();

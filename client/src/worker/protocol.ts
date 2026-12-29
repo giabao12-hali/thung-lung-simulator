@@ -1,3 +1,4 @@
+import type { Genes } from '../sim/genes';
 import type { Biome } from '../sim/biomes';
 import type { Zone } from '../sim/habits';
 import type { ValleyInfo } from './storage';
@@ -94,6 +95,8 @@ export interface AnimalDetail {
   beast: Beast | null;
   /** Vừa chết khi đang được nhập vai: những con có thể sống tiếp thay nó */
   heirs: Heir[];
+  /** null = con chết từ trước khi có gen */
+  genes: Genes | null;
   /** Có giá trị khi con vật vừa chết */
   died: DeathCause | null;
 }

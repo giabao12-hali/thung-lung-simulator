@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { RIDE, SIZE, SPECIES } from '../src/sim/config';
+import { RIDE, SIZE } from '../src/sim/config';
+import { walkOf } from '../src/sim/genes';
 import { chances, dismount, mount, rideOf } from '../src/sim/ride';
 import { pack } from '../src/sim/save';
 import { tileAt } from '../src/sim/terrain';
@@ -51,7 +52,7 @@ it('đi theo đúng hướng, chạy nhanh hơn đi, không giữ phím thì đ�
     expect(Math.abs(a.y - from.y)).toBeLessThan(0.3);
     return a.x - from.x;
   };
-  expect(go(false)).toBeCloseTo(SPECIES.rabbit.walk * RIDE.walk.rabbit * 10, 0);
+  expect(go(false)).toBeCloseTo(walkOf(a) * RIDE.walk.rabbit * 10, 0);
   expect(a.state).toBe(State.Wander);
   expect(go(true)).toBeGreaterThan(1);
   expect(a.state).toBe(State.Flee);

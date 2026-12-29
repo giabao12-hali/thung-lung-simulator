@@ -1,4 +1,5 @@
-import { HUNT, MARSH, RIDE, SIZE, SPECIES, STALK, ZONES } from './config';
+import { HUNT, MARSH, RIDE, SIZE, STALK, ZONES, SPECIES } from './config';
+import { runOf, visionOf } from './genes';
 import { distance, isAdult, isHunter, landBetween, setTarget, stride, warded, type HunterAnimal, type Index } from './body';
 import { buried } from './alpine';
 import { seasonOf, dayOf } from './calendar';
@@ -62,7 +63,7 @@ export function quarryOf(w: World, a: Animal): Animal | null {
   const kinds: readonly Species[] = PREY[a.species];
   const plan = a.species === 'wolf' ? w.hunts.find((h) => h.leader === a.leader) : undefined;
   const chosen = plan && w.animals.find((b) => b.id === plan.prey);
-  const vision = SPECIES[a.species].vision * hunterSight(w);
+  const vision = visionOf(a) * hunterSight(w);
   let best: Animal | null = null;
   let score = Infinity;
   for (const p of w.animals) {
@@ -86,11 +87,18 @@ function appraise(w: World, a: Animal, p: Animal, index: Index): Reason[] {
   return p.species === 'rabbit' ? judgeRabbit(w, p, far).reasons : ['near'];
 }
 
+/**
+ * Cú vồ là sức bật chứ không phải sức chạy: con mồi nhanh hay con săn chậm hơn thường một chút cũng không làm nó hụt chắc,
+ * còn con săn nhanh thì được lợi thêm. Gen chỉ quyết định có áp sát được để vồ hay không.
+ */
+const leap = (a: HunterAnimal, p: Animal | null) =>
+  Math.max(SPECIES[a.species].run, runOf(a)) * RIDE.lunge.speed + (p ? Math.max(0, runOf(p) - SPECIES[p.species].run) : 0);
+
 /** Vồ được từ bao xa: con mồi đang chạy thì phải tới gần hơn nhiều */
 export function lungeReach(a: HunterAnimal, p: Animal) {
-  const { ticks, speed, hit } = RIDE.lunge;
-  const away = p.state === State.Flee ? SPECIES[p.species].run : 0;
-  return hit + Math.max(0, SPECIES[a.species].run * speed - away) * ticks * 0.9;
+  const { ticks, hit } = RIDE.lunge;
+  const away = p.state === State.Flee ? runOf(p) : 0;
+  return hit + Math.max(0, leap(a, p) - away) * ticks * 0.9;
 }
 
 export function quarryView(w: World, a: Animal, index: Index): Quarry | null {
@@ -140,7 +148,7 @@ function lunge(w: World, a: HunterAnimal, ride: Ride, index: Index, dead: Map<nu
   const alive = prey && !dead.has(prey.id) && !safe(w, prey) ? prey : null;
   const homing = alive && aside(a, alive) < RIDE.lunge.aim && distance(a, alive) < 4;
   const far = alive ? distance(a, alive) : Infinity;
-  const pace = SPECIES[a.species].run * RIDE.lunge.speed;
+  const pace = leap(a, alive);
   stride(w, a, homing ? Math.atan2(alive.y - a.y, alive.x - a.x) : a.heading, homing ? Math.min(pace, far) : pace);
   setTarget(a, State.Hunt, a.x, a.y, 'pounce');
   ride.lunge--;
@@ -186,7 +194,7 @@ function wade(w: World, a: Animal, ride: Ride, dead: Map<number, DeathCause>) {
     ride.deed = null;
     const land = w.terrain.toLand[tile];
     const home = land >= 0 ? Math.atan2(Math.floor(land / SIZE) + 0.5 - a.y, (land % SIZE) + 0.5 - a.x) : a.heading;
-    stride(w, a, ride.angle ?? home, SPECIES.heron.run, true);
+    stride(w, a, ride.angle ?? home, runOf(a), true);
     return setTarget(a, State.Travel, a.x, a.y, 'fly');
   }
   if (ride.deed === 'strike') {

@@ -13,6 +13,7 @@ import { CELLS } from './body';
 import { refreshBurrows, spawn, updateAnimals } from './animals';
 import { dayOf, nameIn } from './calendar';
 import { record } from './chronicle';
+import { founder, migrant } from './genes';
 import { closeBooks, noteWeather, openBooks } from './ledger';
 import { buildFold, clearYard } from './flock';
 import { Zone } from './habits';
@@ -196,7 +197,11 @@ export function upgrade(w: World): World {
   w.terrain.treeSpot ??= treeSpots(w.seed);
   w.books ??= openBooks(w);
   w.weather = { ...clearSky(), ...w.weather };
-  for (const a of w.animals) a.veer ??= 0;
+  for (const a of w.animals) {
+    a.veer ??= 0;
+    a.genes ??= founder(w, a.id);
+    a.sire ??= null;
+  }
   for (const s of w.history) s.counts = { ...NO_ONE, ...s.counts };
   w.extinct = { ...NONE_EXTINCT, ...w.extinct };
   w.deaths = Object.fromEntries(ALL_SPECIES.map((s) => [s, { ...noDeaths(), ...w.deaths[s] }])) as World['deaths'];
@@ -268,6 +273,7 @@ function migrate(w: World, species: Species, count: number) {
     const age = s.adultAge + w.rng.range(0, 6);
     const a = spawn(w, species, (from % SIZE) + 0.5, Math.floor(from / SIZE) + 0.5, age);
     a.female = k % 2 === 0;
+    a.genes = migrant(w, a);
     enroll(w, a, 'migrant');
   }
   const name = nameIn(species, w.biome).toLowerCase();

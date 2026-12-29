@@ -173,6 +173,22 @@ export const CLIMATE = {
   inForest: 0.8,
 };
 
+export const GENES = {
+  /** Gen lệch xa nhất so với mức thường của loài */
+  min: 0.7,
+  max: 1.35,
+  /** Độ khác nhau giữa các con đầu tiên, và phần đột biến ở mỗi con non */
+  founder: 0.11,
+  mutation: 0.075,
+  /** Cái giá của chân nhanh và mắt tinh: số mũ của phần sức phải tốn */
+  speedCost: 1,
+  sightCost: 0.4,
+  /** Lông dày thêm 10% thì bớt lạnh chừng này lần 10%; khi nóng thì khát và mệt thêm chừng này lần 10% */
+  warmth: 5,
+  stuffy: 1.5,
+  hotFrom: 16,
+};
+
 export const ICE = {
   every: 20,
   /** Độ dày thêm mỗi ngày cho mỗi độ âm, và tan đi cho mỗi độ dương */

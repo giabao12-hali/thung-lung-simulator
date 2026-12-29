@@ -1,3 +1,4 @@
+import type { Genes } from './genes';
 import type { Biome } from './biomes';
 import type { Books } from './ledger';
 import type { Rivers } from './rivers';
@@ -149,6 +150,9 @@ export interface Animal {
   alarmUntil: number;
   /** Đang vòng qua vật cản: dấu là bên trái hay phải, độ lớn là còn nhớ bao nhiêu tick. Nhờ nó mà không ngập ngừng giữa hai bên. */
   veer: number;
+  genes: Genes;
+  /** Gen của con đực trong lứa đang mang: nó có thể chết trước ngày sinh */
+  sire: Genes | null;
 }
 
 export interface Sample {
@@ -210,6 +214,8 @@ export interface Kin {
   forded: boolean;
   /** Lần cuối báo tin nó bị đuổi */
   warned: number;
+  /** Bản lưu cũ không có gen của những con đã chết */
+  genes?: Genes;
 }
 
 export interface Terrain extends Rivers {

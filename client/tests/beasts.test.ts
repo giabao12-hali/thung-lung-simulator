@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { RIDE, SIZE, SPECIES } from '../src/sim/config';
+import { RIDE, SIZE } from '../src/sim/config';
+import { runOf } from '../src/sim/genes';
 import { Index } from '../src/sim/body';
 import { packOf } from '../src/sim/hunters';
 import { beastOf } from '../src/sim/prowl';
@@ -59,6 +60,23 @@ it('cáo nhắm con thỏ trước mặt, tới gần mới vồ được, bắt
   }
   expect(caught).toBeGreaterThan(3);
   expect(caught).toBeLessThan(12);
+});
+
+/** Dấu báo vào tầm rồi thì vồ phải có cơ hội trúng, dù cáo chậm hay thỏ nhanh hơn thường */
+it.each([[1, 1], [0.85, 1.2], [0.75, 1.35], [1.2, 0.9]])('cáo chân %s vồ thỏ chân %s', (fox, rabbit) => {
+  let caught = 0;
+  for (let n = 0; n < 24; n++) {
+    const s = scene('fox', [['rabbit', 1.2], ['rabbit', -6], ['rabbit', -6, 1], ['rabbit', -6, 2], ['rabbit', -6, 3], ['rabbit', -6, 4]]);
+    s.w.rng.state = n * 7919 + 13;
+    s.a.genes = { speed: fox, sight: 1, coat: 1 };
+    s.rest[0].genes = { speed: rabbit, sight: 1, coat: 1 };
+    expect(chances(s.w, s.a).strike).toBe(true);
+    rideOf(s.w)!.deed = 'strike';
+    for (let k = 0; k < RIDE.lunge.ticks + 2; k++) step(s.w);
+    if (rideOf(s.w)!.last?.hit) caught++;
+  }
+  expect(caught).toBeGreaterThan(4);
+  expect(caught).toBeLessThan(24);
 });
 
 it('vồ vào chỗ trống thì chỉ mất sức bền; no rồi thì không vồ nữa', () => {
@@ -150,7 +168,7 @@ it('diệc bay qua nước sâu, buông phím giữa hồ thì tự bay vào b�
   Object.assign(ride, { angle: 0, run: true });
   const x = a.x;
   step(w);
-  expect(a.x - x).toBeCloseTo(SPECIES.heron.run, 1);
+  expect(a.x - x).toBeCloseTo(runOf(a), 1);
   expect(a.intent).toBe('fly');
   Object.assign(ride, { angle: null, run: false });
   for (let k = 0; k < 200 && ride.aloft; k++) step(w);

@@ -45,10 +45,14 @@ export function migrant(w: World, a: Animal): Genes {
   return kin.length ? inherit(w, a.id, average(kin), null) : a.genes;
 }
 
+/** Gen con sinh ra sẽ xoay quanh mức này */
+export const blend = (p: Genes, q: Genes): Genes => ({ speed: (p.speed + q.speed) / 2, sight: (p.sight + q.sight) / 2, coat: (p.coat + q.coat) / 2 });
+
 /** Trung bình của cha và mẹ, cộng một chút đột biến. Không rõ cha thì lấy theo mẹ. */
 export function inherit(w: World, id: number, mother: Genes, father: Genes | null): Genes {
   const off = dice(w, id);
-  const mix = (g: keyof Genes) => limit((mother[g] + (father ?? mother)[g]) / 2 + off(GENES.mutation));
+  const mean = blend(mother, father ?? mother);
+  const mix = (g: keyof Genes) => limit(mean[g] + off(GENES.mutation));
   return { speed: mix('speed'), sight: mix('sight'), coat: mix('coat') };
 }
 

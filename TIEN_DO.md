@@ -245,4 +245,6 @@ Xong khi: mỗi chuyện trong báo cáo đều dẫn về một cột mốc có
 - [x] **7.3** Nhìn thấy được: lông dày hay mỏng, chân dài hay ngắn hiện ra trên con vật
   - [x] Chân dài ra hay ngắn lại, thân nâng theo, bàn chân không bị nhấc khỏi mặt đất
   - [x] Lông phồng hay xẹp ở thân, cổ và đuôi, không đụng đầu, sừng và cẳng chân
-- [ ] **7.4** Chọn giống: thấy gen của bạn đời khi nhập vai, chọn con nối dõi theo gen
+- [x] **7.4** Chọn giống: thấy gen của bạn đời khi nhập vai, chọn con nối dõi theo gen
+  - [x] Bảng so gen của mình với bốn con hợp ở gần và mức của con sinh ra; bấm hoặc phím T để chọn
+  - [x] Bảng sống tiếp ghi gen từng con, xếp theo chân, mắt hoặc lông

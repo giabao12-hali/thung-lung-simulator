@@ -256,8 +256,9 @@ Sống trọn một đời:
 
 - **Lớn lên**: thỏ sau 4 ngày thì trưởng thành, cáo 9, hươu và diệc 10, sói 12.
 - **Kết đôi**: vào xuân và hè, mũi tên **Bạn đời** chỉ tới con hợp gần nhất. Đứng cạnh nó, bấm F và đợi 2 giây; bỏ đi giữa chừng thì thôi. Con cái cần trên 60% sức lực và đã nghỉ đủ 5 ngày sau lứa trước. Chỗ quá đông hoặc họ hàng gần thì không kết đôi được.
+- **Chọn giống**: bảng **Chọn bạn đời** để gen của bạn cạnh gen của tối đa bốn con hợp ở gần, kèm mức mà con sinh ra sẽ xoay quanh. Bấm vào một con hoặc phím T để chọn; mũi tên chỉ tới con đó và chỉ kết đôi với nó. Nó mang thai với con khác hoặc chết thì bảng báo để bạn chọn lại.
 - **Sinh con**: sau 1,5 ngày. Mũi tên **Con** chỉ tới đứa gần nhất. Chúng tự sống như con hoang.
-- **Chết**: thế giới dừng lại để bạn chọn sống tiếp bằng con, cháu, hoặc bạn đời đang mang con của nó. Mỗi lần nối tiếp là thêm một đời của dòng họ.
+- **Chết**: thế giới dừng lại để bạn chọn sống tiếp bằng con, cháu, hoặc bạn đời đang mang con của nó. Mỗi con có ghi gen, và xếp được theo chân nhanh, mắt tinh hay lông dày. Mỗi lần nối tiếp là thêm một đời của dòng họ.
 
 Các luật này chỉ áp dụng cho con đang nhập vai, những con khác sống như cũ. Bụi cây chỉ là hình vẽ, chưa che được.
 

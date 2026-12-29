@@ -306,6 +306,14 @@ class SimClient {
     this.post({ type: 'deed', deed });
   }
 
+  /** Chọn một bạn đời; không nói con nào thì sang con kế tiếp trong danh sách */
+  fancy(id?: number) {
+    const love = this.state.selected?.love;
+    if (!love?.partner) return;
+    const at = love.choices.findIndex((c) => c.id === love.partner!.id);
+    this.post({ type: 'fancy', id: id ?? love.choices[(at + 1) % love.choices.length].id });
+  }
+
   rename(id: number, name: string) {
     this.post({ type: 'rename', id, name });
   }

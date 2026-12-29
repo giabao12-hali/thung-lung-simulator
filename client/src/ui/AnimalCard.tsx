@@ -167,6 +167,11 @@ export function traitText(g: keyof Genes, value: number) {
   const off = Math.round((value - 1) * 100);
   return off === 0 ? 'như thường' : `${off > 0 ? TRAITS[g].more : TRAITS[g].less} ${Math.abs(off)}%`;
 }
+/** "+8", phần trăm so với mức thường của loài */
+export function traitOff(value: number) {
+  const off = Math.round((value - 1) * 100);
+  return off > 0 ? `+${off}` : off < 0 ? `−${-off}` : '0';
+}
 export const traitName = (g: keyof Genes, species: Species) => (g === 'coat' && species === 'frog' ? 'Da' : TRAITS[g].label);
 
 /** Ba gen so với mức thường của loài; vạch giữa là mức thường */

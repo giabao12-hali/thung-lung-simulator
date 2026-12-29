@@ -144,6 +144,8 @@ export function Rider({ world, id, species }: { world: WorldInfo; id: number; sp
         sim.nextView();
       } else if (e.code === 'KeyR') {
         sim.deed('call');
+      } else if (e.code === 'KeyT') {
+        sim.fancy();
       } else if (e.code === 'KeyF') {
         sim.deed('mate');
       } else if (e.code === 'Space') {

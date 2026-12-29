@@ -44,6 +44,8 @@ export type ToWorker =
   | { type: 'ride'; id: number | null }
   | { type: 'steer'; angle: number | null; run: boolean; sneak: boolean }
   | { type: 'deed'; deed: Deed }
+  /** Chọn bạn đời cho con đang nhập vai */
+  | { type: 'fancy'; id: number }
   | { type: 'rename'; id: number; name: string }
   | { type: 'love'; id: number; loved: boolean }
   | { type: 'skip'; to: SkipTo }

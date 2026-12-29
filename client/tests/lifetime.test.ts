@@ -106,3 +106,50 @@ it('con đực chết khi bạn đời còn mang thai thì dòng họ chưa dứ
   w.animals = [b];
   expect(heirsOf(w, a.id)).toMatchObject([{ id: b.id, bond: 'mate' }]);
 });
+
+it('chọn bạn đời: chỉ kết đôi với con đã chọn, con đó hết hợp thì quay về con gần nhất', () => {
+  const { w, a, b } = pair();
+  const c = { ...b, id: 90_001, x: a.x - 2.2, tx: a.x - 2.2, genes: { speed: 1.3, sight: 1, coat: 1.2 } };
+  w.animals.push(c);
+  expect(courtship(w, a)).toMatchObject({ partner: { id: b.id }, near: true, choices: [{ id: b.id }, { id: c.id, genes: c.genes }] });
+  rideOf(w)!.fancy = c.id;
+  expect(courtship(w, a).partner!.id).toBe(c.id);
+  // Con đã chọn đang ở xa thì con đứng cạnh cũng không thay được.
+  const { x } = c;
+  c.x = a.x - 5;
+  expect(courtship(w, a)).toMatchObject({ partner: { id: c.id }, near: false });
+  c.x = x;
+  rideOf(w)!.deed = 'mate';
+  run(w, RIDE.court.ticks + 25);
+  expect(a.mate).toBe(c.id);
+  expect(a.sire).toEqual(c.genes);
+  Object.assign(a, { pregnant: 0, cooldown: 0 });
+  w.animals = [a, b];
+  expect(courtship(w, a)).toMatchObject({ partner: { id: b.id }, choices: [{ id: b.id }] });
+  // Con đã chọn vẫn còn trong gia phả thì nói tên nó ra.
+  w.kin.set(c.id, { ...w.kin.get(b.id)!, id: c.id });
+  expect(courtship(w, a).lost).not.toBeNull();
+  rideOf(w)!.fancy = b.id;
+  expect(courtship(w, a).lost).toBeNull();
+});
+
+it('nhiều con để chọn thì chỉ đưa bốn con, luôn có con đang chọn, và con nối dõi kèm gen', () => {
+  const { w, a, b } = pair(false);
+  // Mỗi con một góc để không chỗ nào quá đông.
+  const spots = w.terrain.land.filter((i) => i % SIZE > 4 && !w.blocked[i]);
+  const herd = Array.from({ length: 7 }, (_, n) => {
+    const i = spots[Math.floor((n / 7) * spots.length)];
+    return { ...b, id: 90_000 + n, x: (i % SIZE) + 0.5, y: Math.floor(i / SIZE) + 0.5 };
+  });
+  w.animals.push(...herd);
+  for (const pick of herd) {
+    rideOf(w)!.fancy = pick.id;
+    const { choices, partner } = courtship(w, a);
+    expect(partner!.id).toBe(pick.id);
+    expect(choices.length).toBe(4);
+    expect(new Set(choices.map((c) => c.id)).size).toBe(4);
+    expect(choices.some((c) => c.id === pick.id)).toBe(true);
+  }
+  Object.assign(b, { pregnant: 1, mate: a.id });
+  expect(heirsOf(w, a.id)).toMatchObject([{ id: b.id, genes: b.genes }]);
+});

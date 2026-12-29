@@ -5,17 +5,19 @@ import { SEASON_NAMES, nameIn, seasonOf, yearOf } from '../sim/calendar';
 import type { Biome } from '../sim/biomes';
 import type { Chances, Courtship, Heir, Peril } from '../sim/ride';
 import type { Beast } from '../sim/prowl';
+import { ALL_GENES, blend, type Genes } from '../sim/genes';
 import { RIDE, SIZE, TICKS_PER_DAY, isRideable } from '../sim/config';
 import { ALL_SPECIES, State, type Species } from '../sim/types';
 import { narrow, sim, type UiState, type WorldInfo } from '../worker/client';
 import { ANIMAL_STRIDE } from '../worker/protocol';
-import { EATING, Gauge, REASONS, age, doing } from './AnimalCard';
+import { EATING, Gauge, REASONS, age, doing, traitName, traitOff } from './AnimalCard';
 
 const touch = matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && narrow());
 
 /** Việc do người chơi điều khiển thì gọi đúng tên, không kể như con vật tự quyết */
 const BY_HAND: Partial<Record<State, string>> = { [State.Wander]: 'Đang đi', [State.Flee]: 'Đang chạy', [State.Alert]: 'Đứng im', [State.Drink]: 'Đang uống', [State.Hide]: 'Đang nấp trong hang', [State.Mate]: 'Đang làm quen', [State.Stalk]: 'Đang rón rén', [State.Hunt]: 'Đang chạy' };
 
+const SORTS: Record<keyof Genes, string> = { speed: 'Chân nhanh', sight: 'Mắt tinh', coat: 'Lông dày' };
 const BONDS: Record<Heir['bond'], string> = { child: 'Con', grandchild: 'Cháu', mate: 'Bạn đời đang mang con của nó' };
 const wait = (days: number) => `${Math.max(0.1, days).toFixed(1).replace('.', ',')} ngày`;
 
@@ -296,6 +298,99 @@ function another(id: number, species: Species): number | null {
   return best;
 }
 
+const GeneCells = ({ genes }: { genes: Genes }) => ALL_GENES.map((g) => <td key={g}>{traitOff(genes[g])}</td>);
+
+/** Bảng gen của mình, của từng con hợp để kết đôi, và của con sẽ sinh ra */
+function Mates({ love, mine, species }: { love: Courtship; mine: Genes; species: Species }) {
+  const [open, setOpen] = useState(() => !narrow() && innerHeight > 640);
+  const { partner, choices, lost } = love;
+  if (!partner) return null;
+  return (
+    <div className={open ? 'mates open' : 'mates'}>
+      <button className="fold" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span>
+          Chọn bạn đời ({choices.length}) {!touch && choices.length > 1 && <kbd>T</kbd>}
+        </span>
+        <span aria-hidden="true">{open ? '−' : '+'}</span>
+      </button>
+      {open && (
+        <table>
+          <caption>Gen, % so với mức thường của loài</caption>
+          <thead>
+            <tr>
+              <td />
+              {ALL_GENES.map((g) => (
+                <th key={g} scope="col">
+                  {traitName(g, species)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Bạn</th>
+              <GeneCells genes={mine} />
+            </tr>
+            {choices.map((c) => (
+              <tr key={c.id} className={c.id === partner.id ? 'chosen' : 'choice'} onClick={() => sim.fancy(c.id)}>
+                <th scope="row">
+                  <button aria-pressed={c.id === partner.id}>{c.name}</button>
+                  <small>{Math.round(c.far)} bước</small>
+                </th>
+                <GeneCells genes={c.genes} />
+              </tr>
+            ))}
+            <tr className="child">
+              <th scope="row">Con sinh ra</th>
+              <GeneCells genes={blend(mine, partner.genes)} />
+            </tr>
+          </tbody>
+        </table>
+      )}
+      {lost && <p role="status">{lost} không còn hợp, hãy chọn con khác</p>}
+    </div>
+  );
+}
+
+type Order = 'age' | keyof Genes;
+const SHOWN = 5;
+
+/** Những con sống tiếp được, xếp theo thứ tự có sẵn hoặc theo một gen */
+function Heirs({ heirs, genes, species }: { heirs: Heir[]; genes: Genes | null; species: Species }) {
+  const [order, setOrder] = useState<Order>('age');
+  const sorted = order === 'age' ? heirs : [...heirs].sort((p, q) => q.genes[order] - p.genes[order]);
+  const known = (g: Genes) => ALL_GENES.map((k) => `${traitName(k, species)} ${traitOff(g[k])}%`).join(', ');
+  return (
+    <>
+      <h3>Sống tiếp bằng</h3>
+      {heirs.length > 1 && (
+        <div className="sorts" role="group" aria-label="Xếp theo">
+          <button aria-pressed={order === 'age'} onClick={() => setOrder('age')}>
+            Lớn trước
+          </button>
+          {ALL_GENES.map((g) => (
+            <button key={g} aria-pressed={order === g} onClick={() => setOrder(g)}>
+              {SORTS[g].replace('Lông', traitName('coat', species))}
+            </button>
+          ))}
+        </div>
+      )}
+      <ul className="heirs">
+        {sorted.slice(0, SHOWN).map((h, k) => (
+          <li key={h.id}>
+            <button autoFocus={k === 0} onClick={() => sim.ride(h.id, true)}>
+              <strong>{h.name}</strong> {BONDS[h.bond]}, {h.female ? 'cái' : 'đực'}, {age(h.age)}
+              <span>{known(h.genes)}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {heirs.length > SHOWN && <p className="more">Còn {heirs.length - SHOWN} con nữa, xếp theo cách khác để thấy.</p>}
+      {genes && <p className="more">Con vừa mất: {known(genes)}, so với mức thường của loài.</p>}
+    </>
+  );
+}
+
 export function RideHud({ state }: { state: UiState }) {
   const { world, selected: d, life, lives } = state;
   const [shore, setShore] = useState<Uint8Array | null>(null);
@@ -325,18 +420,7 @@ export function RideHud({ state }: { state: UiState }) {
             </ol>
           )}
           {d.heirs.length > 0 ? (
-            <>
-              <h3>Sống tiếp bằng</h3>
-              <ul className="heirs">
-                {d.heirs.map((h, k) => (
-                  <li key={h.id}>
-                    <button autoFocus={k === 0} onClick={() => sim.ride(h.id, true)}>
-                      <strong>{h.name}</strong> {BONDS[h.bond]}, {h.female ? 'cái' : 'đực'}, {age(h.age)}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </>
+            <Heirs heirs={d.heirs} genes={d.genes} species={d.species} />
           ) : (
             <p>{lives > 1 ? `Không còn con cháu nào. Dòng họ dừng lại ở đời thứ ${lives}.` : 'Nó không để lại con nào còn sống.'}</p>
           )}
@@ -393,6 +477,12 @@ export function RideHud({ state }: { state: UiState }) {
         {love && love.progress > 0 ? <Gauge label="Kết đôi" value={love.progress} /> : can && <p>{hunter && beast ? prowling(d.state, can, beast, d.species, d.energy) : hiding(d.state, can)}</p>}
         {love && <p>{family(love, d.female)}</p>}
         {love?.old && <p>Đã già, không còn sống lâu nữa</p>}
+        {love?.partner && d.genes && (
+          // Nút vừa bấm không giữ tiêu điểm, để phím cách không bấm nó lần nữa.
+          <div onClick={() => (document.activeElement as HTMLElement | null)?.blur()}>
+            <Mates love={love} mine={d.genes} species={d.species} />
+          </div>
+        )}
       </section>
       <section className="finder" aria-label="Chỉ đường">
         {d.species === 'rabbit' && <Compass label="Hang" find={() => nearest(hasHole)} />}

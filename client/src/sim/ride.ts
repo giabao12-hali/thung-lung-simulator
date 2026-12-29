@@ -3,6 +3,7 @@ import { ALARM, FOOD, MARSH, RIDE, SIZE, SPECIES, isRideable, ridePace, type Gai
 import { dayOf, seasonOf } from './calendar';
 import { distance, isAdult, isHunter, landBetween, setTarget, stride } from './body';
 import { lifeOf, nameOf } from './lineage';
+import type { Genes } from './genes';
 import { bestFood, habitOf } from './needs';
 import { drinkable } from './ice';
 import { preySight } from './water';
@@ -28,6 +29,8 @@ export interface Ride {
   jinked: number;
   /** Đã ở cạnh bạn đời bao nhiêu tick */
   court: number;
+  /** Bạn đời người chơi đã chọn; null = con hợp gần nhất */
+  fancy: number | null;
   /** Đã đứng im bao nhiêu tick */
   calm: number;
   /** Cú vồ còn bao nhiêu tick, và từ tick nào mới vồ tiếp được */
@@ -76,7 +79,7 @@ export function mount(w: World, id: number): boolean {
   const a = w.animals.find((b) => b.id === id);
   if (!a || !isRideable(a.species)) return false;
   if (isHunter(a)) a.chase = 0;
-  rides.set(w, { id, angle: null, run: false, sneak: false, calm: 0, lunge: 0, ready: 0, calling: 0, aloft: false, last: null, deed: null, wind: 1, spent: false, jinked: -Infinity, court: 0 });
+  rides.set(w, { id, angle: null, run: false, sneak: false, calm: 0, lunge: 0, ready: 0, calling: 0, aloft: false, last: null, deed: null, wind: 1, spent: false, jinked: -Infinity, court: 0, fancy: null });
   return true;
 }
 
@@ -180,12 +183,25 @@ export function threats(w: World): Threat[] {
 
 /** Vì sao chưa kết đôi được: còn non, sai mùa, yếu, đang mang thai, vừa sinh, quá đông, không có con nào hợp */
 export type Bar = 'young' | 'season' | 'weak' | 'pregnant' | 'resting' | 'crowd' | 'alone';
+/** Một con có thể làm bạn đời */
+export interface Suitor {
+  id: number;
+  name: string;
+  x: number;
+  y: number;
+  far: number;
+  genes: Genes;
+}
 export interface Courtship {
   bar: Bar | null;
   /** Số ngày còn phải chờ, khi còn non, đang mang thai hoặc vừa sinh */
   days: number;
-  /** Con hợp nhất ở gần nhất */
-  partner: { id: number; name: string; x: number; y: number } | null;
+  /** Con người chơi đã chọn, chưa chọn thì là con hợp gần nhất */
+  partner: Suitor | null;
+  /** Vài con hợp ở gần để chọn, gồm cả `partner`; xếp theo số để danh sách không nhảy lung tung khi chúng đi lại */
+  choices: Suitor[];
+  /** Tên con người chơi đã chọn mà giờ không còn hợp: đã mang thai, đã chết */
+  lost: string | null;
   /** Đã đủ gần để kết đôi */
   near: boolean;
   /** Đang làm quen tới đâu, 0..1 */
@@ -217,16 +233,32 @@ function related(w: World, a: Animal, b: Animal) {
 
 const suits = (w: World, a: Animal, b: Animal) => b.species === a.species && b.female !== a.female && barOf(b) === null && !related(w, a, b);
 
-/** Con hợp gần nhất trong tầm gọi */
+/** Con người chơi đã chọn, nếu nó vẫn còn hợp */
+function fancied(w: World, a: Animal): Animal | null {
+  const ride = rides.get(w);
+  if (ride?.id !== a.id || ride.fancy === null) return null;
+  return w.animals.find((b) => b.id === ride.fancy && suits(w, a, b)) ?? null;
+}
+
+function lostFancy(w: World, a: Animal): string | null {
+  const id = rides.get(w)?.fancy ?? null;
+  const life = id === null || fancied(w, a) ? undefined : w.kin.get(id);
+  return life ? nameOf(life) : null;
+}
+
+/** Con hợp gần nhất trong tầm gọi; đã chọn một con thì chỉ con đó */
 function suitor(w: World, a: Animal): Animal | null {
+  const only = fancied(w, a);
   let best: Animal | null = null;
   let near = RIDE.court.reach;
   for (const b of w.animals) {
     const d = distance(a, b);
-    if (d < near && suits(w, a, b) && b.state !== State.Flee && b.state !== State.Hide && landBetween(w, a, b)) [near, best] = [d, b];
+    if (d < near && (only ? b === only : suits(w, a, b)) && b.state !== State.Flee && b.state !== State.Hide && landBetween(w, a, b)) [near, best] = [d, b];
   }
   return best;
 }
+
+const MAX_CHOICES = 4;
 
 export function courtship(w: World, a: Animal): Courtship {
   const own = barOf(a) ?? (inSeason(w, a) ? null : 'season');
@@ -234,18 +266,31 @@ export function courtship(w: World, a: Animal): Courtship {
   const here = own ? null : suitor(w, a);
   let bar: Bar | null = own;
   let partner = here;
-  if (!own && here && crowded(w, a)) bar = 'crowd';
-  if (!own && (!here || bar === 'crowd')) {
-    // Chỉ đường tới con ở chỗ thưa, tới nơi thì kết đôi được ngay.
+  const choices: Animal[] = [];
+  if (!own) {
+    if (here && crowded(w, a)) bar = 'crowd';
     const all = w.animals.filter((b) => suits(w, a, b)).sort((p, q) => distance(a, p) - distance(a, q));
-    partner = all.find((b) => !crowded(w, b) && landBetween(w, a, b)) ?? all.find((b) => !crowded(w, b)) ?? null;
+    // Chỉ đường tới con ở chỗ thưa, tới nơi thì kết đôi được ngay. Con đi thẳng tới được đứng trước.
+    const apart: Animal[] = [];
+    for (const b of all) {
+      if (choices.length === MAX_CHOICES) break;
+      if (!crowded(w, b)) (landBetween(w, a, b) ? choices : apart).push(b);
+    }
+    choices.push(...apart);
+    if (!here || bar === 'crowd') partner = fancied(w, a) ?? choices[0] ?? null;
     if (!partner) bar ??= all.length ? 'crowd' : 'alone';
+    else if (!choices.slice(0, MAX_CHOICES).includes(partner)) choices.unshift(partner);
+    choices.length = Math.min(choices.length, MAX_CHOICES);
+    choices.sort((p, q) => p.id - q.id);
   }
+  const known = (b: Animal): Suitor => ({ id: b.id, name: nameOf(lifeOf(w, b)), x: b.x, y: b.y, far: distance(a, b), genes: b.genes });
   const carrier = a.female ? undefined : w.animals.find((b) => b.pregnant > 0 && b.mate === a.id);
   return {
     bar,
     days,
-    partner: partner && { id: partner.id, name: nameOf(lifeOf(w, partner)), x: partner.x, y: partner.y },
+    partner: partner && known(partner),
+    choices: choices.map(known),
+    lost: own ? null : lostFancy(w, a),
     near: here !== null && bar === null,
     progress: Math.min(1, (rides.get(w)?.court ?? 0) / RIDE.court.ticks),
     old: a.age > a.maxAge * 0.8,
@@ -274,15 +319,17 @@ export interface Heir {
   female: boolean;
   age: number;
   bond: 'child' | 'grandchild' | 'mate';
+  genes: Genes;
 }
-const MAX_HEIRS = 5;
+/** Đủ để người chơi xếp lại theo gen; bảng trên màn hình chỉ hiện vài con đầu */
+const MAX_HEIRS = 40;
 
 /** Con trước, rồi tới cháu, rồi tới bạn đời đang mang con của nó; con lớn đứng trước */
 export function heirsOf(w: World, id: number): Heir[] {
   const alive = new Map(w.animals.map((b) => [b.id, b]));
   const out: Heir[] = [];
   const add = (b: Animal | undefined, bond: Heir['bond']) => {
-    if (b && b.id !== id && !out.some((h) => h.id === b.id)) out.push({ id: b.id, name: nameOf(lifeOf(w, b)), female: b.female, age: b.age, bond });
+    if (b && b.id !== id && !out.some((h) => h.id === b.id)) out.push({ id: b.id, name: nameOf(lifeOf(w, b)), female: b.female, age: b.age, bond, genes: b.genes });
   };
   const children = w.kin.get(id)?.children ?? [];
   const older = (ids: number[]) => ids.map((i) => alive.get(i)).sort((p, q) => (q?.age ?? 0) - (p?.age ?? 0));

@@ -445,6 +445,22 @@ body:has(.guide[data-step='land']) .land-card,
 .ride .finder { top: 16px; right: 16px; padding: 8px 16px; font-size: 15px; }
 .compass { display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
 .compass i { width: 18px; text-align: center; font-style: normal; font-weight: 700; color: #ffe6a8; }
+.mates { margin-top: 6px; border-top: 1px solid var(--line); font-size: 14px; font-variant-numeric: tabular-nums; }
+.mates button { pointer-events: auto; min-height: 0; padding: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.mates .fold { display: flex; justify-content: space-between; gap: 12px; width: 100%; min-height: 36px; align-items: center; }
+.mates table { border-collapse: collapse; }
+.mates caption { text-align: left; color: var(--muted); font-size: 13px; }
+.mates table { width: 100%; }
+.mates th { text-align: left; font-weight: 400; padding: 2px 6px; white-space: nowrap; }
+.mates td, .mates thead th { text-align: right; padding: 2px 6px; min-width: 36px; }
+.mates thead th { color: var(--muted); }
+.mates .choice, .mates .chosen { pointer-events: auto; cursor: pointer; }
+.mates .choice:hover { background: rgb(243 239 226 / 0.12); }
+.mates .chosen { background: var(--ink); color: #1c251e; }
+.mates .chosen button { font-weight: 600; }
+.mates small { display: block; font-size: 12px; line-height: 1.25; opacity: 0.75; }
+.mates .child > * { border-top: 1px solid var(--line); color: #ffe6a8; }
+.ride .mates p { margin-top: 4px; color: #ffc861; }
 .ride .keys { left: 16px; bottom: 16px; padding: 8px 16px; color: var(--muted); }
 .ride .deeds { right: 16px; bottom: 16px; background: none; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 .deeds button { min-height: 44px; padding: 0 16px; background: var(--ink); color: #1c251e; font-weight: 600; border-radius: 6px; pointer-events: auto; }
@@ -455,14 +471,19 @@ body:has(.guide[data-step='land']) .land-card,
 kbd { font: inherit; font-size: 12px; padding: 1px 6px; margin-right: 4px; border: 1px solid currentColor; border-radius: 4px; opacity: 0.7; }
 .ride .stick { left: 24px; bottom: 24px; width: 128px; height: 128px; border-radius: 50%; display: grid; place-items: center; pointer-events: auto; touch-action: none; }
 .stick i { width: 52px; height: 52px; border-radius: 50%; background: rgb(243 239 226 / 0.75); }
-.ride .fallen { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 32px)); padding: 20px 24px; background: #1c251e; pointer-events: auto; }
+.ride .fallen { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 32px)); padding: 20px 24px; background: #1c251e; pointer-events: auto; max-height: calc(100vh - 32px); overflow-y: auto; }
 .fallen ol { list-style: none; padding: 10px 0 0; margin: 10px 0 0; border-top: 1px solid var(--line); display: grid; gap: 4px; }
 .fallen li span { color: var(--muted); margin-right: 4px; }
 .fallen .actions { margin: 16px 0 0; }
 .fallen h3 { font-size: 15px; font-weight: 600; margin: 14px 0 6px; }
 .fallen .heirs { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
-.heirs button { width: 100%; min-height: 44px; padding: 8px 14px; text-align: left; background: rgb(243 239 226 / 0.1); color: var(--ink); border-radius: 6px; }
+.heirs button { width: 100%; min-height: 44px; padding: 8px 14px; text-align: left; white-space: normal; background: rgb(243 239 226 / 0.1); color: var(--ink); border-radius: 6px; }
 .heirs strong { display: block; }
+.heirs span { display: block; font-size: 13px; opacity: 0.8; }
+.sorts { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.sorts button { min-height: 36px; padding: 0 10px; background: rgb(243 239 226 / 0.1); color: var(--ink); border-radius: 6px; }
+.sorts button[aria-pressed='true'] { background: var(--ink); color: #1c251e; }
+.fallen .more { margin-top: 8px; font-size: 13px; color: var(--muted); }
 .heirs button:hover, .heirs button:focus-visible { background: var(--ink); color: #1c251e; }
 .hud .born { left: 50%; top: 64px; transform: translateX(-50%); padding: 8px 16px; font-weight: 600; white-space: nowrap; }
 .born:empty { display: none; }
@@ -475,8 +496,11 @@ kbd { font: inherit; font-size: 12px; padding: 1px 6px; margin-right: 4px; borde
   .ride .keys { display: none; }
   .hud .born { top: auto; bottom: 172px; }
   .hud .seeing { bottom: 228px; }
-  .ride .fallen { max-height: calc(100vh - 32px); overflow-y: auto; }
   .ride .finder { top: 8px; right: 8px; padding: 8px 12px; font-size: 14px; }
+  .mates .fold { min-height: 44px; }
+  /* Mở ra thì trải ngang dưới đáy, che cần điều khiển trong lúc chọn. */
+  .mates.open { position: fixed; z-index: 2; left: 8px; right: 8px; bottom: 8px; margin: 0; padding: 4px 14px 12px; border: 0; border-radius: 6px; background: #1c251e; }
+  .mates .choice button, .mates .chosen button { min-height: 24px; }
   .hud > .menubar { top: 8px; left: 8px; }
   .hud > .sidebar { width: min(356px, 100vw); bottom: 104px; }
   .hud > .left, .hud.menu > .left { top: 72px; left: 8px; max-height: calc(100vh - 190px); }

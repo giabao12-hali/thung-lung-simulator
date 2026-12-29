@@ -395,6 +395,11 @@ self.onmessage = ({ data }: MessageEvent<ToWorker>) => {
     const ride = rideOf(world);
     // Bấm lại việc đang làm thì thôi.
     if (ride) ride.deed = ride.deed === data.deed ? null : data.deed;
+  } else if (data.type === 'fancy') {
+    const ride = rideOf(world);
+    if (ride && ride.fancy !== data.id) Object.assign(ride, { fancy: data.id, court: 0 });
+    // Đang tạm dừng cũng phải thấy ngay con vừa chọn.
+    if (ride && watched) sendDetail(world, watched, null);
   } else if (data.type === 'rename' || data.type === 'love') {
     if (data.type === 'rename') rename(world, data.id, data.name);
     else setLoved(world, data.id, data.loved);

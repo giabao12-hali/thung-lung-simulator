@@ -9,6 +9,8 @@ Tiến độ và các giai đoạn tiếp theo: [TIEN_DO.md](TIEN_DO.md)
 
 Một thế giới gồm bốn bản đồ chạy cùng lúc: thung lũng rừng, thảo nguyên, đầm lầy và núi tuyết. Bấm **Toàn cảnh** để xem cả bốn và chọn nơi muốn vào.
 
+Lần đầu mở game có hướng dẫn tám bước, người chơi tự làm từng việc rồi mới sang bước sau. Xem lại bằng nút **Cách chơi** ở góc trên bên trái. Các bước nằm ở `STEPS` trong `client/src/ui/Guide.tsx`.
+
 ## Chạy
 
 Cần Node 22 trở lên.

@@ -52,8 +52,10 @@ h1 { font-size: 13px; font-weight: 400; color: var(--muted); }
 
 .region { flex: none; width: 340px; padding: 10px 12px; pointer-events: auto; }
 .left > .region.small { width: 276px; background: rgb(24 32 25 / 0.95); z-index: 1; }
-.to-region { pointer-events: auto; min-height: 28px; padding: 0 6px; margin: 2px 0 0 -6px; color: var(--muted); }
-.to-region u { text-underline-offset: 3px; }
+.to-side { display: flex; gap: 4px; margin: 2px 0 0 -6px; }
+.to-side button { pointer-events: auto; min-height: 28px; padding: 0 6px; color: var(--muted); }
+.to-side button[aria-expanded='true'] { color: var(--ink); font-weight: 600; }
+.to-side u { text-underline-offset: 3px; }
 .region .map { position: relative; border-radius: 4px; overflow: hidden; }
 .region svg { display: block; width: 100%; }
 .region p { margin-top: 8px; font-size: 12px; color: var(--muted); }
@@ -260,6 +262,47 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .credits p { margin: 6px 0; }
 .credits a { color: var(--ink); }
 
+/* Hướng dẫn: thẻ nằm giữa, phía trên thanh nút; nút cần bấm thì sáng viền. */
+.hud > .guide { left: 50%; bottom: 76px; transform: translateX(-50%); width: 400px; padding: 14px 18px 12px; background: #1c251e; pointer-events: auto; z-index: 3; }
+.hud > .guide.welcome { bottom: auto; top: 50%; transform: translate(-50%, -50%); width: 460px; padding: 24px 28px 20px; }
+.guide h2 { font-size: 18px; font-weight: 600; }
+.guide.welcome h2 { font-size: 24px; line-height: 1.25; margin-bottom: 8px; }
+.guide.welcome p { font-size: 15px; }
+.hud > .guide[data-step='land'] { top: 16px; bottom: auto; }
+/* Bớt bảng trong lúc học để người mới khỏi rối. */
+.hud:has(.learning) .zones, .hud:has(.learning) > .chronicle { display: none; }
+.guide .actions:empty { display: none; }
+.guide .count button { min-height: 24px; padding: 0 6px; margin-right: -6px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.guide .count { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.guide .no { color: #ffb494; margin-top: 6px; }
+.guide ul { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 4px; font-weight: 600; }
+.guide li { display: flex; align-items: center; gap: 8px; }
+.guide li i { flex: none; width: 18px; height: 18px; display: grid; place-items: center; border: 1.5px solid #ffe6a8; border-radius: 50%; font-size: 12px; font-style: normal; color: #182019; }
+.guide li.done { color: var(--muted); font-weight: 400; }
+.guide li.done i { background: #a9e3c9; border-color: #a9e3c9; }
+.guide .actions { flex-wrap: wrap; margin: 12px 0 0; }
+.guide .actions button:not(.go) { color: var(--muted); }
+.go { background: var(--ink); color: #1c251e; font-weight: 600; }
+.go:hover { background: #fff; }
+body:has(.guide[data-step='land']) .land-card,
+.hud:has(.guide[data-step='speed']) .speeds,
+.hud:has(.guide[data-step='census']) .census,
+.hud:has(.guide[data-step='card']) .animal,
+.hud:has(.guide[data-step='powers']) nav .spirit,
+.hud:has(.guide[data-step='cast']):not(:has(.powers)) nav .spirit,
+.hud:has(.guide[data-step='cast']):not(:has(.aim)) .powers li:nth-child(2) .power { outline: 2px solid #ffe6a8; outline-offset: 2px; border-radius: 6px; animation: beckon 1.4s ease-in-out infinite; }
+@keyframes beckon { 50% { outline-color: rgb(255 230 168 / 0.25); } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+
+.howto { width: 340px; padding: 12px 16px 14px; pointer-events: auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgb(243 239 226 / 0.35) transparent; }
+.left > .howto { background: rgb(24 32 25 / 0.95); z-index: 1; }
+.howto h2 { font-size: 18px; font-weight: 600; }
+.howto h3 { font-size: 14px; font-weight: 600; margin: 10px 0 2px; }
+.howto dl > div { display: grid; grid-template-columns: 118px 1fr; gap: 8px; padding: 2px 0; }
+.howto dt { color: var(--muted); }
+.howto dd { margin: 0; }
+.howto .go { margin-top: 12px; }
+
 @media (max-width: 760px) {
   .hud > .left { top: 8px; left: 8px; }
   header { max-width: 210px; padding: 8px 12px; }
@@ -302,4 +345,16 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .hud:has(.debug, .powers) > .left { max-height: calc(62vh - 124px); }
   .hud:has(.powers) > .notices { bottom: calc(38vh + 112px); }
   .hud:has(.aim) > .notices button:not(.aim button) { display: none; }
+  .howto { width: calc(100vw - 16px); }
+  .hud > .guide:not([data-step='land']) { bottom: 104px; }
+  .hud > .guide[data-step='land'] { top: 84px; }
+  .hud > .guide { width: calc(100vw - 16px); padding: 10px 14px 8px; }
+  .hud > .guide.welcome { bottom: auto; width: calc(100vw - 32px); padding: 20px; }
+  .guide .actions { margin-top: 6px; }
+  .hud:has(.guide) > .notices, .hud:has(.guide) > .chronicle, .hud:has(.guide) .zones { display: none; }
+  .hud:has(.guide) > .left { max-height: calc(100vh - 340px); }
+  .hud:has(.guide):has(.powers) > .guide { bottom: calc(38vh + 112px); }
+  /* Đã chọn phép thì cất bảng đi cho thấy bản đồ mà bấm. */
+  .hud:has(.guide):has(.aim) > .powers { display: none; }
+  .hud:has(.guide):has(.powers):has(.aim) > .guide { bottom: 104px; }
 }

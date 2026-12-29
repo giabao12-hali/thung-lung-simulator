@@ -6,6 +6,7 @@ import { ALL_SPECIES, type Sample, type Species } from '../sim/types';
 import { sim, type UiState } from '../worker/client';
 import { AnimalCard } from './AnimalCard';
 import { DebugPanel } from './DebugPanel';
+import { Guide, HowTo, guideSeen } from './Guide';
 import { LovedList } from './LifePanel';
 import { AimHint, PowerPanel } from './PowerPanel';
 import { RegionMap } from './RegionMap';
@@ -59,7 +60,15 @@ export function Hud({ state }: { state: UiState }) {
   const time = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:00`;
   const last = state.history.at(-1);
   const { overview, world } = state;
-  const [region, setRegion] = useState(false);
+  const [side, setSide] = useState<'region' | 'howto' | null>(null);
+  const [guiding, setGuiding] = useState(() => !guideSeen());
+  // Thẻ con vật và các bảng này dùng chung một chỗ: cái nào mở sau thì hiện.
+  const region = side === 'region' && !state.selected;
+  const howto = side === 'howto' && !state.selected;
+  const show = (panel: 'region' | 'howto', open: boolean) => {
+    if (open) sim.select(null);
+    setSide(open ? panel : null);
+  };
   const [wholeStory, setWholeStory] = useState(false);
   const life = state.life?.id === state.selected?.id ? state.life : null;
 
@@ -76,20 +85,33 @@ export function Hud({ state }: { state: UiState }) {
           </p>
           {!overview && world && <SkyPanel state={state} season={seasonOf(day)} />}
           {world && (
-            <button className="to-region" aria-expanded={region} onClick={() => setRegion(!region)}>
-              <u>{region ? 'Ẩn bản đồ vùng' : 'Bản đồ vùng'}</u>
-            </button>
+            <div className="to-side">
+              <button aria-expanded={region} onClick={() => show('region', !region)}>
+                <u>Bản đồ vùng</u>
+              </button>
+              <button aria-expanded={howto} onClick={() => show('howto', !howto)}>
+                <u>Cách chơi</u>
+              </button>
+            </div>
           )}
         </header>
 
-        {region && world && !state.selected && <RegionMap state={state} small={overview} />}
+        {howto && (
+          <HowTo
+            onReplay={() => {
+              setSide(null);
+              setGuiding(true);
+            }}
+          />
+        )}
+        {region && world && <RegionMap state={state} small={overview} />}
 
         {state.selected ? (
           <AnimalCard detail={state.selected} biome={world!.biome} life={life} following={state.following} />
         ) : (
           <>
             {state.loved.length > 0 && <LovedList loved={state.loved} />}
-            {state.showZones && !region && world && !overview && <ZonePanel world={world} season={seasonOf(day)} />}
+            {state.showZones && !side && world && !overview && <ZonePanel world={world} season={seasonOf(day)} />}
           </>
         )}
       </div>
@@ -156,6 +178,8 @@ export function Hud({ state }: { state: UiState }) {
           ))}
         </ol>
       </section>}
+
+      {guiding && world && <Guide state={state} onClose={() => setGuiding(false)} />}
 
       <nav>
         <div className="speeds" role="group" aria-label="Tốc độ thời gian">

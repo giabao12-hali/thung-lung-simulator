@@ -77,6 +77,8 @@ export interface UiState {
   calling: Species | null;
   /** Vì sao lần vừa rồi không dùng được */
   refused: string | null;
+  /** Số lần đã dùng quyền năng từ lúc mở trang */
+  casts: number;
   /** Bảng Debug */
   debug: boolean;
   activities: Partial<Record<Activity, number>>;
@@ -109,7 +111,7 @@ class SimClient {
     /** Chỗ camera đang bay tới */
     goTo: null as { x: number; y: number } | null,
   };
-  private state: UiState = { world: null, lands: [], pulse: [], overview: false, clock: 0, history: [], chronicle: [], speed: 1, selected: null, life: null, loved: [], news: [], following: false, showZones: true, hunt: 0, quarry: null, sky: 'clear', weather: CALM, burning: false, valleys: [], valley: '', saving: 'ok', showValleys: false, spirit: 0, spiritPerDay: 0, showPowers: false, aiming: null, calling: null, refused: null, debug: false, activities: {}, missing: null };
+  private state: UiState = { world: null, lands: [], pulse: [], overview: false, clock: 0, history: [], chronicle: [], speed: 1, selected: null, life: null, loved: [], news: [], following: false, showZones: true, hunt: 0, quarry: null, sky: 'clear', weather: CALM, burning: false, valleys: [], valley: '', saving: 'ok', showValleys: false, spirit: 0, spiritPerDay: 0, showPowers: false, aiming: null, calling: null, refused: null, casts: 0, debug: false, activities: {}, missing: null };
   private selectedId: number | null = null;
   /** Con cần chọn ngay khi bản đồ của nó mở ra */
   private waiting: number | null = null;
@@ -331,7 +333,7 @@ class SimClient {
       this.set({ news: [...this.state.news, ...fresh].slice(-MAX_NEWS) });
       for (const n of fresh) setTimeout(() => this.dismiss(n.key), NEWS_MS);
     } else if (msg.type === 'cast') {
-      this.set({ refused: msg.refused, ...(!msg.refused && { aiming: null }) });
+      this.set({ refused: msg.refused, ...(!msg.refused && { aiming: null, casts: this.state.casts + 1 }) });
       if (msg.refused) return;
       live.casts = [...live.casts.slice(-5), { power: msg.power, x: msg.x, y: msg.y, at: performance.now() }];
       // Mở thẻ của nó để thấy đúng con nào vừa được chữa.

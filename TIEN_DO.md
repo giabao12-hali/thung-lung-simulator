@@ -140,6 +140,7 @@ Bên trong từng bản đồ:
 - [x] Mặt nước: sóng theo gió, dòng chảy ở cửa sông, soi bóng núi và cây, sóng bạc đầu khi bão
 - [x] Vòng nước: mưa và tuyết tan dồn về sông, sông dâng trễ rồi đổ vào hồ; sương mù lúc gần sáng
 - [x] Áp suất và bản đồ vùng: bốn bản đồ chung một vùng, bão đi từ nơi này sang nơi khác, có dự báo
+- [x] Hướng dẫn cho người mới: tám bước tự làm ngay trong game, và bảng Cách chơi để xem lại
 - [x] Sửa lỗi con vật kẹt sau đống cỏ khô trong sân lán, khiến cả đàn cừu có thể chết đói
 - [ ] Bóng mềm hơn ở gốc cây, thêm vân cho đất và vách núi
 

@@ -1,13 +1,14 @@
 import { FOOD, RIDE, SIZE, SPECIES } from './config';
 import { dayOf, seasonOf } from './calendar';
-import { distance, isHunter, setTarget, stride } from './body';
+import { distance, isAdult, isHunter, landBetween, setTarget, stride } from './body';
+import { lifeOf, nameOf } from './lineage';
 import { bestFood, habitOf } from './needs';
 import { drinkable } from './ice';
 import { preySight } from './water';
 import { tileAt } from './terrain';
 import { State, type Animal, type Food, type Species, type World } from './types';
 
-export type Deed = 'eat' | 'drink' | 'hide';
+export type Deed = 'eat' | 'drink' | 'hide' | 'mate';
 
 /** Người chơi đang nhập vai con nào và đang bảo nó làm gì */
 export interface Ride {
@@ -21,6 +22,8 @@ export interface Ride {
   spent: boolean;
   /** Tick vừa rẽ gắt gần nhất */
   jinked: number;
+  /** Đã ở cạnh bạn đời bao nhiêu tick */
+  court: number;
 }
 
 /** 1 = có thú săn ở gần, 2 = đang rình hoặc chờ mình, 3 = đang rượt mình */
@@ -53,7 +56,7 @@ export const rideOf = (w: World) => rides.get(w);
 export function mount(w: World, id: number): boolean {
   const a = w.animals.find((b) => b.id === id);
   if (!a || a.species !== 'rabbit') return false;
-  rides.set(w, { id, angle: null, run: false, deed: null, wind: 1, spent: false, jinked: -Infinity });
+  rides.set(w, { id, angle: null, run: false, deed: null, wind: 1, spent: false, jinked: -Infinity, court: 0 });
   return true;
 }
 
@@ -134,6 +137,120 @@ export function threats(w: World): Threat[] {
   return out.sort((p, q) => q.peril - p.peril || distance(me, p) - distance(me, q)).slice(0, 4);
 }
 
+/** Vì sao chưa kết đôi được: còn non, sai mùa, yếu, đang mang thai, vừa sinh, quá đông, không có con nào hợp */
+export type Bar = 'young' | 'season' | 'weak' | 'pregnant' | 'resting' | 'crowd' | 'alone';
+export interface Courtship {
+  bar: Bar | null;
+  /** Số ngày còn phải chờ, khi còn non, đang mang thai hoặc vừa sinh */
+  days: number;
+  /** Con hợp nhất ở gần nhất */
+  partner: { id: number; name: string; x: number; y: number } | null;
+  /** Đã đủ gần để kết đôi */
+  near: boolean;
+  /** Đang làm quen tới đâu, 0..1 */
+  progress: number;
+  old: boolean;
+  /** Con cái đang mang con của mình, nếu mình là con đực */
+  expecting: string | null;
+}
+
+/** Những điều của riêng con cái: khỏe, không mang thai, đã nghỉ đủ sau lứa trước */
+const barOf = (a: Animal): Bar | null => (!isAdult(a) ? 'young' : !a.female ? null : a.pregnant > 0 ? 'pregnant' : a.cooldown > 0 ? 'resting' : a.energy < RIDE.fertile ? 'weak' : null);
+
+const inSeason = (w: World, a: Animal) => SPECIES[a.species].breedSeasons[seasonOf(dayOf(w.tick))];
+
+function crowded(w: World, a: Animal) {
+  const { crowdRadius, crowdLimit, adultAge } = SPECIES[a.species];
+  let n = 0;
+  for (const b of w.animals) if (b.species === a.species && b.age >= adultAge && distance(a, b) < crowdRadius) n++;
+  return n > crowdLimit;
+}
+
+/** Cha mẹ, con cái, anh chị em */
+function related(w: World, a: Animal, b: Animal) {
+  const [k, o] = [w.kin.get(a.id), w.kin.get(b.id)];
+  if (!k || !o) return false;
+  const share = (p: number, q: number) => p > 0 && p === q;
+  return k.mother === o.id || k.father === o.id || o.mother === k.id || o.father === k.id || share(k.mother, o.mother) || share(k.father, o.father);
+}
+
+const suits = (w: World, a: Animal, b: Animal) => b.species === a.species && b.female !== a.female && barOf(b) === null && !related(w, a, b);
+
+/** Con hợp gần nhất trong tầm gọi */
+function suitor(w: World, a: Animal): Animal | null {
+  let best: Animal | null = null;
+  let near = RIDE.court.reach;
+  for (const b of w.animals) {
+    const d = distance(a, b);
+    if (d < near && suits(w, a, b) && b.state !== State.Flee && b.state !== State.Hide && landBetween(w, a, b)) [near, best] = [d, b];
+  }
+  return best;
+}
+
+export function courtship(w: World, a: Animal): Courtship {
+  const own = barOf(a) ?? (inSeason(w, a) ? null : 'season');
+  const days = own === 'young' ? SPECIES[a.species].adultAge - a.age : own === 'pregnant' ? a.pregnant : own === 'resting' ? a.cooldown : 0;
+  const here = own ? null : suitor(w, a);
+  let bar: Bar | null = own;
+  let partner = here;
+  if (!own && here && crowded(w, a)) bar = 'crowd';
+  if (!own && (!here || bar === 'crowd')) {
+    // Chỉ đường tới con ở chỗ thưa, tới nơi thì kết đôi được ngay.
+    const all = w.animals.filter((b) => suits(w, a, b)).sort((p, q) => distance(a, p) - distance(a, q));
+    partner = all.find((b) => !crowded(w, b) && landBetween(w, a, b)) ?? all.find((b) => !crowded(w, b)) ?? null;
+    if (!partner) bar ??= all.length ? 'crowd' : 'alone';
+  }
+  const carrier = a.female ? undefined : w.animals.find((b) => b.pregnant > 0 && b.mate === a.id);
+  return {
+    bar,
+    days,
+    partner: partner && { id: partner.id, name: nameOf(lifeOf(w, partner)), x: partner.x, y: partner.y },
+    near: here !== null && bar === null,
+    progress: Math.min(1, (rides.get(w)?.court ?? 0) / RIDE.court.ticks),
+    old: a.age > a.maxAge * 0.8,
+    expecting: carrier ? nameOf(lifeOf(w, carrier)) : null,
+  };
+}
+
+/** Một tick làm quen. Trả về false nếu không còn con nào chịu ở lại. */
+function woo(w: World, a: Animal, ride: Ride): boolean {
+  const b = barOf(a) === null && inSeason(w, a) ? suitor(w, a) : null;
+  if (!b || crowded(w, a)) return false;
+  setTarget(a, State.Mate, a.x, a.y);
+  setTarget(b, State.Mate, a.x, a.y);
+  if (distance(a, b) > RIDE.court.close || ++ride.court < RIDE.court.ticks) return true;
+  const [mother, father] = a.female ? [a, b] : [b, a];
+  mother.pregnant = SPECIES[mother.species].gestation;
+  mother.mate = father.id;
+  return false;
+}
+
+/** Những con có thể sống tiếp thay con vừa chết */
+export interface Heir {
+  id: number;
+  name: string;
+  female: boolean;
+  age: number;
+  bond: 'child' | 'grandchild' | 'mate';
+}
+const MAX_HEIRS = 5;
+
+/** Con trước, rồi tới cháu, rồi tới bạn đời đang mang con của nó; con lớn đứng trước */
+export function heirsOf(w: World, id: number): Heir[] {
+  const alive = new Map(w.animals.map((b) => [b.id, b]));
+  const out: Heir[] = [];
+  const add = (b: Animal | undefined, bond: Heir['bond']) => {
+    if (b && b.id !== id && !out.some((h) => h.id === b.id)) out.push({ id: b.id, name: nameOf(lifeOf(w, b)), female: b.female, age: b.age, bond });
+  };
+  const children = w.kin.get(id)?.children ?? [];
+  const older = (ids: number[]) => ids.map((i) => alive.get(i)).sort((p, q) => (q?.age ?? 0) - (p?.age ?? 0));
+  for (const b of older(children)) add(b, 'child');
+  for (const b of older(children.flatMap((c) => w.kin.get(c)?.children ?? []))) add(b, 'grandchild');
+  const mates = w.animals.filter((b) => b.pregnant > 0 && b.mate === id);
+  for (const b of mates) add(b, 'mate');
+  return out.slice(0, MAX_HEIRS);
+}
+
 export function chances(w: World, a: Animal): Chances {
   const tile = tileAt(a.x, a.y);
   const season = seasonOf(dayOf(w.tick));
@@ -159,6 +276,7 @@ function breathe(ride: Ride, change: number) {
 /** Thay cho phần con vật tự nghĩ và tự đi trong một tick. Ăn và uống vẫn do luật chung lo. */
 export function steer(w: World, a: Animal, ride: Ride) {
   const s = SPECIES[a.species];
+  if (ride.angle !== null || ride.deed !== 'mate') ride.court = 0;
   if (ride.angle !== null) {
     ride.deed = null;
     const run = ride.run && !ride.spent;
@@ -170,6 +288,7 @@ export function steer(w: World, a: Animal, ride: Ride) {
     return;
   }
   breathe(ride, RIDE.wind.still);
+  if (ride.deed === 'mate' && woo(w, a, ride)) return;
   const can = chances(w, a);
   const spot = ride.deed === 'hide' ? hole(w, a) : ride.deed === 'drink' ? brink(w, a) : -1;
   if (spot >= 0 && spot !== tileAt(a.x, a.y)) {

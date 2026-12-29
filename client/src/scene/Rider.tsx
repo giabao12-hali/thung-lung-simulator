@@ -105,6 +105,8 @@ export function Rider({ world, id }: { world: WorldInfo; id: number }) {
         sim.deed('eat');
       } else if (e.code === 'KeyQ') {
         sim.deed('drink');
+      } else if (e.code === 'KeyF') {
+        sim.deed('mate');
       } else if (e.code === 'Space') {
         e.preventDefault();
         sim.deed('hide');

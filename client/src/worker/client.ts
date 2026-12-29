@@ -69,6 +69,8 @@ export interface UiState {
   news: News[];
   /** Con đang nhập vai; giữ nguyên cả khi nó vừa chết, cho tới lúc người chơi thoát ra */
   riding: number | null;
+  /** Đã sống tới đời thứ mấy của dòng họ */
+  lives: number;
   /** Camera có đang bám theo con vật đó không */
   following: boolean;
   /** Có hiện ranh giới và bảng vùng sống không */
@@ -139,7 +141,7 @@ class SimClient {
     /** Hướng người chơi đang giữ khi nhập vai, bước dài bao nhiêu, và lúc đổi gần nhất */
     steering: { angle: null as number | null, run: false, pace: 0, at: 0 },
   };
-  private state: UiState = { world: null, lands: [], pulse: [], overview: false, clock: 0, history: [], chronicle: [], speed: 1, selected: null, life: null, loved: [], news: [], riding: null, following: false, showZones: true, menu: menuWasOpen(), hunt: 0, quarry: null, sky: 'clear', weather: CALM, burning: false, valleys: [], valley: '', saving: 'ok', showValleys: false, showStats: false, stats: null, spirit: 0, spiritPerDay: 0, showPowers: false, aiming: null, calling: null, refused: null, casts: 0, debug: false, activities: {}, missing: null };
+  private state: UiState = { world: null, lands: [], pulse: [], overview: false, clock: 0, history: [], chronicle: [], speed: 1, selected: null, life: null, loved: [], news: [], riding: null, lives: 1, following: false, showZones: true, menu: menuWasOpen(), hunt: 0, quarry: null, sky: 'clear', weather: CALM, burning: false, valleys: [], valley: '', saving: 'ok', showValleys: false, showStats: false, stats: null, spirit: 0, spiritPerDay: 0, showPowers: false, aiming: null, calling: null, refused: null, casts: 0, debug: false, activities: {}, missing: null };
   private selectedId: number | null = null;
   /** Con cần chọn ngay khi bản đồ của nó mở ra */
   private waiting: number | null = null;
@@ -254,8 +256,8 @@ class SimClient {
     else this.set({ following: true });
   }
 
-  /** Nhập vai một con vật, null = trở lại nhìn từ trên cao */
-  ride(id: number | null) {
+  /** Nhập vai một con vật, null = trở lại nhìn từ trên cao. `heir`: sống tiếp bằng con cháu của con vừa chết */
+  ride(id: number | null, heir = false) {
     const { riding, selected } = this.state;
     if (id === null && riding === null) return;
     this.live.steering = { angle: null, run: false, pace: 0, at: 0 };
@@ -263,7 +265,7 @@ class SimClient {
       if (riding === null) this.speedBefore = this.state.speed;
       this.select(id);
       this.setSpeed(1);
-      this.set({ riding: id, following: false, aiming: null, showPowers: false, showValleys: false });
+      this.set({ riding: id, lives: heir ? this.state.lives + 1 : 1, following: false, aiming: null, showPowers: false, showValleys: false });
       if (this.state.showStats) this.toggleStats();
       if (this.state.debug) this.toggleDebug();
     } else {
@@ -421,6 +423,8 @@ class SimClient {
       // Bỏ qua tin đến muộn của con vật đã bỏ chọn.
       if (msg.detail.id !== this.selectedId) return;
       this.set({ selected: msg.detail, ...(msg.detail.died && { following: false }) });
+      // Dừng lại để người chơi thong thả chọn con sống tiếp, không thì chúng có thể chết trong lúc đó.
+      if (msg.detail.died && this.state.riding === msg.detail.id) this.setSpeed(0);
     } else if (msg.type === 'valleys') {
       this.set({ valleys: msg.valleys, valley: msg.current, saving: msg.saving });
     } else if (msg.type === 'exported') {

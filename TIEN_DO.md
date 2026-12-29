@@ -214,7 +214,10 @@ Xong khi: mỗi chuyện trong báo cáo đều dẫn về một cột mốc có
   - [x] Tiếng động và chỗ nấp quyết định thú săn nhận ra từ bao xa
   - [x] Mũi tên chỉ hướng thú săn, ba mức: ở gần, đang rình, đang đuổi
   - [x] Rẽ gấp để né cú vồ, nằm im trong cỏ cao để nó mất dấu
-- [ ] **6.3** Trọn một đời: tìm bạn đời, sinh con, chết, sống tiếp bằng con mình
+- [x] **6.3** Trọn một đời: tìm bạn đời, sinh con, chết, sống tiếp bằng con mình
+  - [x] Mũi tên chỉ bạn đời và con; nói rõ vì sao chưa kết đôi được
+  - [x] Chết thì thế giới dừng, chọn con, cháu hoặc bạn đời đang mang thai để sống tiếp
+  - [x] Đếm đời thứ mấy của dòng họ
 - [ ] **6.4** Các loài khác: cáo và sói đi săn, hươu theo đàn, diệc bay
 - [ ] **6.5** Góc nhìn từ mắt, mỗi loài thấy một kiểu
 

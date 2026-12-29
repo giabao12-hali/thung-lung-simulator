@@ -12,7 +12,7 @@ import { leap } from '../sim/alpine';
 import { mudAt } from '../sim/marsh';
 import { cast, spiritPerDay } from '../sim/powers';
 import { spawn } from '../sim/animals';
-import { chances, dismount, mount, rideOf, threats } from '../sim/ride';
+import { chances, courtship, dismount, heirsOf, mount, rideOf, threats } from '../sim/ride';
 import { ALL_SPECIES, State, type Animal, type DeathCause, type World } from '../sim/types';
 import { ALL_BIOMES, residents, type Biome } from '../sim/biomes';
 import { findEvents } from '../sim/events';
@@ -117,9 +117,10 @@ function sendDetail(w: World, a: Animal, died: DeathCause | null) {
   const target = prey ? { id: prey.id, species: prey.species, reasons: a.reasons } : null;
   const mates = species === 'wolf' ? packOf(w, a.leader).filter((b) => b !== a).map((b) => b.id) : [];
   const adult = age >= SPECIES[species].adultAge;
+  const ridden = rideOf(w)?.id === id;
   send({
     type: 'detail',
-    detail: { id, species, female, age, adult, energy, water, pregnant: a.pregnant > 0, offspring, state, reserve, food, zone, mired: a.species !== 'frog' && a.species !== 'heron' && mudAt(w, a) > 0.35, intent, target, mates, leads: a.leader === id, can: !died && rideOf(w)?.id === id ? chances(w, a) : null, died },
+    detail: { id, species, female, age, adult, energy, water, pregnant: a.pregnant > 0, offspring, state, reserve, food, zone, mired: a.species !== 'frog' && a.species !== 'heron' && mudAt(w, a) > 0.35, intent, target, mates, leads: a.leader === id, can: !died && ridden ? chances(w, a) : null, love: !died && ridden ? courtship(w, a) : null, heirs: died && ridden ? heirsOf(w, id) : [], died },
   });
 }
 
@@ -137,7 +138,7 @@ function sendMemory(w: World, id: number) {
     type: 'detail',
     detail: {
       id, species: k.species, female: k.female, age, adult: age >= SPECIES[k.species].adultAge, energy: 0, water: 0, pregnant: false,
-      offspring: k.children.length, state: State.Rest, reserve: 0, food: null, zone: k.zone, mired: false, intent: null, target: null, mates: [], leads: false, can: null, died: k.cause,
+      offspring: k.children.length, state: State.Rest, reserve: 0, food: null, zone: k.zone, mired: false, intent: null, target: null, mates: [], leads: false, can: null, love: null, heirs: [], died: k.cause,
     },
   });
 }

@@ -647,6 +647,10 @@ export const RIDE = {
   dodge: 0.45,
   /** Nghe được thú săn từ bao xa, khi đứng yên, khi đi và khi chạy */
   hear: { still: 13, walk: 9, run: 6 },
+  /** Kết đôi: gọi được bạn đời từ bao xa, phải ở sát nhau tới mức nào, và trong bao nhiêu tick */
+  court: { reach: 2.5, close: 1.2, ticks: 20 },
+  /** Con cái phải khỏe tới mức này mới mang thai được, như thỏ hoang */
+  fertile: 0.6,
   /** Con đang rình thì đi rón rén, chỉ nghe được ở chừng này phần quãng trên */
   sneak: 0.6,
 };

@@ -6,7 +6,7 @@ import type { Row } from '../sim/ledger';
 import type { Life, Relative } from '../sim/lineage';
 import type { Activity, SkipTo } from '../sim/activities';
 import type { Aim } from '../sim/powers';
-import type { Chances, Deed, Threat } from '../sim/ride';
+import type { Chances, Courtship, Deed, Heir, Threat } from '../sim/ride';
 import type { Power } from '../sim/powerlist';
 import type { ChronicleEntry, DeathCause, FireCause, Food, Intent, Miracle, Reason, Sample, Sky, Species, State, Weather } from '../sim/types';
 
@@ -87,6 +87,10 @@ export interface AnimalDetail {
   leads: boolean;
   /** Đang được nhập vai thì có thể làm gì ở chỗ này */
   can: Chances | null;
+  /** Đang được nhập vai thì chuyện kết đôi tới đâu */
+  love: Courtship | null;
+  /** Vừa chết khi đang được nhập vai: những con có thể sống tiếp thay nó */
+  heirs: Heir[];
   /** Có giá trị khi con vật vừa chết */
   died: DeathCause | null;
 }

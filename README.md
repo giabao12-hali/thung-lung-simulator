@@ -196,6 +196,7 @@ Chọn một con thỏ rồi bấm **Nhập vai** để tự điều khiển nó
 |---|---|
 | WASD hoặc mũi tên | Đi theo hướng camera |
 | Shift | Chạy, tốn sức bền |
+| F | Kết đôi, khi có bạn đời hợp ở cạnh |
 | E, Q, phím cách | Ăn, uống, chui vào hang (chỉ khi ở đúng chỗ) |
 | Kéo chuột, lăn chuột | Nhìn quanh, gần hoặc xa |
 | Esc | Thôi nhập vai |
@@ -208,6 +209,13 @@ Khi bị săn:
 - **Lộ mình**: thú săn nhận ra bạn từ xa hay gần. Chạy ồn nhất, đứng im kín nhất. Cỏ cao che thêm khi đứng im hoặc đi, không che khi chạy; ăn hết cỏ thì mất chỗ nấp.
 - **Mũi tên quanh con thỏ**: trắng là có thú săn ở gần, vàng là nó đang rình bạn, đỏ là đang đuổi. Đứng yên nghe được xa hơn; mưa và sương làm nghe kém đi.
 - **Cách thoát**: chạy về hang, rẽ gấp lúc nó sắp vồ, hoặc nằm im trong cỏ cao từ khi nó còn ở xa để nó mất dấu.
+
+Sống trọn một đời:
+
+- **Lớn lên**: thỏ non sau 4 ngày thì trưởng thành.
+- **Kết đôi**: vào xuân và hè, mũi tên **Bạn đời** chỉ tới con hợp gần nhất. Đứng cạnh nó, bấm F và đợi 2 giây; bỏ đi giữa chừng thì thôi. Con cái cần trên 60% sức lực và đã nghỉ đủ 5 ngày sau lứa trước. Chỗ quá đông hoặc họ hàng gần thì không kết đôi được.
+- **Sinh con**: sau 1,5 ngày. Mũi tên **Con** chỉ tới đứa gần nhất. Chúng tự sống như thỏ hoang.
+- **Chết**: thế giới dừng lại để bạn chọn sống tiếp bằng con, cháu, hoặc bạn đời đang mang con của nó. Mỗi lần nối tiếp là thêm một đời của dòng họ.
 
 Các luật này chỉ áp dụng cho con đang nhập vai, những con khác sống như cũ. Bụi cây chỉ là hình vẽ, chưa che được.
 

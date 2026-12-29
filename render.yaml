@@ -1,0 +1,19 @@
+# Máy chủ API trên Render. Địa chỉ database điền trong trang Render, không ghi vào đây.
+services:
+  - type: web
+    name: thung-lung-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: ./server
+    healthCheckPath: /health
+    # Chỉ dựng lại khi phần máy chủ đổi, sửa game thì không
+    buildFilter:
+      paths:
+        - server/**
+      ignoredPaths:
+        - server/Tests/**
+    envVars:
+      - key: DATABASE_URL
+        sync: false

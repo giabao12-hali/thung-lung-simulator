@@ -1,0 +1,20 @@
+name: Test may chu
+
+on:
+  push:
+    paths: [server/**, .github/workflows/api.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: server/global.json
+      - run: dotnet test Tests
+        working-directory: server

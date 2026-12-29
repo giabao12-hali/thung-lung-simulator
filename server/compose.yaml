@@ -1,0 +1,10 @@
+# PostgreSQL để chạy thử trên máy, chỉ nghe ở 127.0.0.1. Cổng 5433 để không đụng PostgreSQL có sẵn.
+name: thung-lung
+services:
+  db:
+    image: postgres:18-alpine
+    environment: { POSTGRES_USER: valley, POSTGRES_PASSWORD: valley, POSTGRES_DB: valley }
+    ports: ["127.0.0.1:5433:5432"]
+    volumes: ["db:/var/lib/postgresql"]
+volumes:
+  db:

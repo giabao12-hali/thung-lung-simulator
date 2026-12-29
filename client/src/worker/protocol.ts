@@ -6,6 +6,7 @@ import type { Row } from '../sim/ledger';
 import type { Life, Relative } from '../sim/lineage';
 import type { Activity, SkipTo } from '../sim/activities';
 import type { Aim } from '../sim/powers';
+import type { Chances, Deed } from '../sim/ride';
 import type { Power } from '../sim/powerlist';
 import type { ChronicleEntry, DeathCause, FireCause, Food, Intent, Miracle, Reason, Sample, Sky, Species, State, Weather } from '../sim/types';
 
@@ -37,6 +38,10 @@ export type ToWorker =
   /** Tìm con kế tiếp sau `after` đang làm việc này, hoặc bắt việc này xảy ra */
   | { type: 'activity'; activity: Activity; force: boolean; after: number }
   /** Tên trống = lấy lại tên có sẵn */
+  /** Nhập vai một con vật, null = thôi */
+  | { type: 'ride'; id: number | null }
+  | { type: 'steer'; angle: number | null; run: boolean }
+  | { type: 'deed'; deed: Deed }
   | { type: 'rename'; id: number; name: string }
   | { type: 'love'; id: number; loved: boolean }
   | { type: 'skip'; to: SkipTo }
@@ -80,6 +85,8 @@ export interface AnimalDetail {
   mates: number[];
   /** Sói đang dẫn bầy */
   leads: boolean;
+  /** Đang được nhập vai thì có thể làm gì ở chỗ này */
+  can: Chances | null;
   /** Có giá trị khi con vật vừa chết */
   died: DeathCause | null;
 }

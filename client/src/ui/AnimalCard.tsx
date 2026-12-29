@@ -112,7 +112,7 @@ const REASONS: Record<Reason, string> = {
   offcliff: 'ở xa vách đá',
   stark: 'lộ màu lông',
 };
-const EATING: Record<Food, string> = {
+export const EATING: Record<Food, string> = {
   grass: 'Đang gặm cỏ',
   sapling: 'Đang ăn cây non',
   fruit: 'Đang ăn quả rụng',
@@ -136,13 +136,13 @@ const DIED: Record<DeathCause, string> = {
   meteor: 'Đã chết vì sao băng',
 };
 
-function age(days: number) {
+export function age(days: number) {
   if (days < 1) return 'mới sinh';
   if (days < DAYS_PER_YEAR) return `${Math.floor(days)} ngày tuổi`;
   return `${(days / DAYS_PER_YEAR).toFixed(1).replace('.', ',')} năm tuổi`;
 }
 
-function Gauge({ label, value }: { label: string; value: number }) {
+export function Gauge({ label, value }: { label: string; value: number }) {
   const v = Math.round(Math.min(1, Math.max(0, value)) * 100);
   return (
     <div className={v < 25 && (label === 'Sức lực' || label === 'Nước') ? 'gauge low' : 'gauge'}>
@@ -155,7 +155,7 @@ function Gauge({ label, value }: { label: string; value: number }) {
   );
 }
 
-function doing(d: AnimalDetail) {
+export function doing(d: AnimalDetail) {
   if (d.died) return DIED[d.died];
   if (d.intent) return PLANS[d.intent];
   return d.state === State.Eat && d.food ? EATING[d.food] : DOING[d.state];
@@ -193,6 +193,11 @@ export function AnimalCard({ detail: d, biome, life, following }: { detail: Anim
         {!d.died && (
           <button aria-pressed={following} onClick={() => sim.setFollowing(!following)}>
             {following ? 'Đang dõi theo' : 'Dõi theo'}
+          </button>
+        )}
+        {!d.died && d.species === 'rabbit' && (
+          <button className="go" onClick={() => sim.ride(d.id)}>
+            Nhập vai
           </button>
         )}
         {life && (

@@ -188,6 +188,22 @@ Mặt nước đọc gió, mưa, mây và băng từ mô phỏng, nhưng chỉ l
 
 Mầm mọc quanh cây lớn hoặc trên tro sau cháy, và cần khoảng một năm rưỡi trong game để trưởng thành. Cây lớn nhanh vào xuân và hạ, chậm lại vào thu, ngừng hẳn vào đông; đất khô hoặc cằn thì chậm hơn. Hươu có thể ăn trụi cây non, còn cây già thì đổ và nhường chỗ cho cỏ. Tốc độ lớn nằm ở `treeGrowth` và `treeSeason` trong `VEG` (`config.ts`).
 
+## Nhập vai
+
+Chọn một con thỏ rồi bấm **Nhập vai** để tự điều khiển nó, camera đi thấp sau lưng. Thế giới vẫn chạy như thường: cáo và sói coi nó như mọi con thỏ khác.
+
+| Phím | Việc |
+|---|---|
+| WASD hoặc mũi tên | Đi theo hướng camera |
+| Shift | Chạy, tốn sức hơn |
+| E, Q, phím cách | Ăn, uống, chui vào hang (chỉ khi ở đúng chỗ) |
+| Kéo chuột, lăn chuột | Nhìn quanh, gần hoặc xa |
+| Esc | Thôi nhập vai |
+
+Trên điện thoại có cần điều khiển và nút bấm; đẩy cần hết cỡ thì chạy. Lúc nhập vai tốc độ luôn là 1×. Việc nhập vai không ghi vào bản lưu.
+
+Luật nằm ở `client/src/sim/ride.ts`, số liệu ở `RIDE` trong `config.ts`, camera và phím ở `client/src/scene/Rider.tsx`, bảng trên màn hình ở `client/src/ui/RideHud.tsx`.
+
 ## Linh Khí và quyền năng
 
 Nút **Linh Khí** mở bảng quyền năng. Chọn một cái rồi bấm vào chỗ muốn dùng trên bản đồ; Esc hoặc **Thôi** để bỏ.

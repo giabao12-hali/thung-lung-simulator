@@ -57,7 +57,7 @@ export function Zones({ world }: { world: WorldInfo }) {
   }, [texture]);
 
   useFrame(({ camera, size }, dt) => {
-    const goal = sim.getState().showZones ? 1 : 0;
+    const goal = sim.getState().showZones && sim.getState().riding === null ? 1 : 0;
     shared.uZoneMix.value += (goal - shared.uZoneMix.value) * (1 - Math.exp(-dt * 6));
   
     labels.forEach((i, z) => {

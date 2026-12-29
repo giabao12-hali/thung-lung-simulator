@@ -14,6 +14,7 @@ import { Details } from './Details';
 import { Plants } from './Plants';
 import { Powers } from './Powers';
 import { Reflection } from './Reflection';
+import { Rider } from './Rider';
 import { RiverWater } from './RiverWater';
 import { Selection } from './Selection';
 import { Shadows } from './Shadows';
@@ -54,7 +55,7 @@ function MakeRoom() {
   const shift = useRef(0);
   const applied = useRef('');
   useFrame(({ camera, size }, dt) => {
-    const want = sim.getState().menu && !narrow() ? MENU_WIDTH / 2 : 0;
+    const want = sim.getState().menu && sim.getState().riding === null && !narrow() ? MENU_WIDTH / 2 : 0;
     shift.current += (want - shift.current) * (1 - Math.exp(-dt * 12));
     if (Math.abs(want - shift.current) < 0.5) shift.current = want;
     const key = `${shift.current} ${size.width} ${size.height}`;
@@ -67,7 +68,7 @@ function MakeRoom() {
   return null;
 }
 
-export function Valley({ world, overview }: { world: WorldInfo; overview: boolean }) {
+export function Valley({ world, overview, riding }: { world: WorldInfo; overview: boolean; riding: number | null }) {
   return (
     <Canvas flat dpr={[1, 1.5]} camera={{ position: [0, 74, 98], fov: 36, near: 1, far: 400 }}>
       <MakeRoom />
@@ -89,12 +90,13 @@ export function Valley({ world, overview }: { world: WorldInfo; overview: boolea
             <Weather world={world} />
             <Powers world={world} />
           </group>
+          {riding !== null && <Rider key={riding} world={world} id={riding} />}
           <Shadows />
           <Reflection />
         </>
       )}
       <ResetView of={overview ? null : world} />
-      <MapControls makeDefault minDistance={9} maxDistance={150} maxPolarAngle={1.35} dampingFactor={0.08} zoomSpeed={1.6} />
+      <MapControls makeDefault enabled={riding === null} minDistance={riding === null ? 9 : 0} maxDistance={150} maxPolarAngle={1.35} dampingFactor={0.08} zoomSpeed={1.6} />
     </Canvas>
   );
 }

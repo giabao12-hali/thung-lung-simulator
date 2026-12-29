@@ -178,5 +178,23 @@ export function move(w: World, a: Animal, speed: number) {
   }
 }
 
+/** Lệch bao nhiêu để trượt dọc theo vật cản khi người chơi giữ một hướng */
+const SLIDES = [0, 0.35, -0.35, 0.75, -0.75, 1.2, -1.2];
+
+/** Bước một bước theo hướng người chơi giữ: vướng thì trượt sang bên, không tự tìm đường vòng. */
+export function stride(w: World, a: Animal, angle: number, speed: number) {
+  const step = speed * footing(w, a) * (a.age < 2 ? 0.8 : 1);
+  for (const slide of SLIDES) {
+    const x = a.x + Math.cos(angle + slide) * step;
+    const y = a.y + Math.sin(angle + slide) * step;
+    if (x < 1 || y < 1 || x > SIZE - 1 || y > SIZE - 1 || shut(w, a, tileAt(x, y)) || bumps(w, a, x, y)) continue;
+    a.x = x;
+    a.y = y;
+    break;
+  }
+  const off = angle - a.heading;
+  a.heading += Math.min(MAX_TURN, Math.max(-MAX_TURN, Math.atan2(Math.sin(off), Math.cos(off))));
+}
+
 /** Các con vật không đứng chồng lên nhau. */
 export const jostle = (w: World) => spreadOut(w, (a, x, y) => shut(w, a, tileAt(x, y)));

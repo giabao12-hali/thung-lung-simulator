@@ -61,6 +61,7 @@ export function Selection() {
       }
     };
     const onUp = (e: PointerEvent) => {
+      if (sim.getState().riding !== null) down = null;
       if (down?.button === 0 && e.isPrimary && !moved(e)) {
         const r = el.getBoundingClientRect();
         const [x, y] = [e.clientX - r.left, e.clientY - r.top];
@@ -75,7 +76,7 @@ export function Selection() {
       down = null;
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
+      if (e.key !== 'Escape' || sim.getState().riding !== null) return;
       if (sim.getState().aiming) sim.aim(null);
       else sim.select(null);
     };
@@ -92,12 +93,13 @@ export function Selection() {
   }, [gl, camera]);
 
   useFrame((_, dt) => {
-    const { selected, following } = sim.getState();
+    const { selected, following, riding } = sim.getState();
     const mesh = ring.current;
     if (!mesh) return;
     mesh.visible = false;
     for (const m of marks.current) if (m) m.visible = false;
     shared.uFocus.value.w = 0;
+    if (riding !== null) return;
     const { goTo } = sim.live;
     if (goTo && controls) {
       const ease = 1 - Math.exp(-dt * 4);

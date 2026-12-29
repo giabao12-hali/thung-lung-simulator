@@ -12,6 +12,7 @@ import { catchInsects, decideBuffalo, decideFrog, decideHeron, strike, updateMar
 import { inYard } from './obstacles';
 import { eat } from './needs';
 import { updatePowers } from './powers';
+import { rideOf, steer } from './ride';
 import { flowField, tileAt } from './terrain';
 import { State, type Animal, type DeathCause, type Species, type World } from './types';
 
@@ -79,6 +80,7 @@ export function updateAnimals(w: World) {
 
   // Con mới sinh được nối vào cuối mảng và chỉ bắt đầu sống từ tick sau.
   const count = w.animals.length;
+  const ride = rideOf(w);
   for (let n = 0; n < count; n++) {
     const a = w.animals[n];
     if (dead.has(a.id)) continue;
@@ -113,7 +115,8 @@ export function updateAnimals(w: World) {
       if (a.pregnant <= 0) giveBirth(w, a);
     }
 
-    if ((w.tick + a.id) % DECIDE_INTERVAL === 0) {
+    if (ride?.id === a.id) steer(w, a, ride);
+    else if ((w.tick + a.id) % DECIDE_INTERVAL === 0) {
       if (a.species === 'sheep') decideSheep(w, a, index, season, light);
       else if (a.species === 'dog') decideDog(w, a, index, season, light);
       else if (a.species === 'frog') decideFrog(w, a, index, season, light);

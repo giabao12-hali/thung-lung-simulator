@@ -3,6 +3,7 @@ import { Valley } from './scene/Valley';
 import { LandCards } from './ui/LandCards';
 import { ZoneLabels } from './ui/ZoneLabels';
 import { Hud } from './ui/Hud';
+import { RideHud } from './ui/RideHud';
 import { sim } from './worker/client';
 
 const DEFAULT_SEED = 42;
@@ -21,10 +22,11 @@ export function App() {
   if (!state.world) return <p className="loading">Đang đánh thức các vùng đất…</p>;
   return (
     <>
-      <Valley world={state.world} overview={state.overview} />
+      <Valley world={state.world} overview={state.overview} riding={state.riding} />
       {state.overview && <LandCards state={state} />}
-      {state.showZones && !state.overview && <ZoneLabels biome={state.world.biome} />}
+      {state.showZones && !state.overview && state.riding === null && <ZoneLabels biome={state.world.biome} />}
       <Hud state={state} />
+      {state.riding !== null && <RideHud key={state.riding} state={state} />}
     </>
   );
 }

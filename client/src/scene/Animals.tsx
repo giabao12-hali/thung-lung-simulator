@@ -9,6 +9,7 @@ import { SHADOW_LAYER, shared } from './atmosphere';
 import { coatOf } from '../sim/calendar';
 import { SIZE, TICKS_PER_DAY } from '../sim/config';
 import { groundY, riverY } from './ground';
+import { pose, predict } from './Rider';
 import { animalFragment, animalVertex } from './shaders';
 
 interface Look {
@@ -37,6 +38,7 @@ const LOOKS: Record<Creature, Look> = {
 void loadCreatures();
 /** Cách camera xa hơn chừng này thì vẽ bản rút gọn */
 const FAR = 32;
+const LENS = 2.4;
 const LOOK_AT = CREATURES.map((c) => LOOKS[c]);
 const STAG = CREATURES.indexOf('stag');
 const STORK = CREATURES.indexOf('stork');
@@ -98,6 +100,7 @@ export function Animals({ world }: { world: WorldInfo }) {
     const count = parts.map(() => 0);
     const half = SIZE / 2;
     drawn.count = 0;
+    const { riding } = sim.getState();
     frame++;
     const pace = dt * sim.motionRate();
     const day = sim.live.tick / TICKS_PER_DAY;
@@ -119,6 +122,10 @@ export function Animals({ world }: { world: WorldInfo }) {
         heading = previous[p + 4] + turn * t;
         x = px + (x - px) * t;
         z = pz + (z - pz) * t;
+        if (id === riding) {
+          const led = predict(current[o + 2], current[o + 3], current[o + 4], current[o + 2] - px, current[o + 3] - pz, dt);
+          [x, z, heading] = [led.x, led.z, led.heading];
+        }
       }
       const running = state === State.Flee || state === State.Hunt || state === State.Guard;
       const low = state === State.Stalk;
@@ -144,12 +151,15 @@ export function Animals({ world }: { world: WorldInfo }) {
       // Hươu đực có gạc và diệc đang bay dùng model riêng.
       const shape = kind === DEER && current[o + 7] ? STAG : aloft > 0.06 ? STORK : kind;
       const away = Math.hypot(x - half - camera.position.x, y - camera.position.y, z - half - camera.position.z);
+      // Đứng sát ống kính lúc đang nhập vai thì che hết màn hình, nên không vẽ.
+      if (riding !== null && id !== riding && away < LENS) continue;
       const part = away > FAR ? shape + CREATURES.length : shape;
       const mesh = meshes.current[part];
       const at = count[part];
       if (!mesh || at >= LOOK_AT[shape].max) continue;
       count[part]++;
       drawn.data.set([id, x, y, z], drawn.count++ * 4);
+      if (id === riding) pose.y = y;
 
       const { clips, now, old, coat } = parts[part];
       coat.array[at] = world.biome === 'snow' && (kind === RABBIT || kind === FOX) ? 1 + coatOf(id, day) : 0;

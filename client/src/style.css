@@ -172,6 +172,7 @@ h1 { font-size: 13px; font-weight: 400; color: var(--muted); }
 .gauge i { display: block; height: 100%; background: var(--ink); }
 .gauge.low i { background: #ff8a5c; }
 .actions { display: flex; gap: 4px; margin: 10px 0 0 -4px; }
+.animal .actions { flex-wrap: wrap; }
 
 .debug, .powers { top: 16px; right: 16px; width: 330px; max-height: calc(100vh - 100px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgb(243 239 226 / 0.35) transparent; padding: 10px 8px 10px 16px; pointer-events: auto; }
 .debug h2 { font-size: 13px; font-weight: 400; color: var(--muted); margin-top: 8px; }
@@ -404,8 +405,31 @@ body:has(.guide[data-step='land']) .land-card,
 .howto dd { margin: 0; }
 .howto .go { margin-top: 12px; }
 
+.hud[hidden] { display: none; }
+/* Nhập vai: bảng nhỏ ở góc, chừa trọn phần giữa cho đường chạy. */
+.ride .rider { top: 16px; left: 16px; width: 250px; padding: 10px 16px 12px; }
+.ride h2 { font-size: 18px; font-weight: 600; }
+.ride .rider p { color: var(--muted); }
+.ride .rider .doing { color: var(--ink); margin-top: 6px; }
+.ride .finder { top: 16px; right: 16px; padding: 8px 16px; font-size: 15px; }
+.compass { display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.compass i { width: 18px; text-align: center; font-style: normal; font-weight: 700; color: #ffe6a8; }
+.ride .keys { left: 16px; bottom: 16px; padding: 8px 16px; color: var(--muted); }
+.ride .deeds { right: 16px; bottom: 16px; background: none; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.deeds button { min-height: 44px; padding: 0 16px; background: var(--ink); color: #1c251e; font-weight: 600; border-radius: 6px; pointer-events: auto; }
+.deeds .leave { background: var(--panel); color: var(--ink); font-weight: 400; }
+kbd { font: inherit; font-size: 12px; padding: 1px 6px; margin-right: 4px; border: 1px solid currentColor; border-radius: 4px; opacity: 0.7; }
+.ride .stick { left: 24px; bottom: 24px; width: 128px; height: 128px; border-radius: 50%; display: grid; place-items: center; pointer-events: auto; touch-action: none; }
+.stick i { width: 52px; height: 52px; border-radius: 50%; background: rgb(243 239 226 / 0.75); }
+.ride .fallen { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 32px)); padding: 20px 24px; background: #1c251e; pointer-events: auto; }
+.fallen ol { list-style: none; padding: 10px 0 0; margin: 10px 0 0; border-top: 1px solid var(--line); display: grid; gap: 4px; }
+.fallen li span { color: var(--muted); margin-right: 4px; }
+.fallen .actions { margin: 16px 0 0; }
+
 @media (max-width: 1240px) { .hud > .sidebar { bottom: 76px; border-radius: 0 0 6px 0; } }
 @media (max-width: 760px) {
+  .ride .rider { top: 8px; left: 8px; width: 190px; padding: 8px 12px; }
+  .ride .finder { top: 8px; right: 8px; padding: 8px 12px; font-size: 14px; }
   .hud > .menubar { top: 8px; left: 8px; }
   .hud > .sidebar { width: min(356px, 100vw); bottom: 104px; }
   .hud > .left, .hud.menu > .left { top: 72px; left: 8px; max-height: calc(100vh - 190px); }

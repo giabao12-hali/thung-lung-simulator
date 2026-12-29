@@ -202,6 +202,18 @@ Xong khi: chạy kịch bản không làm đổi thế giới đang chơi, và "
 
 Xong khi: mỗi chuyện trong báo cáo đều dẫn về một cột mốc có thật.
 
+## V6: Nhập vai
+
+- [x] **6.1** Nhập vai thỏ: camera sau lưng, đi, chạy, ăn, uống, chui hang, thoát ra lúc nào cũng được
+  - [x] Mũi tên chỉ hang và nước gần nhất
+  - [x] Cây và cỏ che trước con thỏ thì trong đi hoặc rạp xuống
+  - [x] Màn hình khi chết, nhập vai tiếp con khác
+  - [x] Cần điều khiển và nút bấm trên điện thoại
+- [ ] **6.2** Cảm giác bị săn: sức bền, tiếng động, cảnh báo hướng nguy hiểm, bụi cỏ để nấp
+- [ ] **6.3** Trọn một đời: tìm bạn đời, sinh con, chết, sống tiếp bằng con mình
+- [ ] **6.4** Các loài khác: cáo và sói đi săn, hươu theo đàn, diệc bay
+- [ ] **6.5** Góc nhìn từ mắt, mỗi loài thấy một kiểu
+
 ## Các giai đoạn sau (đề xuất, chưa chốt)
 
-- **V6** Di truyền: tốc độ, tầm nhìn, độ dày lông tiến hóa qua các đời
+- **V7** Di truyền: tốc độ, tầm nhìn, độ dày lông tiến hóa qua các đời

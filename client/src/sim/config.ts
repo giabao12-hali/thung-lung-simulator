@@ -616,6 +616,16 @@ export const GRAZE = {
   saplingEnergy: 0.12,
 };
 
+/** Nhập vai một con vật */
+export const RIDE = {
+  /** Đi thường nhanh hơn lúc nó tự đi loanh quanh, để người chơi khỏi sốt ruột */
+  walk: 1.6,
+  /** Miệng hang hay mép nước trong tầm này thì tự bước nốt tới nơi */
+  reach: 1.5,
+  /** Ăn uống tới mức này thì coi như no */
+  full: 0.99,
+};
+
 export const HUNT = {
   fox: {
     prey: 'rabbit',

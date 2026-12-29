@@ -47,7 +47,7 @@ export function Hud({ state }: { state: UiState }) {
   const life = state.life?.id === state.selected?.id ? state.life : null;
 
   return (
-    <div className={state.menu ? 'hud menu' : 'hud'}>
+    <div className={state.menu ? 'hud menu' : 'hud'} hidden={state.riding !== null}>
       {state.menu ? (
         <Sidebar state={state} side={region ? 'region' : howto ? 'howto' : null} onSide={(p) => show(p, p === 'region' ? !region : !howto)} onClose={() => sim.setMenu(false)} />
       ) : (

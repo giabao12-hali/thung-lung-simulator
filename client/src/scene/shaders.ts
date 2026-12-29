@@ -476,6 +476,19 @@ export const riverFragment = /* glsl */ `
   }
 `;
 
+/** Lúc nhập vai: cỏ và hoa nằm giữa camera và con vật thì rạp xuống, để lúc nào cũng thấy nó */
+const PARTING = /* glsl */ `
+  uniform vec4 uFocus;
+  uniform vec2 uFocusDir;
+  uniform float uParting;
+  float standing(vec2 at) {
+    vec2 off = at - uFocus.xz;
+    float near = length(off - uFocusDir * clamp(dot(off, uFocusDir), 0.0, 6.0));
+    // Sát con vật thì cỏ còn thấp, về phía ống kính thì rạp hẳn.
+    return 1.0 - uParting * mix(0.7, 1.0, smoothstep(1.0, 2.5, dot(off, uFocusDir))) * smoothstep(1.4, 0.6, near);
+  }
+`;
+
 export const grassVertex = /* glsl */ `
   attribute vec3 aOffset;
   attribute vec3 aRandom;
@@ -490,11 +503,12 @@ export const grassVertex = /* glsl */ `
   varying float vTip;
   varying float vTint;
   varying vec3 vPos;
+  ${PARTING}
   void main() {
     vec4 field = texture2D(uFields, aOffset.xz / uSize);
     float grow = smoothstep(0.12 + aRandom.y * 0.3, 0.75, field.r) * (1.0 - smoothstep(0.35, 0.8, field.g));
     // Cỏ quanh gốc thấp hơn, để thấy được mầm cây.
-    float height = grow * (0.45 + aRandom.y * 0.4) * uBlade * (1.0 - 0.6 * smoothstep(0.015, 0.05, field.g));
+    float height = grow * (0.45 + aRandom.y * 0.4) * uBlade * (1.0 - 0.6 * smoothstep(0.015, 0.05, field.g)) * standing(aOffset.xz);
     float a = aRandom.x * 6.2831;
     vec3 p = vec3(position.x * cos(a) * uBroad, position.y * height, position.x * sin(a) * uBroad);
     p.xz *= step(0.05, grow);
@@ -594,6 +608,7 @@ export const treeFragment = /* glsl */ `
   uniform float uEvergreen;
   uniform vec4 uFocus;
   uniform vec2 uFocusDir;
+  uniform float uFocusWide;
   uniform float uTime;
   varying float vChar;
   varying float vFire;
@@ -612,7 +627,7 @@ export const treeFragment = /* glsl */ `
     vec3 n = normalize(vNormal);
     // Đục lưới những cây nằm giữa camera và con vật đang chọn.
     vec2 off = vPos.xz - uFocus.xz;
-    float near = length(off - uFocusDir * clamp(dot(off, uFocusDir), 0.0, 6.0));
+    float near = length(off - uFocusDir * clamp(dot(off, uFocusDir), 0.0, 6.0)) / uFocusWide;
     float hidden = uFocus.w * smoothstep(3.2, 1.8, near) * 0.85;
     if (hidden > fract(dot(floor(gl_FragCoord.xy), vec2(0.754877, 0.569840)))) discard;
 
@@ -660,6 +675,7 @@ export const detailVertex = /* glsl */ `
   varying vec3 vPos;
   varying float vTint;
   varying float vRise;
+  ${PARTING}
   void main() {
     vec4 field = texture2D(uFields, aTile.xy);
     vec4 scar = texture2D(uScars, aTile.xy);
@@ -673,6 +689,7 @@ export const detailVertex = /* glsl */ `
     size *= mix(place * (uSway > 0.0 || uInShade > 0.5 ? 1.0 - gone : 1.0), 1.0, uFree);
     // Bụi rụng bớt lá vào mùa đông.
     if (aLook.z > 0.5) size *= 0.62 + 0.38 * uFoliage;
+    if (uSway > 0.0 || aLook.z > 0.5) size *= standing(aPlace.xz);
     float c = cos(aTile.z), s = sin(aTile.z);
     vec3 p = position * size * aPlace.w;
     p.xz = mat2(c, -s, s, c) * p.xz;

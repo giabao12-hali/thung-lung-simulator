@@ -39,6 +39,10 @@ export const shared = {
   uFocus: { value: new THREE.Vector4() },
   /** Hướng từ con vật về phía camera, trên mặt đất */
   uFocusDir: { value: new THREE.Vector2(0, 1) },
+  /** Độ rộng khoảng cây bị đục, 1 = nhìn từ trên cao */
+  uFocusWide: { value: 1 },
+  /** 1 = đang nhập vai, cỏ che trước con vật rạp xuống */
+  uParting: { value: 0 },
   uZones: { value: null as THREE.Texture | null },
   uZoneMix: { value: 0 },
   uShadowMap: { value: null as THREE.Texture | null },

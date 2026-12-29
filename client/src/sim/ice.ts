@@ -14,7 +14,7 @@ const shoreIce = (w: World, tile: number) => {
   return thin;
 };
 /** Chỗ cạn nước chảy xiết nên không bao giờ đóng băng. */
-const drinkable = (w: World, tile: number) =>
+export const drinkable = (w: World, tile: number) =>
   (w.terrain.river[tile] > 0 && !w.terrain.water[tile]) || (w.terrain.shoreDist[tile] === 0 && shoreIce(w, tile) < ICE.open);
 
 /** Mạch nước ngầm ấm: vài chỗ ven bờ không bao giờ đóng băng, cách xa nhau. */

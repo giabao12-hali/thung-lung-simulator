@@ -12,6 +12,7 @@ import { leap } from '../sim/alpine';
 import { mudAt } from '../sim/marsh';
 import { cast, spiritPerDay } from '../sim/powers';
 import { spawn } from '../sim/animals';
+import { chances, dismount, mount, rideOf } from '../sim/ride';
 import { ALL_SPECIES, State, type Animal, type DeathCause, type World } from '../sim/types';
 import { ALL_BIOMES, residents, type Biome } from '../sim/biomes';
 import { findEvents } from '../sim/events';
@@ -118,7 +119,7 @@ function sendDetail(w: World, a: Animal, died: DeathCause | null) {
   const adult = age >= SPECIES[species].adultAge;
   send({
     type: 'detail',
-    detail: { id, species, female, age, adult, energy, water, pregnant: a.pregnant > 0, offspring, state, reserve, food, zone, mired: a.species !== 'frog' && a.species !== 'heron' && mudAt(w, a) > 0.35, intent, target, mates, leads: a.leader === id, died },
+    detail: { id, species, female, age, adult, energy, water, pregnant: a.pregnant > 0, offspring, state, reserve, food, zone, mired: a.species !== 'frog' && a.species !== 'heron' && mudAt(w, a) > 0.35, intent, target, mates, leads: a.leader === id, can: !died && rideOf(w)?.id === id ? chances(w, a) : null, died },
   });
 }
 
@@ -136,7 +137,7 @@ function sendMemory(w: World, id: number) {
     type: 'detail',
     detail: {
       id, species: k.species, female: k.female, age, adult: age >= SPECIES[k.species].adultAge, energy: 0, water: 0, pregnant: false,
-      offspring: k.children.length, state: State.Rest, reserve: 0, food: null, zone: k.zone, mired: false, intent: null, target: null, mates: [], leads: false, died: k.cause,
+      offspring: k.children.length, state: State.Rest, reserve: 0, food: null, zone: k.zone, mired: false, intent: null, target: null, mates: [], leads: false, can: null, died: k.cause,
     },
   });
 }
@@ -233,6 +234,7 @@ async function resume(seed: number) {
 }
 
 function show(w: World, fresh = false) {
+  for (const land of lands) dismount(land);
   world = w;
   watched = null;
   const { seed } = w;
@@ -255,6 +257,7 @@ function advance(w: World, steps: number) {
     if (watched && died) {
       sendDetail(w, watched, died);
       sendLife(w, watched.id);
+      if (rideOf(w)?.id === watched.id) dismount(w);
       watched = null;
     }
   }
@@ -375,7 +378,17 @@ self.onmessage = ({ data }: MessageEvent<ToWorker>) => {
     show(lands.find((w) => w.biome === data.biome)!);
     touched();
   }
-  else if (data.type === 'rename' || data.type === 'love') {
+  else if (data.type === 'ride') {
+    dismount(world);
+    if (data.id !== null && mount(world, data.id) && watched) sendDetail(world, watched, null);
+  } else if (data.type === 'steer') {
+    const ride = rideOf(world);
+    if (ride) Object.assign(ride, { angle: data.angle, run: data.run });
+  } else if (data.type === 'deed') {
+    const ride = rideOf(world);
+    // Bấm lại việc đang làm thì thôi.
+    if (ride) ride.deed = ride.deed === data.deed ? null : data.deed;
+  } else if (data.type === 'rename' || data.type === 'love') {
     if (data.type === 'rename') rename(world, data.id, data.name);
     else setLoved(world, data.id, data.loved);
     sendLife(world, data.id);

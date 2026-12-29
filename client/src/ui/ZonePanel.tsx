@@ -1,4 +1,4 @@
-import { SEASON_NAMES, SPECIES_NAMES } from '../sim/calendar';
+import { SPECIES_NAMES } from '../sim/calendar';
 import { SIZE } from '../sim/config';
 import { BIOMES, residents } from '../sim/biomes';
 import { ALL_ZONES, HABITS, SNOW_TEXT } from '../sim/habits';
@@ -17,12 +17,12 @@ function countByZone(world: WorldInfo) {
   return counts;
 }
 
-export function ZonePanel({ world, season }: { world: WorldInfo; season: number }) {
+export function ZonePanel({ world }: { world: WorldInfo }) {
   const counts = countByZone(world);
   const here = residents(world.biome);
   const { flock } = sim.live;
   return (
-    <section className="zones" aria-label="Vùng sống">
+    <>
       <table>
         <thead>
           <tr>
@@ -58,15 +58,20 @@ export function ZonePanel({ world, season }: { world: WorldInfo; season: number 
           Đàn cừu {flock.out ? 'đang ở ngoài đồng' : 'đang ở lán'}, cỏ khô còn {Math.round(flock.hay * 100)}%
         </p>
       )}
-      <h2>Mùa {SEASON_NAMES[season].toLowerCase()} này</h2>
+    </>
+  );
+}
+
+/** Mùa này mỗi loài sống ra sao */
+export function SeasonHabits({ world, season }: { world: WorldInfo; season: number }) {
+  return (
       <dl>
-        {here.map((s) => (
+        {residents(world.biome).map((s) => (
           <div key={s}>
             <dt>{SPECIES_NAMES[s]}</dt>
             <dd>{(world.biome === 'snow' && SNOW_TEXT[s]?.[season]) || HABITS[s][season].text}</dd>
           </div>
         ))}
       </dl>
-    </section>
   );
 }

@@ -1,11 +1,11 @@
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ALL_BIOMES, BIOMES, type Biome } from '../sim/biomes';
 import { SIZE, TICKS_PER_DAY } from '../sim/config';
 import { ALL_SPECIES, type Species } from '../sim/types';
-import { sim } from '../worker/client';
+import { MENU_WIDTH, narrow, sim } from '../worker/client';
 import type { LandPulse, LandShape } from '../worker/protocol';
 import { seasonLook, shared } from './atmosphere';
 import { tileY } from './ground';
@@ -171,7 +171,8 @@ function Diorama({ shape, fit }: { shape: LandShape; fit: number }) {
 export function Overview() {
   const { lands } = sim.getState();
   // Màn hình dọc thì thu nhỏ lại cho vừa cả bốn bản đồ.
-  const fit = useThree(({ size }) => Math.min(1, size.width / size.height / 1.1));
+  const menu = useSyncExternalStore(sim.subscribe, () => sim.getState().menu);
+  const fit = useThree(({ size }) => Math.min(1, menu && !narrow() ? (size.width - MENU_WIDTH) / size.height / 1.3 : size.width / size.height / 1.1));
   const sun = useRef<THREE.DirectionalLight>(null);
   const sky = useRef<THREE.AmbientLight>(null);
   useFrame(() => {

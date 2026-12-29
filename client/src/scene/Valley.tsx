@@ -1,9 +1,10 @@
 import { MapControls } from '@react-three/drei';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
+import type { PerspectiveCamera } from 'three';
 import { SIZE } from '../sim/config';
 import type { Biome } from '../sim/biomes';
-import { sim, type WorldInfo } from '../worker/client';
+import { MENU_WIDTH, narrow, sim, type WorldInfo } from '../worker/client';
 import { Animals } from './Animals';
 import { background, easeWeather, shared, updateAtmosphere } from './atmosphere';
 import { Carrion } from './Carrion';
@@ -48,9 +49,28 @@ function ResetView({ of }: { of: unknown }) {
   return null;
 }
 
+/** Thanh bên mở thì dời tâm nhìn sang giữa phần bản đồ còn thấy. */
+function MakeRoom() {
+  const shift = useRef(0);
+  const applied = useRef('');
+  useFrame(({ camera, size }, dt) => {
+    const want = sim.getState().menu && !narrow() ? MENU_WIDTH / 2 : 0;
+    shift.current += (want - shift.current) * (1 - Math.exp(-dt * 12));
+    if (Math.abs(want - shift.current) < 0.5) shift.current = want;
+    const key = `${shift.current} ${size.width} ${size.height}`;
+    if (key === applied.current) return;
+    applied.current = key;
+    const eye = camera as PerspectiveCamera;
+    if (shift.current) eye.setViewOffset(size.width, size.height, -shift.current, 0, size.width, size.height);
+    else eye.clearViewOffset();
+  });
+  return null;
+}
+
 export function Valley({ world, overview }: { world: WorldInfo; overview: boolean }) {
   return (
     <Canvas flat dpr={[1, 1.5]} camera={{ position: [0, 74, 98], fov: 36, near: 1, far: 400 }}>
+      <MakeRoom />
       <Environment biome={world.biome} />
       {overview ? (
         <Overview />

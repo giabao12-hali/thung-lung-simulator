@@ -1,19 +1,16 @@
-import { useState } from 'react';
-import { BIOMES, residents } from '../sim/biomes';
-import { DAYS_PER_SEASON, DAYS_PER_YEAR, TICKS_PER_DAY, TICKS_PER_SECOND } from '../sim/config';
-import { SEASON_NAMES, SPECIES_NAMES, hourFraction, nameIn, seasonOf, yearOf } from '../sim/calendar';
-import { ALL_SPECIES, type Sample, type Species } from '../sim/types';
-import { sim, type UiState } from '../worker/client';
+import { useEffect, useState } from 'react';
+import { BIOMES } from '../sim/biomes';
+import { DAYS_PER_YEAR, TICKS_PER_DAY, TICKS_PER_SECOND } from '../sim/config';
+import { narrow, sim, type UiState } from '../worker/client';
 import { AnimalCard } from './AnimalCard';
 import { DebugPanel } from './DebugPanel';
 import { Guide, HowTo, guideSeen } from './Guide';
-import { LovedList } from './LifePanel';
 import { AimHint, PowerPanel } from './PowerPanel';
 import { RegionMap } from './RegionMap';
-import { SkyPanel, fireCause } from './SkyPanel';
+import { MenuBar, Sidebar } from './Sidebar';
+import { fireCause } from './SkyPanel';
 import { StatsPanel } from './StatsPanel';
 import { SAVE_TROUBLE, ValleyPanel } from './ValleyPanel';
-import { ZonePanel } from './ZonePanel';
 
 const SPEEDS = [
   { value: 0, label: 'Dừng' },
@@ -31,35 +28,7 @@ function pace(speed: number) {
   return `Một ngày ${vn(day)} giây, một năm ${year < 60 ? `${vn(year)} giây` : `${vn(year / 60)} phút`}`;
 }
 
-const percent = (v: number) => `${Math.round(v * 100)}%`;
-const SERIES: { key: string; species?: Species; label: string; read: (s: Sample) => number; format: (v: number) => string }[] = [
-  ...ALL_SPECIES.map((key) => ({
-    key,
-    species: key,
-    label: SPECIES_NAMES[key],
-    read: (s: Sample) => s.counts[key],
-    format: String,
-  })),
-  { key: 'grass', label: 'Độ phủ cỏ', read: (s) => s.grass, format: percent },
-  { key: 'trees', label: 'Độ phủ rừng', read: (s) => s.trees, format: percent },
-];
-
-function Sparkline({ values }: { values: number[] }) {
-  const max = Math.max(...values, 0.001);
-  const step = 100 / Math.max(1, values.length - 1);
-  const points = values.map((v, i) => `${(i * step).toFixed(1)},${(23 - (v / max) * 21).toFixed(1)}`);
-  return (
-    <svg viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true">
-      <polyline points={points.join(' ')} vectorEffect="non-scaling-stroke" />
-    </svg>
-  );
-}
-
 export function Hud({ state }: { state: UiState }) {
-  const day = state.clock / TICKS_PER_DAY;
-  const minutes = Math.floor(hourFraction(day) * 24 * 60);
-  const time = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:00`;
-  const last = state.history.at(-1);
   const { overview, world } = state;
   const [side, setSide] = useState<'region' | 'howto' | null>(null);
   const [guiding, setGuiding] = useState(() => !guideSeen());
@@ -69,39 +38,23 @@ export function Hud({ state }: { state: UiState }) {
   const show = (panel: 'region' | 'howto', open: boolean) => {
     if (open) sim.select(null);
     setSide(open ? panel : null);
+    if (narrow()) sim.setMenu(false);
   };
-  const [wholeStory, setWholeStory] = useState(false);
+  const chosen = state.selected?.id;
+  useEffect(() => {
+    if (chosen !== undefined && narrow()) sim.setMenu(false);
+  }, [chosen]);
   const life = state.life?.id === state.selected?.id ? state.life : null;
 
   return (
-    <div className="hud">
-      <div className="left">
-        <header>
-          <h1>{overview || !world ? 'Thung Lũng Thở' : BIOMES[world.biome].name}</h1>
-          <p className="season">
-            {SEASON_NAMES[seasonOf(day)]}, năm {yearOf(day)}
-          </p>
-          <p className="time">
-            Ngày {(Math.floor(day) % DAYS_PER_SEASON) + 1}/{DAYS_PER_SEASON} của mùa, {time}
-          </p>
-          {!overview && world && <SkyPanel state={state} season={seasonOf(day)} />}
-          {world && (
-            <div className="to-side">
-              <button aria-expanded={region} onClick={() => show('region', !region)}>
-                <u>Bản đồ vùng</u>
-              </button>
-              {!overview && (
-                <button aria-expanded={state.showStats} onClick={() => sim.toggleStats()}>
-                  <u>Thống kê</u>
-                </button>
-              )}
-              <button aria-expanded={howto} onClick={() => show('howto', !howto)}>
-                <u>Cách chơi</u>
-              </button>
-            </div>
-          )}
-        </header>
+    <div className={state.menu ? 'hud menu' : 'hud'}>
+      {state.menu ? (
+        <Sidebar state={state} side={region ? 'region' : howto ? 'howto' : null} onSide={(p) => show(p, p === 'region' ? !region : !howto)} onClose={() => sim.setMenu(false)} />
+      ) : (
+        <MenuBar state={state} onOpen={() => sim.setMenu(true)} />
+      )}
 
+      <div className="left">
         {howto && (
           <HowTo
             onReplay={() => {
@@ -112,30 +65,11 @@ export function Hud({ state }: { state: UiState }) {
         )}
         {region && world && <RegionMap state={state} small={overview} />}
 
-        {state.selected ? (
-          <AnimalCard detail={state.selected} biome={world!.biome} life={life} following={state.following} />
-        ) : (
-          <>
-            {state.loved.length > 0 && <LovedList loved={state.loved} />}
-            {state.showZones && !side && world && !overview && <ZonePanel world={world} season={seasonOf(day)} />}
-          </>
-        )}
+        {state.selected && <AnimalCard detail={state.selected} biome={world!.biome} life={life} following={state.following} />}
       </div>
 
       {state.debug && !overview && <DebugPanel state={state} />}
       {state.showPowers && !overview && <PowerPanel state={state} />}
-      {!state.debug && !state.showPowers && !overview && last && world && (
-        <section className="census" aria-label="Quần thể, ba năm gần nhất">
-          {SERIES.filter((s) => !s.species || residents(world!.biome).includes(s.species)).map(({ key, species, label, read, format }) => (
-            <div key={key} className={`row ${key}`}>
-              <span>{species ? nameIn(species, world!.biome) : label}</span>
-              <strong>{format(read(last))}</strong>
-              <Sparkline values={state.history.map(read)} />
-            </div>
-          ))}
-        </section>
-      )}
-
       {state.showValleys && <ValleyPanel state={state} />}
       {state.showStats && world && !overview && <StatsPanel state={state} />}
 
@@ -167,24 +101,6 @@ export function Hud({ state }: { state: UiState }) {
           </button>
         ))}
       </div>
-
-      {!overview && <section className={wholeStory ? 'chronicle whole' : 'chronicle'} aria-label="Biên niên sử">
-        <button aria-expanded={wholeStory} onClick={() => setWholeStory(!wholeStory)}>
-          Biên niên sử. <u>{wholeStory ? 'Thu gọn' : 'Xem hết'}</u>
-        </button>
-        <ol>
-          {(wholeStory ? [...state.chronicle].reverse() : state.chronicle.slice(-3)).map((e) => (
-            <li key={`${e.day}-${e.text}`} className={e.kind}>
-              <span>Năm {yearOf(Math.max(0, e.day - 0.01))}</span> {e.text}
-              {e.who && (
-                <button className="who" onClick={() => sim.select(e.who!)}>
-                  Xem
-                </button>
-              )}
-            </li>
-          ))}
-        </ol>
-      </section>}
 
       {guiding && world && <Guide state={state} onClose={() => setGuiding(false)} />}
 

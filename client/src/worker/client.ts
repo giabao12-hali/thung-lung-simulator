@@ -34,6 +34,20 @@ type Pack = { info: ValleyInfo; data: Uint8Array<ArrayBuffer> };
 const NEWS_MS = 14_000;
 const MAX_NEWS = 3;
 
+const MENU = 'thung-lung-tho:menu';
+/** Màn hình hẹp thì thanh bên che gần hết bản đồ, xem xong phải tự cất đi. */
+export const narrow = () => matchMedia('(max-width: 760px)').matches;
+/** Bề rộng thanh bên, khớp với style.css */
+export const MENU_WIDTH = 356;
+
+function menuWasOpen() {
+  try {
+    return localStorage.getItem(MENU) === '1' && !narrow();
+  } catch {
+    return false;
+  }
+}
+
 export interface UiState {
   world: WorldInfo | null;
   /** Cả bốn bản đồ, cho màn hình toàn cảnh */
@@ -56,6 +70,8 @@ export interface UiState {
   following: boolean;
   /** Có hiện ranh giới và bảng vùng sống không */
   showZones: boolean;
+  /** Thanh bên với các bảng theo dõi đang mở */
+  menu: boolean;
   /** Con đầu đàn của bầy sói đang săn, 0 = không có cuộc săn nào */
   hunt: number;
   /** Cuộc săn đó nhắm vào loài nào */
@@ -116,7 +132,7 @@ class SimClient {
     /** Chỗ camera đang bay tới */
     goTo: null as { x: number; y: number } | null,
   };
-  private state: UiState = { world: null, lands: [], pulse: [], overview: false, clock: 0, history: [], chronicle: [], speed: 1, selected: null, life: null, loved: [], news: [], following: false, showZones: true, hunt: 0, quarry: null, sky: 'clear', weather: CALM, burning: false, valleys: [], valley: '', saving: 'ok', showValleys: false, showStats: false, stats: null, spirit: 0, spiritPerDay: 0, showPowers: false, aiming: null, calling: null, refused: null, casts: 0, debug: false, activities: {}, missing: null };
+  private state: UiState = { world: null, lands: [], pulse: [], overview: false, clock: 0, history: [], chronicle: [], speed: 1, selected: null, life: null, loved: [], news: [], following: false, showZones: true, menu: menuWasOpen(), hunt: 0, quarry: null, sky: 'clear', weather: CALM, burning: false, valleys: [], valley: '', saving: 'ok', showValleys: false, showStats: false, stats: null, spirit: 0, spiritPerDay: 0, showPowers: false, aiming: null, calling: null, refused: null, casts: 0, debug: false, activities: {}, missing: null };
   private selectedId: number | null = null;
   /** Con cần chọn ngay khi bản đồ của nó mở ra */
   private waiting: number | null = null;
@@ -243,6 +259,15 @@ class SimClient {
 
   setFollowing(following: boolean) {
     if (following !== this.state.following) this.set({ following });
+  }
+
+  setMenu(menu: boolean) {
+    this.set({ menu });
+    try {
+      localStorage.setItem(MENU, menu ? '1' : '0');
+    } catch {
+      // Lần sau thanh bên đóng, không sao.
+    }
   }
 
   toggleZones() {

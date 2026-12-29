@@ -9,7 +9,7 @@ Tiến độ và các giai đoạn tiếp theo: [TIEN_DO.md](TIEN_DO.md)
 
 Một thế giới gồm bốn bản đồ chạy cùng lúc: thung lũng rừng, thảo nguyên, đầm lầy và núi tuyết. Bấm **Toàn cảnh** để xem cả bốn và chọn nơi muốn vào.
 
-Lần đầu mở game có hướng dẫn tám bước, người chơi tự làm từng việc rồi mới sang bước sau. Xem lại bằng nút **Cách chơi** ở góc trên bên trái. Các bước nằm ở `STEPS` trong `client/src/ui/Guide.tsx`.
+Lần đầu mở game có hướng dẫn chín bước, người chơi tự làm từng việc rồi mới sang bước sau. Thẻ hướng dẫn nằm ở góc, thu nhỏ được, và không chặn việc chơi bình thường. Nút ba gạch ở góc trên bên trái mở thanh bên: số con từng loài, vùng sống, mùa này, biên niên sử, và các nút **Bản đồ vùng**, **Thống kê**, **Cách chơi** (xem lại hướng dẫn). Mã nằm ở `client/src/ui/Sidebar.tsx`. Các bước nằm ở `STEPS` trong `client/src/ui/Guide.tsx`.
 
 ## Chạy
 
@@ -161,7 +161,7 @@ Chỉnh ở `config.ts`: `RIVER` (sông), `CLIMATE` (nhiệt độ), `ICE` (băn
 
 ## Áp suất và bản đồ vùng
 
-Bốn bản đồ nằm chung một vùng 1000 × 760 km, biển ở phía đông. Áp thấp, áp cao, khối khí lạnh và bão biển trôi qua vùng này, nên một cơn bão tới đầm lầy trước rồi mới tới thung lũng rừng. Bấm **Bản đồ vùng** ở góc trên bên trái để xem, bấm **Vì sao?** để xem áp suất và dự báo một ngày tới.
+Bốn bản đồ nằm chung một vùng 1000 × 760 km, biển ở phía đông. Áp thấp, áp cao, khối khí lạnh và bão biển trôi qua vùng này, nên một cơn bão tới đầm lầy trước rồi mới tới thung lũng rừng. Bấm **Bản đồ vùng** trong thanh bên để xem, bấm **Vì sao?** để xem áp suất và dự báo một ngày tới.
 
 - Nằm ở `client/src/sim/region.ts`, chỉnh ở `REGION` trong `config.ts`; vị trí từng bản đồ là `geo` trong `biomes.ts`.
 - Mọi thứ tính thẳng từ hạt giống và ngày, nên không cần lưu thêm gì và bốn bản đồ luôn thấy cùng một cơn bão.
@@ -206,7 +206,7 @@ Mỗi bản đồ có Linh Khí riêng, tối đa 100, mỗi ngày thêm từ 2 
 
 ## Bảng Thống kê
 
-Nút **Thống kê** ở góc trên bên trái mở số liệu của bản đồ đang xem, trong một mùa, một năm, ba năm hoặc từ đầu: mỗi loài sinh, chết và tới thêm bao nhiêu, chết vì đâu, bị loài nào săn, thú săn so với con mồi, thời tiết, và những biến động đáng chú ý.
+Nút **Thống kê** trong thanh bên mở số liệu của bản đồ đang xem, trong một mùa, một năm, ba năm hoặc từ đầu: mỗi loài sinh, chết và tới thêm bao nhiêu, chết vì đâu, bị loài nào săn, thú săn so với con mồi, thời tiết, và những biến động đáng chú ý.
 
 - `src/sim/ledger.ts` ghi sổ mỗi ngày. Với mọi loài, số đầu ngày + sinh + tới thêm - chết = số cuối ngày. Sổ chỉ đọc thế giới, không dùng số ngẫu nhiên, nên cùng hạt giống vẫn diễn ra y như khi không có sổ.
 - Ba năm gần nhất giữ từng ngày, sau đó gộp theo mùa, quá 20 năm thì gộp theo năm. Bản lưu từ trước khi có sổ bắt đầu ghi từ lúc mở.

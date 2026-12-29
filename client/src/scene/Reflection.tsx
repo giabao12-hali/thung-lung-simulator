@@ -74,6 +74,8 @@ export function Reflection() {
     mirror.lookAt(ahead.x, 2 * level - ahead.y, ahead.z);
     mirror.updateMatrixWorld();
     mirror.projectionMatrix.copy(camera.projectionMatrix);
+    // Ảnh soi lật trái phải, nên phần dời ngang của góc nhìn cũng phải đảo chiều.
+    mirror.projectionMatrix.elements[8] *= -1;
     shared.uMirrorMatrix.value.copy(toUv).multiply(mirror.projectionMatrix).multiply(mirror.matrixWorldInverse).multiply(valleyOffset);
     clipBelow(mirror, level - 0.04);
     mirror.projectionMatrixInverse.copy(mirror.projectionMatrix).invert();

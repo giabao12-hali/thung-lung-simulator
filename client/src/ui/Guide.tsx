@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { drawn } from '../scene/Animals';
 import { SIZE } from '../sim/config';
-import { sim, type UiState } from '../worker/client';
+import { narrow, sim, type UiState } from '../worker/client';
 
 const SEEN = 'thung-lung-tho:guide';
 const touch = matchMedia('(pointer: coarse)').matches;
@@ -84,9 +84,15 @@ const STEPS: Step[] = [
     tasks: (s) => [{ text: 'Bấm 4× hoặc 12×', done: s.speed > 1 }],
   },
   {
+    key: 'menu',
+    title: 'Mở bảng theo dõi',
+    text: 'Số con từng loài, vùng sống, thống kê và biên niên sử đều nằm trong một bảng bên trái.',
+    tasks: (s) => [{ text: 'Bấm nút ba gạch ở góc trên bên trái', done: s.menu }],
+  },
+  {
     key: 'census',
     title: 'Theo dõi các loài',
-    text: 'Bảng ở góc trên bên phải là số con của từng loài. Tăng giảm là bình thường, nhưng loài nào chỉ còn vài con thì cần bạn giúp.',
+    text: 'Mục Các loài cho biết mỗi loài còn bao nhiêu con. Tăng giảm là bình thường, nhưng loài nào chỉ còn vài con thì cần bạn giúp.',
     next: 'Đã hiểu',
   },
   {
@@ -107,7 +113,7 @@ const STEPS: Step[] = [
   {
     key: 'end',
     title: 'Bạn đã biết chơi rồi',
-    text: 'Thử thách đầu tiên: giữ cho mọi loài sống qua mùa đông năm đầu. Quên cách làm thì bấm Cách chơi ở góc trên bên trái.',
+    text: 'Thử thách đầu tiên: giữ cho mọi loài sống qua mùa đông năm đầu. Quên cách làm thì mở nút ba gạch rồi bấm Cách chơi.',
     next: 'Bắt đầu chơi',
   },
 ];
@@ -124,7 +130,13 @@ function pickForMe() {
   if (best !== null) sim.select(best);
 }
 
-export function Guide({ state, onClose }: { state: UiState; onClose: () => void }) {
+interface GuideProps {
+  state: UiState;
+  onClose: () => void;
+}
+
+export function Guide({ state, onClose }: GuideProps) {
+  const [small, setSmall] = useState(false);
   const [at, setAt] = useState(0);
   const [moves, setMoves] = useState<Moves>({ pan: false, zoom: false });
   const castsBefore = useRef(state.casts);
@@ -141,24 +153,24 @@ export function Guide({ state, onClose }: { state: UiState; onClose: () => void 
   };
   const next = () => {
     if (last) return close();
-    const to = STEPS[at + 1].key;
-    if (to === 'land') {
-      sim.setOverview(true);
-      // Chậm lại để còn kịp đọc.
-      sim.setSpeed(0.5);
-    }
+    // Đã tự vào một vùng đất rồi thì không kéo người chơi ra lại.
+    const go = at === 0 && !state.overview ? 2 : at + 1;
+    const to = STEPS[go].key;
+    // Chậm lại để còn kịp đọc.
+    if (at === 0) sim.setSpeed(0.5);
     // Dọn chỗ để bước sau bắt đầu từ trạng thái chưa làm.
     if (to === 'camera' || to === 'animal' || to === 'powers') sim.select(null);
     if (to === 'speed' && state.speed > 1) sim.setSpeed(1);
     if (to === 'powers' && state.showPowers) sim.togglePowers();
-    if (to === 'census' && state.debug) sim.toggleDebug();
-    if (to === 'census' && state.showPowers) sim.togglePowers();
+    if (to === 'menu') sim.setMenu(false);
+    if (to === 'census') sim.setMenu(true);
+    if (to === 'powers' && narrow()) sim.setMenu(false);
     if (to === 'cast') {
       castsBefore.current = state.casts;
       if (!state.showPowers) sim.togglePowers();
     }
     if (to === 'end' && state.showPowers) sim.togglePowers();
-    setAt(at + 1);
+    setAt(go);
   };
   const advance = useRef(next);
   useEffect(() => {
@@ -206,16 +218,25 @@ export function Guide({ state, onClose }: { state: UiState; onClose: () => void 
   }, [step.key, state.overview]);
 
   const learning = at > 0 && !last;
+  const title = lost ? 'Vào lại một vùng đất' : step.title;
+  const place = `guide${state.overview ? ' over' : ''}`;
+  if (small)
+    return (
+      <button className={`${place} small`} data-step={lost ? 'land' : step.key} onClick={() => setSmall(false)}>
+        Hướng dẫn: <u>{title}</u>
+      </button>
+    );
   return (
-    <section className={at === 0 ? 'guide welcome' : last ? 'guide' : 'guide learning'} data-step={lost ? 'land' : step.key} aria-label="Hướng dẫn">
-      {learning && (
-        <div className="count">
-          Bước {at}/{STEPS.length - 2}
-          <button onClick={close}>Thôi hướng dẫn</button>
-        </div>
-      )}
+    <section className={place} data-step={lost ? 'land' : step.key} aria-label="Hướng dẫn">
+      <div className="count">
+        {learning ? `Bước ${at}/${STEPS.length - 2}` : 'Hướng dẫn'}
+        <span>
+          <button onClick={() => setSmall(true)}>Thu nhỏ</button>
+          {learning && <button onClick={close}>Thôi hướng dẫn</button>}
+        </span>
+      </div>
       <div aria-live="polite">
-        <h2>{lost ? 'Vào lại một vùng đất' : step.title}</h2>
+        <h2>{title}</h2>
         <p>{lost ? 'Bấm vào thẻ tên một vùng đất để học tiếp.' : step.text}</p>
         {tasks.length > 0 && (
           <ul>

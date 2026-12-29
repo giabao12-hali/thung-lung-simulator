@@ -224,7 +224,12 @@ Xong khi: mỗi chuyện trong báo cáo đều dẫn về một cột mốc có
   - [x] Hươu gọi đàn đi theo hoặc báo động có sói
   - [x] Diệc bay qua nước và rừng, tự đáp vào bờ, đứng im rồi mổ ếch
   - [x] Camera, nút bấm và chỉ đường riêng cho từng loài
-- [ ] **6.5** Góc nhìn từ mắt, mỗi loài thấy một kiểu
+- [x] **6.5** Góc nhìn từ mắt, mỗi loài thấy một kiểu
+  - [x] Phím V hoặc nút bấm để đổi góc nhìn, giữ nguyên khi sống tiếp đời sau
+  - [x] Độ rộng, màu, độ nét và mắt đêm riêng cho năm loài
+  - [x] Cáo và sói thấy con động đậy, diệc nhìn xuyên nước, thỏ trong hang nhìn qua cửa hang
+  - [x] Mắt thường: đứng ở mắt con vật nhưng thấy như người
+  - [x] Mép bóng đổ mượt hơn khi nhìn sát đất
 
 ## Các giai đoạn sau (đề xuất, chưa chốt)
 

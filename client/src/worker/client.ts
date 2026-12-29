@@ -1,4 +1,4 @@
-import { TICKS_PER_SECOND, isRideable, ridePace } from '../sim/config';
+import { TICKS_PER_SECOND, isRideable, ridePace, type Rideable } from '../sim/config';
 import type { Biome } from '../sim/biomes';
 import type { Life } from '../sim/lineage';
 import type { Activity, SkipTo } from '../sim/activities';
@@ -49,6 +49,10 @@ function menuWasOpen() {
   }
 }
 
+/** Từ sau lưng, từ mắt và thấy như loài đó, hoặc từ mắt nhưng thấy như người */
+export type RideView = 'behind' | 'own' | 'plain';
+export const NEXT_VIEW: Record<RideView, RideView> = { behind: 'own', own: 'plain', plain: 'behind' };
+
 export interface UiState {
   world: WorldInfo | null;
   /** Cả bốn bản đồ, cho màn hình toàn cảnh */
@@ -71,6 +75,8 @@ export interface UiState {
   riding: number | null;
   /** Đã sống tới đời thứ mấy của dòng họ */
   lives: number;
+  /** Đang nhập vai thì nhìn từ đâu */
+  view: RideView;
   /** Camera có đang bám theo con vật đó không */
   following: boolean;
   /** Có hiện ranh giới và bảng vùng sống không */
@@ -141,7 +147,7 @@ class SimClient {
     /** Hướng người chơi đang giữ khi nhập vai, bước dài bao nhiêu, và lúc đổi gần nhất */
     steering: { angle: null as number | null, run: false, sneak: false, pace: 0, at: 0 },
   };
-  private state: UiState = { world: null, lands: [], pulse: [], overview: false, clock: 0, history: [], chronicle: [], speed: 1, selected: null, life: null, loved: [], news: [], riding: null, lives: 1, following: false, showZones: true, menu: menuWasOpen(), hunt: 0, quarry: null, sky: 'clear', weather: CALM, burning: false, valleys: [], valley: '', saving: 'ok', showValleys: false, showStats: false, stats: null, spirit: 0, spiritPerDay: 0, showPowers: false, aiming: null, calling: null, refused: null, casts: 0, debug: false, activities: {}, missing: null };
+  private state: UiState = { world: null, lands: [], pulse: [], overview: false, clock: 0, history: [], chronicle: [], speed: 1, selected: null, life: null, loved: [], news: [], riding: null, lives: 1, view: 'behind', following: false, showZones: true, menu: menuWasOpen(), hunt: 0, quarry: null, sky: 'clear', weather: CALM, burning: false, valleys: [], valley: '', saving: 'ok', showValleys: false, showStats: false, stats: null, spirit: 0, spiritPerDay: 0, showPowers: false, aiming: null, calling: null, refused: null, casts: 0, debug: false, activities: {}, missing: null };
   private selectedId: number | null = null;
   /** Con cần chọn ngay khi bản đồ của nó mở ra */
   private waiting: number | null = null;
@@ -284,6 +290,16 @@ class SimClient {
     const gait = run ? 'run' : sneak ? 'sneak' : 'walk';
     live.steering = { angle, run, sneak, pace: species && isRideable(species) ? ridePace(species, gait) : 0, at: performance.now() };
     this.post({ type: 'steer', angle, run, sneak });
+  }
+
+  nextView() {
+    this.set({ view: NEXT_VIEW[this.state.view] });
+  }
+
+  /** Loài mà camera đang đứng ở mắt nó, dù thấy như loài đó hay như mắt thường; con vật chết rồi thì lùi ra ngoài. */
+  seeing(): Rideable | null {
+    const { view, riding, selected } = this.state;
+    return view !== 'behind' && riding !== null && selected && !selected.died && isRideable(selected.species) ? selected.species : null;
   }
 
   deed(deed: Deed) {

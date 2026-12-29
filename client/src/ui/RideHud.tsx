@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { look, pose, stick, strikes } from '../scene/Rider';
+import { SIGHTS } from '../scene/sight';
 import { SEASON_NAMES, nameIn, seasonOf, yearOf } from '../sim/calendar';
 import type { Biome } from '../sim/biomes';
 import type { Chances, Courtship, Heir, Peril } from '../sim/ride';
 import type { Beast } from '../sim/prowl';
-import { RIDE, SIZE, TICKS_PER_DAY } from '../sim/config';
+import { RIDE, SIZE, TICKS_PER_DAY, isRideable } from '../sim/config';
 import { ALL_SPECIES, State, type Species } from '../sim/types';
 import { narrow, sim, type UiState, type WorldInfo } from '../worker/client';
 import { ANIMAL_STRIDE } from '../worker/protocol';
@@ -207,6 +208,20 @@ function nearestOf(ids: number[]) {
   return best;
 }
 
+/** Vừa đổi sang nhìn từ mắt thì nói vài giây xem loài này thấy khác mình ở đâu */
+function Seeing({ says }: { says: string }) {
+  const [shown, setShown] = useState(true);
+  useEffect(() => {
+    const timer = setTimeout(() => setShown(false), 7000);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <p className="born seeing" role="status">
+      {shown && says}
+    </p>
+  );
+}
+
 /** Báo vài giây khi vừa có thêm con */
 function Newborn({ count }: { count: number }) {
   const seen = useRef(count);
@@ -355,6 +370,7 @@ export function RideHud({ state }: { state: UiState }) {
   return (
     <div className="hud ride">
       <Danger biome={world.biome} me={d.species} />
+      {state.view !== 'behind' && isRideable(d.species) && <Seeing key={state.view} says={state.view === 'own' ? SIGHTS[d.species].says : 'Mắt thường: màu, độ nét và độ sáng như mắt người'} />}
       {life?.id === d.id && <Newborn key={d.id} count={life.children.length} />}
       {hunter && beast && <Outcome last={beast.last} biome={world.biome} me={d.species} />}
       <section className="rider" aria-label="Con vật bạn đang nhập vai">
@@ -420,6 +436,9 @@ export function RideHud({ state }: { state: UiState }) {
             {!touch && <kbd>Cách</kbd>} Chui vào hang
           </button>
         )}
+        <button className="leave" onClick={() => sim.nextView()}>
+          {!touch && <kbd>V</kbd>} {{ behind: 'Nhìn từ mắt', own: 'Đổi sang mắt thường', plain: 'Nhìn từ sau lưng' }[state.view]}
+        </button>
         <button className="leave" onClick={() => sim.ride(null)}>
           {!touch && <kbd>Esc</kbd>} Thôi nhập vai
         </button>

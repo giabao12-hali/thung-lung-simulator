@@ -141,6 +141,8 @@ export class Motion {
   seen = 0;
   /** Thân đang hạ xuống bao nhiêu, để nằm xuống và đứng lên từ từ */
   sink = 0;
+  /** Đang nổi lên bao nhiêu trong mắt loài đang nhập vai */
+  glow = 0;
   constructor(
     public x: number,
     public z: number,

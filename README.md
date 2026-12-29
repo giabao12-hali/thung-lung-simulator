@@ -202,6 +202,7 @@ Chọn một con thỏ, cáo, sói, hươu hoặc diệc rồi bấm **Nhập va
 | F | Kết đôi, khi có bạn đời hợp ở cạnh |
 | E, Q | Ăn, uống (chỉ khi ở đúng chỗ) |
 | Kéo chuột, lăn chuột | Nhìn quanh, gần hoặc xa |
+| V | Đổi góc nhìn: từ sau lưng, từ mắt của loài, từ mắt nhưng thấy như mắt thường |
 | Esc | Thôi nhập vai |
 
 Trên điện thoại có cần điều khiển và nút bấm; đẩy cần hết cỡ thì chạy, đẩy nhẹ thì rón rén. Lúc nhập vai tốc độ luôn là 1×. Việc nhập vai không ghi vào bản lưu.
@@ -214,6 +215,18 @@ Mỗi loài một kiểu sống:
 - **Diệc**: giữ Shift để bay qua nước và rừng, buông ra thì đáp xuống; giữa hồ sâu thì nó tự bay vào bờ. Đứng im một giây rồi mổ thì chuẩn hơn, đứng im dưới nước thì có lúc tự bắt được cá.
 
 No tới 90% sức lực thì không săn nữa.
+
+Nhìn từ mắt thì mỗi loài thấy một kiểu. Bấm V thêm lần nữa thì vẫn ở chỗ đó nhưng màu, độ nét và độ sáng như mắt người.
+
+| | Thấy gì |
+|---|---|
+| **Thỏ** | Rất rộng, hơi nhòe, không thấy màu đỏ, đêm vẫn rõ; ở trong hang thì chỉ thấy qua cửa hang |
+| **Hươu** | Rộng, nét nhất dọc chân trời, màu xanh lam sáng, không thấy màu đỏ |
+| **Cáo** | Đêm rõ nhất, con gì động đậy ở gần thì nổi lên, lẫn đỏ với lục |
+| **Sói** | Thấy con động đậy từ xa gấp đôi cáo, lẫn đỏ với lục |
+| **Diệc** | Rất nét, đủ màu và rực, nhìn xuyên mặt nước, ếch nổi hẳn lên; đêm thì kém |
+
+Thỏ và hươu thật thấy gần trọn vòng quanh mình; ở đây chỉ khoảng 130 độ, vì ép thêm nữa lên màn hình phẳng thì méo quá. Điện thoại cầm dọc thì hẹp hơn. Số liệu ở `client/src/scene/sight.ts`, phần vẽ ở `Eyes.tsx`.
 
 Khi bị săn (thỏ và hươu):
 

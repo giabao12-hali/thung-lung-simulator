@@ -21,15 +21,18 @@ export const LIGHTING = /* glsl */ `
     vec3 s = (uShadowMatrix * vec4(p + n * (0.03 + uShadowGrain * (1.0 + 2.0 * slant)), 1.0)).xyz;
     if (s.x < 0.0 || s.y < 0.0 || s.x > 1.0 || s.y > 1.0) return 1.0;
     float depth = s.z - 0.0004 - uShadowGrain * 0.004;
+    // Chia phần theo chỗ đứng trong điểm ảnh bóng, để mép bóng mượt chứ không thành bậc thang khi nhìn sát đất.
+    vec2 f = fract(s.xy / uShadowTexel);
     float lit = 0.0;
     for (int x = -1; x <= 1; x++) {
       for (int y = -1; y <= 1; y++) {
-        lit += step(depth, textureLod(uShadowMap, s.xy + vec2(x, y) * uShadowTexel, 0.0).r);
+        vec2 part = vec2(x == 0 ? 1.0 : x < 0 ? 1.0 - f.x : f.x, y == 0 ? 1.0 : y < 0 ? 1.0 - f.y : f.y);
+        lit += part.x * part.y * step(depth, textureLod(uShadowMap, s.xy + vec2(x, y) * uShadowTexel, 0.0).r);
       }
     }
     // Mờ dần ở mép bản đồ bóng để bóng phía xa không bị cắt thành đường thẳng.
     vec2 border = abs(s.xy * 2.0 - 1.0);
-    return mix(lit / 9.0, 1.0, smoothstep(0.85, 1.0, max(border.x, border.y)));
+    return mix(lit / 4.0, 1.0, smoothstep(0.85, 1.0, max(border.x, border.y)));
   }
 
   /** Bản rẻ cho lá cây: lá chồng nhiều lớp và vốn lốm đốm nên một mẫu là đủ. */
@@ -290,6 +293,7 @@ export const waterFragment = /* glsl */ `
   uniform sampler2D uMirror;
   uniform mat4 uMirrorMatrix;
   uniform float uMirrorOn;
+  uniform float uClear;
   varying vec2 vCurrent;
   varying float vDepth;
   varying vec3 vPos;
@@ -376,13 +380,13 @@ export const waterFragment = /* glsl */ `
     // Mặt nước càng gợn thì bóng càng vỡ, chỉ còn màu trời.
     image *= mix(1.0, 0.45, smoothstep(0.3, 1.0, force));
     seen = seen * (1.0 - image.a) + image.rgb;
-    float grazing = 1.0 - max(dot(n, view), 0.0);
+    float grazing = 1.0 - clamp(dot(n, view), 0.0, 1.0);
     // Bóng núi và cây được nhấn đậm hơn thật một chút, vì người chơi thường nhìn từ trên cao.
-    float gloss = min(0.92, mix(0.1, 0.9, pow(grazing, 2.2)) + image.a * 0.3) * open;
+    float gloss = min(0.92, mix(0.1, 0.9, pow(grazing, 2.2)) + image.a * 0.3) * open * (1.0 - 0.8 * uClear);
     color = mix(color, seen, gloss);
 
     float glint = pow(max(dot(reflect(-uSunDir, n), view), 0.0), 140.0);
-    color += uSunColor * glint * 0.9 * lit * open;
+    color += uSunColor * glint * 0.9 * lit * open * (1.0 - uClear);
 
     // Sóng vỗ: mép nước lấn lên rồi rút xuống.
     float lap = sin(uTime * 1.1 + noise(p * 0.7) * 9.0) * (0.03 + 0.05 * uWind);
@@ -394,7 +398,7 @@ export const waterFragment = /* glsl */ `
     color = mix(color, shade(vec3(0.75, 0.82, 0.8), n, lit), min(foam, 0.9) * open);
 
     if (iced > 0.01) color = mix(color, shade(iceColor(p, rough, thick), n, lit), iced * 0.95);
-    gl_FragColor = vec4(color, mix(0.8, 0.97, max(iced, max(gloss, smoothstep(0.0, 1.5, vDepth)))));
+    gl_FragColor = vec4(color, mix(mix(0.8, 0.97, max(iced, max(gloss, smoothstep(0.0, 1.5, vDepth)))), max(iced, 0.25 + 0.6 * smoothstep(0.0, 2.6, vDepth)), uClear));
     ${MIST}
     ${OUTPUT}
   }
@@ -425,6 +429,7 @@ export const riverVertex = /* glsl */ `
 `;
 
 export const riverFragment = /* glsl */ `
+  uniform float uClear;
   uniform float uTime;
   uniform float uMud;
   uniform float uLake;
@@ -460,7 +465,7 @@ export const riverFragment = /* glsl */ `
     // Vệt sáng tối kéo theo dòng, để nhìn từ xa vẫn thấy nước đang chảy.
     color *= 0.7 + 0.6 * smoothstep(0.25, 0.75, h);
     vec3 view = normalize(vView);
-    float gloss = mix(0.16, 0.8, pow(1.0 - max(dot(n, view), 0.0), 2.2)) * (1.0 - iced);
+    float gloss = mix(0.16, 0.8, pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 2.2)) * (1.0 - iced);
     color = mix(shade(color, n, lit), skyAt(p, reflect(-view, n)), gloss);
     color += uSunColor * pow(max(dot(reflect(-uSunDir, n), view), 0.0), 60.0) * 0.5 * lit * (1.0 - iced);
     float white = smoothstep(0.78 - vRapid * 0.42, 0.95 - vRapid * 0.3, h) * (0.35 + vRapid * 0.6);
@@ -470,7 +475,7 @@ export const riverFragment = /* glsl */ `
     color = mix(color, shade(iceColor(p, rough, thick), n, lit), iced * 0.95);
     // Ra tới hồ thì hòa vào mặt hồ.
     float mouth = smoothstep(0.02, 0.35, vPos.y - uLake);
-    gl_FragColor = vec4(color, mix(0.62, 0.95, max(max(iced, white), smoothstep(0.0, 0.7, vDepth))) * mouth);
+    gl_FragColor = vec4(color, mix(0.62, 0.95, max(max(iced, white), smoothstep(0.0, 0.7, vDepth))) * mouth * (1.0 - 0.45 * uClear * (1.0 - iced)));
     ${MIST}
     ${OUTPUT}
   }
@@ -723,7 +728,8 @@ export const detailFragment = /* glsl */ `
     if (vLook.z > 0.5 && texture2D(uLeaves, vLook.xy).b < 0.4) discard;
     ${DEPTH_ONLY}
     vec3 n = normalize(vNormal);
-    vec3 color = pow(vColour.rgb, vec3(2.2));
+    // Ở mép tam giác, khử răng cưa có thể nội suy màu xuống hơi âm, mà lũy thừa của số âm là số hỏng.
+    vec3 color = pow(max(vColour.rgb, 0.0), vec3(2.2));
     // Lá bụi theo màu lá của mùa; cuống hoa, dương xỉ, lau sậy ngả theo màu cỏ.
     if (vLook.z > 0.5) color *= uLeafColor * mix(0.8, 1.15, vTint);
     else if (vColour.a > 0.25) color = mix(color, uGrassColor * (0.45 + 0.6 * min(vRise, 1.0)), uFree > 0.5 ? 0.88 : 0.6);
@@ -743,7 +749,9 @@ export const animalVertex = /* glsl */ `
   varying vec3 vColor;
   varying vec3 vNormal;
   varying vec3 vPos;
+  varying float vGlow;
   void main() {
+    vGlow = 0.0;
     vColor = aColor;
     vNormal = normalize(mat3(instanceMatrix) * normal);
     vPos = (instanceMatrix * vec4(position, 1.0)).xyz;
@@ -758,6 +766,8 @@ export const creatureVertex = /* glsl */ `
   attribute vec4 aNow;
   attribute vec4 aOld;
   attribute float aCoat;
+  attribute float aGlow;
+  varying float vGlow;
   varying vec3 vColor;
   varying vec3 vPos;
   vec3 pose(vec4 a) {
@@ -765,6 +775,7 @@ export const creatureVertex = /* glsl */ `
     return a.z > 0.0 ? mix(p, texelFetch(uPoses, ivec2(gl_VertexID, int(a.y)), 0).xyz, a.z) : p;
   }
   void main() {
+    vGlow = aGlow;
     vColor = aColor;
     // Thỏ tuyết, cáo tuyết (aCoat từ 1 trở lên): nâu xám mùa hè, trắng dần khi vào đông; mắt mũi vẫn đen.
     if (aCoat > 0.5) {
@@ -787,17 +798,23 @@ export const animalFragment = /* glsl */ `
   varying vec3 vNormal;
   #endif
   varying vec3 vPos;
+  varying float vGlow;
   ${LIGHTING}
   void main() {
     ${DEPTH_ONLY}
     // Sáng hơn cảnh vật một chút để dễ dõi theo, nhất là ban đêm.
     #ifdef FLAT
     // Mỗi tam giác một mặt phẳng, khỏi phải lưu pháp tuyến cho từng tư thế.
-    vec3 n = normalize(cross(dFdx(vPos), dFdy(vPos)));
+    // Con vật ở xa nhỏ hơn một điểm ảnh thì tích này bằng 0, chuẩn hóa sẽ ra số hỏng.
+    vec3 face = cross(dFdx(vPos), dFdy(vPos));
+    float area = length(face);
+    vec3 n = area > 1e-12 ? face / area : vec3(0.0, 1.0, 0.0);
     #else
     vec3 n = normalize(vNormal);
     #endif
     gl_FragColor = vec4(shade(vColor, n, sunlight(vPos, n)) * 1.15 + vColor * 0.06, 1.0);
+    // Con đang nổi lên trong mắt loài đang nhập vai.
+    gl_FragColor.rgb += (vColor + 0.12) * vGlow * 0.55;
     ${MIST}
     ${OUTPUT}
   }

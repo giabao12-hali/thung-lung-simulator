@@ -43,6 +43,8 @@ export const shared = {
   uFocusWide: { value: 1 },
   /** 1 = đang nhập vai, cỏ che trước con vật rạp xuống */
   uParting: { value: 0 },
+  /** 1 = nhìn xuyên mặt nước như mắt diệc */
+  uClear: { value: 0 },
   uZones: { value: null as THREE.Texture | null },
   uZoneMix: { value: 0 },
   uShadowMap: { value: null as THREE.Texture | null },

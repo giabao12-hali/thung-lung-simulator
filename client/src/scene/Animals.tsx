@@ -6,11 +6,12 @@ import { sim, type WorldInfo } from '../worker/client';
 import { ANIMAL_STRIDE as N } from '../worker/protocol';
 import { CREATURES, Motion, loadCreatures, useCreatures, type Creature } from './creatures';
 import { SHADOW_LAYER, shared } from './atmosphere';
-import { coatOf } from '../sim/calendar';
+import { coatOf, daylight } from '../sim/calendar';
 import { SIZE, TICKS_PER_DAY } from '../sim/config';
 import { groundY, riverY } from './ground';
 import { drawn } from './drawn';
 import { pose, predict } from './Rider';
+import { SIGHTS } from './sight';
 import { animalFragment, animalVertex } from './shaders';
 
 interface Look {
@@ -40,6 +41,9 @@ void loadCreatures();
 /** Cách camera xa hơn chừng này thì vẽ bản rút gọn */
 const FAR = 32;
 const LENS = 2.4;
+/** Nhìn từ mắt: con cùng loài đứng sát chừng này thì che hết tầm nhìn; loài khác, nhất là con mồi, thì vẫn phải thấy */
+const CROWD = 1.6;
+const TOUCHING = 0.3;
 const LOOK_AT = CREATURES.map((c) => LOOKS[c]);
 const STAG = CREATURES.indexOf('stag');
 const STORK = CREATURES.indexOf('stork');
@@ -79,7 +83,9 @@ export function Animals({ world }: { world: WorldInfo }) {
         geometry.setAttribute('aOld', old);
         const coat = new THREE.InstancedBufferAttribute(new Float32Array(LOOKS[name].max), 1).setUsage(THREE.DynamicDrawUsage);
         geometry.setAttribute('aCoat', coat);
-        return { name, geometry, material, clips, now, old, coat };
+        const glow = new THREE.InstancedBufferAttribute(new Float32Array(LOOKS[name].max), 1).setUsage(THREE.DynamicDrawUsage);
+        geometry.setAttribute('aGlow', glow);
+        return { name, geometry, material, clips, now, old, coat, glow };
       })),
     [models],
   );
@@ -99,6 +105,10 @@ export function Animals({ world }: { world: WorldInfo }) {
     const half = SIZE / 2;
     drawn.count = 0;
     const { riding } = sim.getState();
+    const eyes = sim.seeing();
+    const sight = eyes && sim.getState().view === 'own' ? SIGHTS[eyes] : null;
+    // Đêm thì cả cảnh đã được nâng sáng, nên phần nổi lên phải bớt đi.
+    const dim = 1 - 0.6 * (1 - daylight(sim.live.tick / TICKS_PER_DAY));
     frame++;
     const pace = dt * sim.motionRate();
     const day = sim.live.tick / TICKS_PER_DAY;
@@ -150,16 +160,21 @@ export function Animals({ world }: { world: WorldInfo }) {
       const shape = kind === DEER && current[o + 7] ? STAG : aloft > 0.06 ? STORK : kind;
       const away = Math.hypot(x - half - camera.position.x, y - camera.position.y, z - half - camera.position.z);
       // Đứng sát ống kính lúc đang nhập vai thì che hết màn hình, nên không vẽ.
-      if (riding !== null && id !== riding && away < LENS) continue;
+      if (riding !== null && id !== riding && (eyes ? Math.hypot(x - half - camera.position.x, z - half - camera.position.z) < (ALL_SPECIES[kind] === eyes ? CROWD : TOUCHING) : away < LENS)) continue;
+      if (id === riding) {
+        pose.y = y;
+        pose.size = current[o + 6];
+        // Nhìn từ mắt thì không thấy thân mình.
+        if (eyes) continue;
+      }
       const part = away > FAR ? shape + CREATURES.length : shape;
       const mesh = meshes.current[part];
       const at = count[part];
       if (!mesh || at >= LOOK_AT[shape].max) continue;
       count[part]++;
       drawn.data.set([id, x, y, z], drawn.count++ * 4);
-      if (id === riding) pose.y = y;
 
-      const { clips, now, old, coat } = parts[part];
+      const { clips, now, old, coat, glow } = parts[part];
       coat.array[at] = world.biome === 'snow' && (kind === RABBIT || kind === FOX) ? 1 + coatOf(id, day) : 0;
       const eating = state === State.Eat || state === State.Drink;
       const gait = moving ? ((running && clips.run) || clips.walk) : null;
@@ -171,6 +186,9 @@ export function Animals({ world }: { world: WorldInfo }) {
       }
       motion.sink += (sink - motion.sink) * Math.min(1, pace * 5);
       motion.seen = frame;
+      const stands = !sight ? 0 : eyes === 'heron' ? (kind === FROG ? 0.8 : 0) : moving ? Math.max(0, Math.min(1, (sight.motion - away) / 6)) * 0.8 * dim : 0;
+      motion.glow += (stands - motion.glow) * (1 - Math.exp(-dt * 4));
+      glow.array[at] = motion.glow;
       motion.step(clip, Math.hypot(x - motion.x, z - motion.z), size, pace);
       motion.x = x;
       motion.z = z;
@@ -207,7 +225,7 @@ export function Animals({ world }: { world: WorldInfo }) {
       if (!mesh) return;
       mesh.count = count[k];
       mesh.instanceMatrix.needsUpdate = true;
-      for (const a of [parts[k].now, parts[k].old, parts[k].coat]) {
+      for (const a of [parts[k].now, parts[k].old, parts[k].coat, parts[k].glow]) {
         a.clearUpdateRanges();
         a.addUpdateRange(0, count[k] * a.itemSize);
         a.needsUpdate = true;

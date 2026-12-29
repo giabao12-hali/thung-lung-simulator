@@ -64,7 +64,7 @@ dotnet test server/Tests
 
 ### Đưa máy chủ lên mạng
 
-1. **Neon**: tạo project PostgreSQL ở vùng Singapore, chép địa chỉ `postgresql://...`. Địa chỉ này có mật khẩu, đừng ghi vào repo.
+1. **Neon**: tạo project PostgreSQL ở vùng Singapore, chép địa chỉ `postgresql://...`. Địa chỉ này có mật khẩu, đừng ghi vào repo. Dự án này đã nối sẵn bằng Neon CLI: `neon deploy` ở thư mục gốc đọc `neon.ts` và ghi địa chỉ vào `.env.local` (git bỏ qua file này). Dùng `DATABASE_URL`, máy chủ tự đổi sang kết nối trực tiếp khi tạo bảng.
 2. **Render**: chọn New, Blueprint, chọn repo này; Render đọc `render.yaml`. Dán địa chỉ ở bước 1 vào `DATABASE_URL`.
 3. Mở `https://<tên>.onrender.com/health`, thấy `ok` là máy chủ đã nối được database.
 4. **GitHub**: Settings, Secrets and variables, Actions, tab Variables, thêm `API_URL` bằng `https://<tên>.onrender.com`. Chạy lại workflow **Dua game len GitHub Pages**.

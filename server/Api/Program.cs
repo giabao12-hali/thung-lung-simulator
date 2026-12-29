@@ -70,7 +70,11 @@ app.MapWorlds();
 
 // Chỉ chạy một máy chủ nên tự cập nhật bảng lúc khởi động là đủ.
 await using (var scope = app.Services.CreateAsyncScope())
-    await scope.ServiceProvider.GetRequiredService<ValleyDb>().Database.MigrateAsync();
+{
+    var db = scope.ServiceProvider.GetRequiredService<ValleyDb>();
+    db.Database.SetConnectionString(Database.Direct(db.Database.GetConnectionString()!));
+    await db.Database.MigrateAsync();
+}
 
 app.Run();
 

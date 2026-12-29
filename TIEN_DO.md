@@ -144,14 +144,14 @@ Bên trong từng bản đồ:
 - [x] Sửa lỗi con vật kẹt sau đống cỏ khô trong sân lán, khiến cả đàn cừu có thể chết đói
 - [ ] Bóng mềm hơn ở gốc cây, thêm vân cho đất và vách núi
 
-## V5.0: Lưu, tải và so sánh các thế giới (xong phần code, chưa đưa máy chủ lên mạng)
+## V5.0: Lưu, tải và so sánh các thế giới (xong, máy chủ chạy trên Render và Neon)
 
 - [x] .NET Web API và PostgreSQL: lưu, liệt kê, tải, xóa; test chạy với PostgreSQL thật
 - [x] Mã người chơi ngẫu nhiên thay cho tài khoản, dùng được ở nhiều máy
 - [x] Bản trên mạng đã đổi từ nơi khác thì hỏi giữ bản nào, không âm thầm ghi đè
 - [x] So sánh hai thế giới: đường số con từng loài qua các mùa, loài nào mất vào năm nào
 - [x] Giới hạn số bản, dung lượng và số lần gọi để vừa gói miễn phí
-- [ ] Tạo database trên Neon, máy chủ trên Render, đặt `API_URL` trên GitHub (các bước trong README)
+- [x] Tạo database trên Neon, máy chủ trên Render, đặt `API_URL` trên GitHub (các bước trong README)
 
 ## Giải thích hệ sinh thái (V5.1 xong, V5.2 xong phần không cần AI)
 

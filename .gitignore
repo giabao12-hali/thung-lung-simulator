@@ -4,5 +4,8 @@ bin/
 obj/
 *.log
 .env
+.env.*
+!.env.development
 .vs/
 .claude/
+.neon

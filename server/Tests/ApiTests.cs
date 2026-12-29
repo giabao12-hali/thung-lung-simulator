@@ -245,4 +245,14 @@ public class ApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         var b = new Npgsql.NpgsqlConnectionStringBuilder(Database.ToConnectionString(value));
         Assert.Equal((host, port, "an", password, "valley", ssl), (b.Host, b.Port, b.Username, b.Password, b.Database, b.SslMode));
     }
+
+    [Theory]
+    [InlineData("postgresql://an:p%40ss@ep-x-pooler.c-7.ap-southeast-1.aws.neon.tech/valley", "ep-x.c-7.ap-southeast-1.aws.neon.tech")]
+    [InlineData("postgresql://an:p%40ss@ep-x.c-7.ap-southeast-1.aws.neon.tech/valley", "ep-x.c-7.ap-southeast-1.aws.neon.tech")]
+    [InlineData("postgresql://an:p%40ss@db-pooler.example.com/valley", "db-pooler.example.com")]
+    public void Doi_bang_thi_noi_thang_toi_neon(string value, string host)
+    {
+        var b = new Npgsql.NpgsqlConnectionStringBuilder(Database.Direct(Database.ToConnectionString(value)));
+        Assert.Equal((host, "an", "p@ss", "valley", Npgsql.SslMode.VerifyFull), (b.Host, b.Username, b.Password, b.Database, b.SslMode));
+    }
 }

@@ -72,4 +72,18 @@ public static class Database
         if (!local) b.SslMode = Npgsql.SslMode.VerifyFull;
         return b.ConnectionString;
     }
+
+    /// <summary>
+    /// Địa chỉ pooled của Neon đi qua PgBouncer, hợp cho việc hằng ngày nhưng không hợp để đổi bảng.
+    /// Bỏ đuôi "-pooler" là ra địa chỉ trực tiếp của cùng database; nơi khác thì giữ nguyên.
+    /// </summary>
+    public static string Direct(string connection)
+    {
+        var b = new Npgsql.NpgsqlConnectionStringBuilder(connection);
+        if (b.Host is not { } host || !host.EndsWith(".neon.tech")) return connection;
+        var name = host.Split('.', 2);
+        if (!name[0].EndsWith("-pooler")) return connection;
+        b.Host = $"{name[0][..^"-pooler".Length]}.{name[1]}";
+        return b.ConnectionString;
+    }
 }

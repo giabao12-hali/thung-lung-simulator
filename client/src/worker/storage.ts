@@ -1,4 +1,6 @@
-import { SAVE_VERSION, pack, type SavedWorld } from '../sim/save';
+import { SAVE_VERSION, pack, unpack, type SavedWorld } from '../sim/save';
+import { squeeze, unsqueeze } from '../sim/codec';
+import { storyOf, type Story } from '../sim/story';
 import { nameOf } from '../sim/lineage';
 import type { Biome } from '../sim/biomes';
 import { ALL_SPECIES, type Species, type World } from '../sim/types';
@@ -13,6 +15,8 @@ export interface ValleyInfo {
   /** Tổng của cả bốn bản đồ */
   counts: Record<Species, number>;
   loved: string[];
+  /** Bản lưu cũ chưa có; mở ra một lần là có */
+  story?: Story;
   savedAt: number;
   version: number;
 }
@@ -49,16 +53,35 @@ function database() {
 }
 
 export async function saveValley(id: string, lands: World[], biome: Biome) {
-  const db = await database();
   const counts = Object.fromEntries(ALL_SPECIES.map((s) => [s, 0])) as Record<Species, number>;
   for (const w of lands) for (const a of w.animals) counts[a.species]++;
   const loved = lands.flatMap((w) => [...w.kin.values()].filter((k) => k.loved && k.died === null).map(nameOf));
-  const info: ValleyInfo = { id, seed: lands[0].seed, tick: lands[0].tick, biome, counts, loved, savedAt: Date.now(), version: SAVE_VERSION };
+  const info: ValleyInfo = { id, seed: lands[0].seed, tick: lands[0].tick, biome, counts, loved, story: storyOf(lands.map((w) => w.history)), savedAt: Date.now(), version: SAVE_VERSION };
+  await put(info, lands.map(pack));
+}
+
+async function put(info: ValleyInfo, saved: SavedWorld[]) {
   // Cùng một giao dịch: hoặc ghi được cả hai, hoặc giữ nguyên bản cũ.
-  const t = db.transaction([WORLDS, INFOS], 'readwrite');
-  t.objectStore(WORLDS).put(lands.map(pack), id);
+  const t = (await database()).transaction([WORLDS, INFOS], 'readwrite');
+  t.objectStore(WORLDS).put(saved, info.id);
   t.objectStore(INFOS).put(info);
   await finished(t);
+}
+
+/** Gói một thế giới lại để gửi lên mạng */
+export async function exportValley(id: string) {
+  const info = (await listValleys()).find((v) => v.id === id);
+  const saved = await loadValley(id);
+  return info && saved?.length ? { info, data: await squeeze(saved) } : null;
+}
+
+/** Cất một thế giới lấy từ mạng về, thay bản cùng id trên máy nếu có */
+export async function importValley(info: ValleyInfo, data: Uint8Array<ArrayBuffer>) {
+  const saved = (await unsqueeze(data)) as SavedWorld[];
+  // Dựng thử để chắc chắn mở được rồi mới ghi đè bản trên máy.
+  if (!Array.isArray(saved) || !saved.length) throw new Error('Bản lưu bị hỏng');
+  saved.forEach(unpack);
+  await put(info, saved);
 }
 
 export async function loadValley(id: string): Promise<SavedWorld[] | undefined> {
@@ -79,6 +102,13 @@ export async function deleteValley(id: string) {
   t.objectStore(INFOS).delete(id);
   await finished(t);
 }
+
+/** Làm việc với một thế giới không mở ở tab nào; trả về false nếu có tab đang giữ nó */
+export const whileFree = (id: string, work: () => Promise<void>): Promise<boolean> =>
+  navigator.locks.request(`${DB}:${id}`, { ifAvailable: true }, async (lock) => {
+    if (lock) await work();
+    return !!lock;
+  });
 
 let release: (() => void) | null = null;
 

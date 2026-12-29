@@ -34,6 +34,43 @@ Bấm vào một con vật để xem tình trạng và dõi theo nó; kéo bản
 
 Mỗi lần đẩy lên nhánh `main`, GitHub Actions tự đóng gói và cập nhật bản chơi thử trên GitHub Pages (`.github/workflows/pages.yml`).
 
+## Lưu thế giới lên mạng
+
+Phần này không bắt buộc: không có máy chủ thì game vẫn chạy và tự lưu trong trình duyệt như cũ, chỉ ẩn các nút về mạng.
+
+Trong **Thế giới của bạn**, người chơi bấm **Lưu lên mạng** để cất một bản lên máy chủ, và đánh dấu hai thế giới để **so sánh** số con từng loài qua các mùa. Không có tài khoản hay email: lần lưu đầu tiên máy chủ cấp một mã ngẫu nhiên, nhập mã đó ở máy khác là thấy các thế giới của mình. Ai có mã đều mở và xóa được; mất mã thì không lấy lại được.
+
+Chạy thử trên máy, cần .NET SDK 10 và Docker:
+
+```powershell
+docker compose -f server/compose.yaml up -d
+dotnet run --project server/Api
+```
+
+Rồi chạy game như trên. `client/.env.development` đã trỏ sẵn tới `http://localhost:5080`. Test của máy chủ tự mở một PostgreSQL riêng trong Docker:
+
+```powershell
+dotnet test server/Tests
+```
+
+| Phần | Việc |
+|---|---|
+| `server/Api/Data.cs` | Hai bảng `players` và `worlds`. Máy chủ chỉ giữ mã đã băm |
+| `server/Api/Worlds.cs` | Liệt kê, lưu, tải, xóa; báo xung đột khi bản trên mạng đã đổi từ nơi khác |
+| `server/Api/Limits.cs` | Mỗi người 8 thế giới, mỗi bản tối đa 5 MB, tổng 800 MB, số lần gọi |
+| `server/Api/Migrations/` | Tự chạy lúc khởi động. Đổi bảng thì tạo thêm bằng `dotnet ef migrations add <Tên> --project server/Api` |
+| `client/src/sim/codec.ts` | Gói cả thế giới thành khoảng 1,8 MB |
+| `client/src/worker/cloud.ts` | Gọi máy chủ từ game |
+
+### Đưa máy chủ lên mạng
+
+1. **Neon**: tạo project PostgreSQL ở vùng Singapore, chép địa chỉ `postgresql://...`. Địa chỉ này có mật khẩu, đừng ghi vào repo.
+2. **Render**: chọn New, Blueprint, chọn repo này; Render đọc `render.yaml`. Dán địa chỉ ở bước 1 vào `DATABASE_URL`.
+3. Mở `https://<tên>.onrender.com/health`, thấy `ok` là máy chủ đã nối được database.
+4. **GitHub**: Settings, Secrets and variables, Actions, tab Variables, thêm `API_URL` bằng `https://<tên>.onrender.com`. Chạy lại workflow **Dua game len GitHub Pages**.
+
+Đổi địa chỉ trang game thì sửa `Origins` trong `server/Api/appsettings.json`. Gói miễn phí của Render ngủ sau 15 phút vắng khách, lần gọi đầu sau đó mất tới một phút.
+
 ## Cấu trúc
 
 ```
@@ -166,6 +203,22 @@ Nút **Linh Khí** mở bảng quyền năng. Chọn một cái rồi bấm vào
 | **Sao băng** | 50 | San phẳng tâm, đốt vành ngoài, để lại tro màu mỡ |
 
 Mỗi bản đồ có Linh Khí riêng, tối đa 100, mỗi ngày thêm từ 2 tới 8 tùy số loài còn sống và độ phủ cỏ. Giá và tầm ở `powerlist.ts`, các số còn lại ở `SPIRIT` trong `config.ts`.
+
+## Bảng Thống kê
+
+Nút **Thống kê** ở góc trên bên trái mở số liệu của bản đồ đang xem, trong một mùa, một năm, ba năm hoặc từ đầu: mỗi loài sinh, chết và tới thêm bao nhiêu, chết vì đâu, bị loài nào săn, thú săn so với con mồi, thời tiết, và những biến động đáng chú ý.
+
+- `src/sim/ledger.ts` ghi sổ mỗi ngày. Với mọi loài, số đầu ngày + sinh + tới thêm - chết = số cuối ngày. Sổ chỉ đọc thế giới, không dùng số ngẫu nhiên, nên cùng hạt giống vẫn diễn ra y như khi không có sổ.
+- Ba năm gần nhất giữ từng ngày, sau đó gộp theo mùa, quá 20 năm thì gộp theo năm. Bản lưu từ trước khi có sổ bắt đầu ghi từ lúc mở.
+- `src/sim/events.ts` tìm bùng nổ, sụt giảm, tuyệt chủng, trở lại, phục hồi và mất cân bằng bằng cách so với cùng ngày năm trước, nên nhịp lên xuống theo mùa không bị báo. Các ngưỡng nằm ở `EVENT`. Đổi ngưỡng thì chạy `scripts/stats.ts` để lấy dữ liệu nhiều năm mà thử.
+
+### Vì sao?
+
+Mỗi sự kiện có câu tóm tắt nguyên nhân và nút **Vì sao?** để xem bằng chứng. Phần này chỉ dùng code, không cần mạng hay AI.
+
+- `src/sim/explain.ts` đếm số sinh và số chết theo từng nguyên nhân trong lúc xảy ra sự kiện, so với số thường thấy ở cùng mùa vào những lúc khác, rồi xếp hạng theo phần lệch. Sau đó nó tìm điều kiện sống khác thường đứng sau: hạn, cháy, rét, quá đông, thiếu cỏ, thiếu mồi, thú săn đông lên. Các ngưỡng nằm ở `EXPLAIN`.
+- `src/sim/tell.ts` viết bằng chứng thành câu. Không thấy gì khác thường thì nói là chưa rõ.
+- `tests/causes-*.test.ts` gây hạn hán, cháy, quá nhiều cáo và mùa đông dài trong thế giới chạy thật, rồi kiểm tra nguyên nhân tìm được.
 
 ## Bảng Debug
 

@@ -120,7 +120,7 @@ function callHerd(w: World, x: number, y: number, species: Species, spawn: Spawn
     const i = free.length ? w.rng.pick(free) : tileAt(x, y);
     const a = spawn(w, species, (i % SIZE) + 0.5, Math.floor(i / SIZE) + 0.5, s.adultAge + w.rng.range(0, 6));
     a.female = k % 2 === 0;
-    enroll(w, a, 'migrant');
+    enroll(w, a, 'migrant', undefined, undefined, true);
   }
   const name = nameIn(species, w.biome).toLowerCase();
   record(w, 'power', w.extinct[species] ? `Bạn gọi ${s.migrate} con ${name}, loài này trở lại ${BIOMES[w.biome].place}.` : `Bạn gọi ${s.migrate} con ${name} tới ${BIOMES[w.biome].place}.`);

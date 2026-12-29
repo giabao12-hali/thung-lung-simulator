@@ -13,6 +13,7 @@ import { CELLS } from './body';
 import { refreshBurrows, spawn, updateAnimals } from './animals';
 import { dayOf, nameIn } from './calendar';
 import { record } from './chronicle';
+import { closeBooks, noteWeather, openBooks } from './ledger';
 import { buildFold, clearYard } from './flock';
 import { Zone } from './habits';
 import { buildMarsh } from './marsh';
@@ -89,6 +90,7 @@ export function emptyWorld(seed: number, biome: Biome = 'forest'): World {
     news: [],
     saga: newSaga(),
     history: [],
+    books: null,
     deaths: Object.fromEntries(ALL_SPECIES.map((s) => [s, noDeaths()])) as World['deaths'],
     extinct: { ...NONE_EXTINCT },
     spirit: SPIRIT.start,
@@ -139,6 +141,7 @@ export function createWorld(seed: number, biome: Biome = 'forest', tick = 0): Wo
   if (b.start.frog) settleMarsh(w);
   if (b.start.goat) settleAlpine(w);
   for (const a of w.animals) enroll(w, a, 'start');
+  w.books = openBooks(w);
   w.history.push(sample(w));
   record(w, 'year', `${b.place[0].toUpperCase()}${b.place.slice(1)} thức giấc.`);
   return w;
@@ -191,6 +194,7 @@ function settleAlpine(w: World) {
 /** Bổ sung cho thế giới lưu từ trước khi có các loài riêng của từng bản đồ. */
 export function upgrade(w: World): World {
   w.terrain.treeSpot ??= treeSpots(w.seed);
+  w.books ??= openBooks(w);
   w.weather = { ...clearSky(), ...w.weather };
   for (const a of w.animals) a.veer ??= 0;
   for (const s of w.history) s.counts = { ...NO_ONE, ...s.counts };
@@ -246,6 +250,7 @@ export function step(w: World) {
   updateVegetation(w);
   updateAnimals(w);
   updateLives(w);
+  noteWeather(w);
   if (w.tick % TICKS_PER_DAY === 0) endOfDay(w);
 }
 
@@ -293,6 +298,7 @@ function endOfDay(w: World) {
   const s = sample(w);
   w.history.push(s);
   if (w.history.length > MAX_HISTORY) w.history.shift();
+  closeBooks(w, s);
 
   for (const species of residents(w.biome)) {
     const n = s.counts[species];

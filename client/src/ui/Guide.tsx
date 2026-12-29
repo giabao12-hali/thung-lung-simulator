@@ -261,6 +261,7 @@ const HELP = [
   ['Cháy rừng', 'Mưa lành vào đám cháy'],
   ['Hạn, cỏ úa', 'Mưa lành hoặc Gieo mầm'],
   ['Một con sắp kiệt sức', 'Chữa lành'],
+  ['Một loài tăng giảm bất thường', 'Mở Thống kê để xem nó chết vì đâu'],
 ];
 
 /** Bảng nhắc lại cách chơi, mở lúc nào cũng được */

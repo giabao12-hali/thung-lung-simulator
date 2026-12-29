@@ -144,7 +144,63 @@ Bên trong từng bản đồ:
 - [x] Sửa lỗi con vật kẹt sau đống cỏ khô trong sân lán, khiến cả đàn cừu có thể chết đói
 - [ ] Bóng mềm hơn ở gốc cây, thêm vân cho đất và vách núi
 
+## V5.0: Lưu, tải và so sánh các thế giới (xong phần code, chưa đưa máy chủ lên mạng)
+
+- [x] .NET Web API và PostgreSQL: lưu, liệt kê, tải, xóa; test chạy với PostgreSQL thật
+- [x] Mã người chơi ngẫu nhiên thay cho tài khoản, dùng được ở nhiều máy
+- [x] Bản trên mạng đã đổi từ nơi khác thì hỏi giữ bản nào, không âm thầm ghi đè
+- [x] So sánh hai thế giới: đường số con từng loài qua các mùa, loài nào mất vào năm nào
+- [x] Giới hạn số bản, dung lượng và số lần gọi để vừa gói miễn phí
+- [ ] Tạo database trên Neon, máy chủ trên Render, đặt `API_URL` trên GitHub (các bước trong README)
+
+## Giải thích hệ sinh thái (V5.1 xong, V5.2 xong phần không cần AI)
+
+Nguyên tắc chung: **code tính ra bằng chứng, AI chỉ kể lại**. AI không được tự nghĩ ra số liệu hay nguyên nhân, không thay đổi thế giới, và game vẫn chơi đủ khi không có AI. Khóa API chỉ nằm trên máy chủ.
+
+### V5.1 World Analytics: thống kê dữ liệu thế giới (không cần AI)
+
+- [x] 5.1a Ghi sổ mỗi ngày cho từng loài: số sinh, số chết theo từng nguyên nhân, bị loài nào bắt, số di cư tới; kèm nhiệt độ, mưa, độ ẩm đất, băng, cháy. Bản lưu cũ vẫn mở được, sổ bắt đầu từ lúc mở
+- [x] 5.1b Gộp sổ theo mùa và năm khi đã cũ, để bản lưu không phình ra
+- [x] 5.1c Bảng Thống kê: số con, sinh và chết, nguyên nhân chết, thú săn so với con mồi, thời tiết; chọn được khoảng thời gian
+- [x] 5.1d Tự phát hiện sự kiện đáng chú ý: bùng nổ, sụt giảm, tuyệt chủng, phục hồi, lệch cân bằng
+
+Xong khi: số đầu kỳ + sinh + di cư - chết = số cuối kỳ với mọi loài, mọi ngày; và cùng một hạt giống vẫn diễn ra y như trước khi có sổ.
+
+### V5.2 Ecosystem Analyst: giải thích hiện tượng
+
+- [x] 5.2a Bộ tìm nguyên nhân bằng code: với mỗi sự kiện, xếp hạng các nguyên nhân kèm số liệu (ví dụ thỏ giảm 40%: 62% do cáo, cỏ thấp hơn mùa trước)
+- [x] 5.2b Nút "Vì sao?" ở mỗi sự kiện, hiện lời giải thích viết sẵn từ bằng chứng; chạy được khi không có mạng
+- [ ] 5.2c Máy chủ gọi AI để kể lại bằng chứng đó cho dễ hiểu; nhớ câu trả lời cũ, có trần chi phí mỗi ngày và mỗi người
+- [ ] 5.2d Kiểm tra câu trả lời: số không có trong bằng chứng thì bỏ, quay về lời viết sẵn
+
+Xong khi: các tình huống dựng sẵn (hạn hán, cháy, quá nhiều cáo, mùa đông dài) đều được chỉ đúng nguyên nhân chính.
+
+### V5.3 Naturalist Chat: hỏi đáp về thế giới
+
+- [ ] 5.3a Bộ công cụ chỉ đọc cho AI: tra số con, tra sổ, tra sự kiện, tra một con vật, tra thời tiết
+- [ ] 5.3b Khung chat, câu trả lời hiện dần, có câu hỏi gợi ý
+- [ ] 5.3c Bấm vào tên con vật hoặc mốc thời gian trong câu trả lời để xem trong game
+- [ ] 5.3d Ngoài phạm vi hoặc thiếu dữ liệu thì nói không biết; giới hạn số câu mỗi ngày
+
+Xong khi: đạt bộ câu hỏi mẫu có đáp án tính sẵn, gồm cả câu cố tình hỏi điều không có trong dữ liệu.
+
+### V5.4 What-if Simulation: so sánh các kịch bản (phần lõi không cần AI)
+
+- [ ] 5.4a Tách thế giới hiện tại thành bản sao chạy ngầm trong worker riêng, không đụng tới bản đang chơi
+- [ ] 5.4b Kịch bản: thêm hoặc bớt một loài, hạn hán, mùa đông khắc nghiệt, cháy, không làm gì
+- [ ] 5.4c Chạy mỗi kịch bản nhiều lần với ngẫu nhiên khác nhau, báo khoảng dao động thay vì một con số
+- [ ] 5.4d Xem kết quả bằng bảng So sánh của V5.0; AI tóm tắt điểm khác nhau
+
+Xong khi: chạy kịch bản không làm đổi thế giới đang chơi, và "không làm gì" cho kết quả khớp với việc chơi tiếp.
+
+### V5.5 World Chronicle AI: báo cáo lịch sử thế giới
+
+- [ ] 5.5a Chọn cột mốc từ sổ, sự kiện, gia phả và biên niên sử; chia thành các thời kỳ
+- [ ] 5.5b AI viết từng chương từ các cột mốc, kèm biểu đồ và nhân vật nổi bật
+- [ ] 5.5c Đọc trong game, tải về file, lưu cùng thế giới trên mạng
+
+Xong khi: mỗi chuyện trong báo cáo đều dẫn về một cột mốc có thật.
+
 ## Các giai đoạn sau (đề xuất, chưa chốt)
 
-- **V5** .NET Web API và PostgreSQL: lưu, tải và so sánh các thế giới
 - **V6** Di truyền: tốc độ, tầm nhìn, độ dày lông tiến hóa qua các đời

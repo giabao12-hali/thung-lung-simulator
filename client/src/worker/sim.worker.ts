@@ -13,10 +13,12 @@ import { mudAt } from '../sim/marsh';
 import { cast, spiritPerDay } from '../sim/powers';
 import { spawn } from '../sim/animals';
 import { ALL_SPECIES, State, type Animal, type DeathCause, type World } from '../sim/types';
-import { ALL_BIOMES, type Biome } from '../sim/biomes';
+import { ALL_BIOMES, residents, type Biome } from '../sim/biomes';
+import { findEvents } from '../sim/events';
 import { SAVE_VERSION, unpack, type SavedWorld } from '../sim/save';
 import { createLands, step } from '../sim/world';
-import { claim, deleteValley, listValleys, loadValley, saveValley } from './storage';
+import { claim, deleteValley, exportValley, importValley, listValleys, loadValley, saveValley, whileFree } from './storage';
+import type { ValleyInfo } from './storage';
 import { ANIMAL_STRIDE, type FromWorker, type LandPulse, type Saving, type ToWorker, type WeatherFrame } from './protocol';
 
 const FIELDS_EVERY_MS = 200;
@@ -28,6 +30,7 @@ const PULSE_EVERY_MS = 500;
 let lands: World[] = [];
 let world: World | null = null;
 let overview = false;
+let showStats = false;
 let lastPulse = 0;
 let speed = 1;
 /** Phần bước còn dư khi chạy chậm hơn 1×: ở 0,5× cứ hai nhịp mới đủ một bước */
@@ -155,6 +158,12 @@ function sendDay(w: World) {
     history: w.history.slice(-DAYS_PER_YEAR * 3),
     chronicle: w.chronicle.slice(-80),
   });
+  if (showStats) sendStats(w);
+}
+
+function sendStats(w: World) {
+  const rows = w.books?.rows ?? [];
+  send({ type: 'stats', stats: { biome: w.biome, history: w.history, rows, events: findEvents(w.history, rows, residents(w.biome)) } });
 }
 
 const sendValleys = async () => send({ type: 'valleys', valleys: await listValleys().catch(() => []), current: valley, saving });
@@ -287,8 +296,35 @@ function refresh(w: World) {
   if (overview) sendPulse();
 }
 
-async function manage(data: Extract<ToWorker, { type: 'resume' | 'start' | 'open' | 'delete' | 'save' }>) {
+async function exportFor(id: string) {
+  if (id === valley) await save();
+  const pack = await exportValley(id).catch(() => null);
+  send({ type: 'exported', id, pack }, pack ? [pack.data.buffer] : []);
+}
+
+async function take(info: ValleyInfo, data: Uint8Array<ArrayBuffer>) {
+  try {
+    if (info.id !== valley) {
+      if (!(await whileFree(info.id, () => importValley(info, data)))) return 'busy';
+      await sendValleys();
+      return null;
+    }
+    if (saving === 'elsewhere') return 'busy';
+    // Đang mở đúng thế giới này: ghi bản mới rồi mở lại, không lưu đè bản đang chạy lên nó.
+    await importValley(info, data);
+    world = null;
+    await openSaved(info.id);
+    return null;
+  } catch (e) {
+    console.error('Không đọc được bản lưu lấy từ mạng', e);
+    return 'broken';
+  }
+}
+
+async function manage(data: Extract<ToWorker, { type: 'resume' | 'start' | 'open' | 'delete' | 'save' | 'export' | 'import' }>) {
   if (data.type === 'save') await save();
+  else if (data.type === 'export') await exportFor(data.id);
+  else if (data.type === 'import') send({ type: 'imported', id: data.info.id, trouble: await take(data.info, data.data) });
   else if (data.type === 'resume') await resume(data.seed);
   else if (data.type === 'start') {
     const all = createLands(data.seed);
@@ -316,7 +352,7 @@ function touched() {
 }
 
 self.onmessage = ({ data }: MessageEvent<ToWorker>) => {
-  if (data.type === 'resume' || data.type === 'start' || data.type === 'open' || data.type === 'delete' || data.type === 'save') {
+  if (data.type === 'resume' || data.type === 'start' || data.type === 'open' || data.type === 'delete' || data.type === 'save' || data.type === 'export' || data.type === 'import') {
     queue = queue.then(() => manage(data)).catch((e) => console.error('Không mở, lưu hoặc xóa được thung lũng', e));
   } else if (data.type === 'speed') speed = data.speed;
   else if (data.type === 'watch') {
@@ -328,6 +364,9 @@ self.onmessage = ({ data }: MessageEvent<ToWorker>) => {
   } else if (data.type === 'debug') {
     debugging = data.open;
     if (world && debugging) sendActivities(world);
+  } else if (data.type === 'stats') {
+    showStats = data.open;
+    if (world && showStats) sendStats(world);
   } else if (data.type === 'overview') {
     overview = data.open;
     if (overview && lands.length) sendPulse();

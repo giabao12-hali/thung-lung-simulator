@@ -4,7 +4,7 @@ import type { Life } from '../sim/lineage';
 import type { Activity, SkipTo } from '../sim/activities';
 import type { Power } from '../sim/powerlist';
 import type { ChronicleEntry, Miracle, Sample, Sky, Species } from '../sim/types';
-import type { FlockFrame, AnimalDetail, FromWorker, LandPulse, LandShape, LovedOne, Saving, ToWorker, WeatherFrame } from './protocol';
+import type { FlockFrame, AnimalDetail, FromWorker, LandPulse, LandShape, LovedOne, Saving, Stats, ToWorker, WeatherFrame } from './protocol';
 import type { ValleyInfo } from './storage';
 
 export interface WorldInfo {
@@ -28,6 +28,8 @@ export interface News {
   biome: Biome;
   text: string;
 }
+
+type Pack = { info: ValleyInfo; data: Uint8Array<ArrayBuffer> };
 
 const NEWS_MS = 14_000;
 const MAX_NEWS = 3;
@@ -68,6 +70,9 @@ export interface UiState {
   valley: string;
   saving: Saving;
   showValleys: boolean;
+  /** Bảng Thống kê; `stats` tới sau khi mở một chút */
+  showStats: boolean;
+  stats: Stats | null;
   /** Linh Khí của bản đồ đang xem, làm tròn xuống, và phần thêm được mỗi ngày */
   spirit: number;
   spiritPerDay: number;
@@ -111,12 +116,14 @@ class SimClient {
     /** Chỗ camera đang bay tới */
     goTo: null as { x: number; y: number } | null,
   };
-  private state: UiState = { world: null, lands: [], pulse: [], overview: false, clock: 0, history: [], chronicle: [], speed: 1, selected: null, life: null, loved: [], news: [], following: false, showZones: true, hunt: 0, quarry: null, sky: 'clear', weather: CALM, burning: false, valleys: [], valley: '', saving: 'ok', showValleys: false, spirit: 0, spiritPerDay: 0, showPowers: false, aiming: null, calling: null, refused: null, casts: 0, debug: false, activities: {}, missing: null };
+  private state: UiState = { world: null, lands: [], pulse: [], overview: false, clock: 0, history: [], chronicle: [], speed: 1, selected: null, life: null, loved: [], news: [], following: false, showZones: true, hunt: 0, quarry: null, sky: 'clear', weather: CALM, burning: false, valleys: [], valley: '', saving: 'ok', showValleys: false, showStats: false, stats: null, spirit: 0, spiritPerDay: 0, showPowers: false, aiming: null, calling: null, refused: null, casts: 0, debug: false, activities: {}, missing: null };
   private selectedId: number | null = null;
   /** Con cần chọn ngay khi bản đồ của nó mở ra */
   private waiting: number | null = null;
   private newsKey = 0;
   private listeners = new Set<() => void>();
+  private exports = new Map<string, (pack: Pack | null) => void>();
+  private imports = new Map<string, (trouble: 'busy' | 'broken' | null) => void>();
   private worker = new Worker(new URL('./sim.worker.ts', import.meta.url), { type: 'module' });
 
   constructor() {
@@ -156,6 +163,21 @@ class SimClient {
     this.set({ showValleys: false });
   }
 
+  /** Gói một thế giới lại; null nếu không đọc được */
+  exportValley(id: string): Promise<Pack | null> {
+    return new Promise((ok) => {
+      this.exports.set(id, ok);
+      this.post({ type: 'export', id });
+    });
+  }
+
+  importValley(info: ValleyInfo, data: Uint8Array<ArrayBuffer>): Promise<'busy' | 'broken' | null> {
+    return new Promise((ok) => {
+      this.imports.set(info.id, ok);
+      this.post({ type: 'import', info, data }, [data.buffer]);
+    });
+  }
+
   deleteValley(id: string) {
     this.post({ type: 'delete', id });
   }
@@ -168,8 +190,15 @@ class SimClient {
 
   setOverview(overview: boolean) {
     if (overview) this.select(null);
+    if (overview && this.state.showStats) this.toggleStats();
     this.post({ type: 'overview', open: overview });
     this.set({ overview, aiming: null, refused: null, ...(overview && { showValleys: false }) });
+  }
+
+  toggleStats() {
+    const showStats = !this.state.showStats;
+    this.post({ type: 'stats', open: showStats });
+    this.set({ showStats, stats: null });
   }
 
   toggleValleys() {
@@ -272,8 +301,8 @@ class SimClient {
     this.worker.terminate();
   }
 
-  private post(msg: ToWorker) {
-    this.worker.postMessage(msg);
+  private post(msg: ToWorker, transfer: Transferable[] = []) {
+    this.worker.postMessage(msg, transfer);
   }
 
   private set(patch: Partial<UiState>) {
@@ -300,6 +329,8 @@ class SimClient {
     } else if (msg.type === 'lands') {
       this.set({ lands: msg.lands, pulse: [], news: [], overview: false });
       this.post({ type: 'overview', open: false });
+    } else if (msg.type === 'stats') {
+      if (this.state.showStats) this.set({ stats: msg.stats });
     } else if (msg.type === 'pulse') {
       this.set({ pulse: msg.lands });
     } else if (msg.type === 'fields') {
@@ -324,6 +355,10 @@ class SimClient {
       this.set({ selected: msg.detail, ...(msg.detail.died && { following: false }) });
     } else if (msg.type === 'valleys') {
       this.set({ valleys: msg.valleys, valley: msg.current, saving: msg.saving });
+    } else if (msg.type === 'exported') {
+      this.exports.get(msg.id)?.(msg.pack);
+    } else if (msg.type === 'imported') {
+      this.imports.get(msg.id)?.(msg.trouble);
     } else if (msg.type === 'life') {
       if (msg.life.id === this.selectedId) this.set({ life: msg.life });
     } else if (msg.type === 'loved') {

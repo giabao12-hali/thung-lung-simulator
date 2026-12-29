@@ -1,6 +1,8 @@
 import type { Biome } from '../sim/biomes';
 import type { Zone } from '../sim/habits';
 import type { ValleyInfo } from './storage';
+import type { WorldEvent } from '../sim/events';
+import type { Row } from '../sim/ledger';
 import type { Life, Relative } from '../sim/lineage';
 import type { Activity, SkipTo } from '../sim/activities';
 import type { Aim } from '../sim/powers';
@@ -16,10 +18,15 @@ export type ToWorker =
   | { type: 'start'; seed: number }
   | { type: 'open'; id: string }
   | { type: 'delete'; id: string }
+  /** Gói một thế giới lại để gửi lên mạng, và cất một thế giới lấy từ mạng về */
+  | { type: 'export'; id: string }
+  | { type: 'import'; info: ValleyInfo; data: Uint8Array<ArrayBuffer> }
   /** Sang xem bản đồ khác của cùng thế giới; các bản đồ còn lại vẫn chạy */
   | { type: 'visit'; biome: Biome }
   /** Màn hình toàn cảnh đang mở thì worker mới gửi tình hình cả bốn bản đồ */
   | { type: 'overview'; open: boolean }
+  /** Bảng Thống kê mở thì worker mới gửi sổ, mỗi ngày trong game một lần */
+  | { type: 'stats'; open: boolean }
   /** Trang sắp ẩn hoặc đóng: lưu ngay */
   | { type: 'save' }
   | { type: 'speed'; speed: number }
@@ -119,10 +126,22 @@ export interface LandPulse {
 /** id con vật chỉ là duy nhất trong một bản đồ */
 export type LovedOne = Relative & { biome: Biome };
 
+/** Sổ của bản đồ đang xem */
+export interface Stats {
+  biome: Biome;
+  history: Sample[];
+  rows: Row[];
+  events: WorldEvent[];
+}
+
 export type FromWorker =
+  | { type: 'stats'; stats: Stats }
   | { type: 'lands'; lands: LandShape[] }
   | { type: 'pulse'; lands: LandPulse[] }
   | { type: 'valleys'; valleys: ValleyInfo[]; current: string; saving: Saving }
+  /** Trả lời cho 'export' và 'import' */
+  | { type: 'exported'; id: string; pack: { info: ValleyInfo; data: Uint8Array<ArrayBuffer> } | null }
+  | { type: 'imported'; id: string; trouble: 'busy' | 'broken' | null }
   /** fresh: thế giới vừa tạo */
   | { type: 'world'; fresh: boolean; biome: Biome; seed: number; height: Float32Array; waterLevel: number; land: Int32Array; zone: Uint8Array; river: Uint8Array; riverTop: Float32Array; downstream: Int32Array; fold: number | null }
   /** hunt: id con đầu đàn của cuộc săn đang diễn ra, 0 = không có */

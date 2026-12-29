@@ -1,6 +1,7 @@
 import { DAYS_PER_YEAR, SPECIES, TICKS_PER_DAY } from './config';
 import { dayOf, nameIn } from './calendar';
 import { record } from './chronicle';
+import { noteArrival, noteDeath } from './ledger';
 import { freshName } from './names';
 import { tileAt } from './terrain';
 import { ALL_SPECIES, State, type Animal, type DeathCause, type Kin, type LifeEvent, type Species, type World } from './types';
@@ -34,7 +35,8 @@ const lowerFirst = (s: string) => s[0].toLowerCase() + s.slice(1);
 export const nameOf = (k: Kin) => k.name ?? k.given;
 export const years = (days: number) => (days < DAYS_PER_YEAR ? `${Math.floor(days)} ngày` : `${(days / DAYS_PER_YEAR).toFixed(1).replace('.', ',')} năm`);
 
-export function enroll(w: World, a: Animal, origin: Kin['origin'], mother?: Kin, father?: Kin): Kin {
+export function enroll(w: World, a: Animal, origin: Kin['origin'], mother?: Kin, father?: Kin, called = false): Kin {
+  noteArrival(w, a.species, origin, called);
   const taken = new Set<string>();
   for (const other of w.kin.values()) if (other.died === null) taken.add(nameOf(other));
   const k: Kin = {
@@ -149,6 +151,7 @@ export function bury(w: World, a: Animal, cause: DeathCause, winter: boolean) {
   const day = dayOf(w.tick);
   k.died = day;
   k.cause = cause;
+  noteDeath(w, a.species, cause, k.killer?.species ?? null);
   k.zone = w.terrain.zone[tileAt(a.x, a.y)];
   if (winter) w.saga.toll++;
   const how = howDied(w, k);

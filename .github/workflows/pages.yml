@@ -31,6 +31,9 @@ jobs:
         working-directory: client
       - run: npm run build
         working-directory: client
+        env:
+          # Chưa đặt biến này thì game ẩn phần lưu lên mạng
+          VITE_API_URL: ${{ vars.API_URL }}
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

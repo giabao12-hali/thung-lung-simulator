@@ -11,6 +11,7 @@ import { LovedList } from './LifePanel';
 import { AimHint, PowerPanel } from './PowerPanel';
 import { RegionMap } from './RegionMap';
 import { SkyPanel, fireCause } from './SkyPanel';
+import { StatsPanel } from './StatsPanel';
 import { SAVE_TROUBLE, ValleyPanel } from './ValleyPanel';
 import { ZonePanel } from './ZonePanel';
 
@@ -89,6 +90,11 @@ export function Hud({ state }: { state: UiState }) {
               <button aria-expanded={region} onClick={() => show('region', !region)}>
                 <u>Bản đồ vùng</u>
               </button>
+              {!overview && (
+                <button aria-expanded={state.showStats} onClick={() => sim.toggleStats()}>
+                  <u>Thống kê</u>
+                </button>
+              )}
               <button aria-expanded={howto} onClick={() => show('howto', !howto)}>
                 <u>Cách chơi</u>
               </button>
@@ -131,6 +137,7 @@ export function Hud({ state }: { state: UiState }) {
       )}
 
       {state.showValleys && <ValleyPanel state={state} />}
+      {state.showStats && world && !overview && <StatsPanel state={state} />}
 
       <div className="notices">
         <AimHint state={state} />

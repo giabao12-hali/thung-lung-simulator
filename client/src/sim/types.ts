@@ -1,4 +1,5 @@
 import type { Biome } from './biomes';
+import type { Books } from './ledger';
 import type { Rivers } from './rivers';
 import type { Rng } from './rng';
 
@@ -361,6 +362,8 @@ export interface World {
   /** Số liệu để biên niên sử so sánh: số chết trong mùa đông, số bầy sói, dòng dõi đông nhất */
   saga: { toll: number; worst: number; packs: number; seen: number; steady: number; lineage: Record<Species, number> };
   history: Sample[];
+  /** Sổ sinh, chết và trời đất, chỉ để đọc lại; không ảnh hưởng tới diễn biến */
+  books: Books | null;
   deaths: Record<Species, Record<DeathCause, number>>;
   extinct: Record<Species, boolean>;
   /** Linh Khí người chơi đang có ở bản đồ này */

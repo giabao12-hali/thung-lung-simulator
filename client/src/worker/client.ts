@@ -2,7 +2,7 @@ import { RIDE, SPECIES, TICKS_PER_SECOND } from '../sim/config';
 import type { Biome } from '../sim/biomes';
 import type { Life } from '../sim/lineage';
 import type { Activity, SkipTo } from '../sim/activities';
-import type { Deed } from '../sim/ride';
+import type { Deed, Threat } from '../sim/ride';
 import type { Power } from '../sim/powerlist';
 import type { ChronicleEntry, Miracle, Sample, Sky, Species } from '../sim/types';
 import type { FlockFrame, AnimalDetail, FromWorker, LandPulse, LandShape, LovedOne, Saving, Stats, ToWorker, WeatherFrame } from './protocol';
@@ -130,6 +130,8 @@ class SimClient {
     flock: null as FlockFrame | null,
     carrion: [] as number[],
     miracles: [] as Miracle[],
+    /** Thú săn mà con đang nhập vai nghe thấy, nguy hiểm nhất đứng trước */
+    threats: [] as Threat[],
     /** Các quyền năng vừa dùng, để vẽ vòng sáng lan ra */
     casts: [] as { power: Power; x: number; y: number; at: number }[],
     /** Chỗ camera đang bay tới */
@@ -388,6 +390,7 @@ class SimClient {
       live.flock = msg.flock;
       live.carrion = msg.carrion;
       live.miracles = msg.miracles;
+      live.threats = msg.threats;
       const next = { clock, hunt: msg.hunt, quarry: msg.quarry, weather: msg.weather, sky: msg.weather.kind, burning: msg.weather.burning > 0, spirit: Math.floor(msg.spirit), spiritPerDay: msg.spiritPerDay };
       const { state } = this;
       if (clock !== state.clock || next.hunt !== state.hunt || next.sky !== state.sky || next.burning !== state.burning || next.spirit !== state.spirit) this.set(next);

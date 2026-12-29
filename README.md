@@ -190,17 +190,26 @@ Mầm mọc quanh cây lớn hoặc trên tro sau cháy, và cần khoảng mộ
 
 ## Nhập vai
 
-Chọn một con thỏ rồi bấm **Nhập vai** để tự điều khiển nó, camera đi thấp sau lưng. Thế giới vẫn chạy như thường: cáo và sói coi nó như mọi con thỏ khác.
+Chọn một con thỏ rồi bấm **Nhập vai** để tự điều khiển nó, camera đi thấp sau lưng. Cáo và sói vẫn săn nó, và để ý nó nhiều hay ít tùy bạn làm gì.
 
 | Phím | Việc |
 |---|---|
 | WASD hoặc mũi tên | Đi theo hướng camera |
-| Shift | Chạy, tốn sức hơn |
+| Shift | Chạy, tốn sức bền |
 | E, Q, phím cách | Ăn, uống, chui vào hang (chỉ khi ở đúng chỗ) |
 | Kéo chuột, lăn chuột | Nhìn quanh, gần hoặc xa |
 | Esc | Thôi nhập vai |
 
 Trên điện thoại có cần điều khiển và nút bấm; đẩy cần hết cỡ thì chạy. Lúc nhập vai tốc độ luôn là 1×. Việc nhập vai không ghi vào bản lưu.
+
+Khi bị săn:
+
+- **Sức bền**: chạy liền được 5 giây thì hụt hơi, chỉ còn đi được cho tới khi hồi lại 30%. Đứng yên hồi nhanh hơn đi.
+- **Lộ mình**: thú săn nhận ra bạn từ xa hay gần. Chạy ồn nhất, đứng im kín nhất. Cỏ cao che thêm khi đứng im hoặc đi, không che khi chạy; ăn hết cỏ thì mất chỗ nấp.
+- **Mũi tên quanh con thỏ**: trắng là có thú săn ở gần, vàng là nó đang rình bạn, đỏ là đang đuổi. Đứng yên nghe được xa hơn; mưa và sương làm nghe kém đi.
+- **Cách thoát**: chạy về hang, rẽ gấp lúc nó sắp vồ, hoặc nằm im trong cỏ cao từ khi nó còn ở xa để nó mất dấu.
+
+Các luật này chỉ áp dụng cho con đang nhập vai, những con khác sống như cũ. Bụi cây chỉ là hình vẽ, chưa che được.
 
 Luật nằm ở `client/src/sim/ride.ts`, số liệu ở `RIDE` trong `config.ts`, camera và phím ở `client/src/scene/Rider.tsx`, bảng trên màn hình ở `client/src/ui/RideHud.tsx`.
 

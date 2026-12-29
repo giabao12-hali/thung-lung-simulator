@@ -12,7 +12,7 @@ import { leap } from '../sim/alpine';
 import { mudAt } from '../sim/marsh';
 import { cast, spiritPerDay } from '../sim/powers';
 import { spawn } from '../sim/animals';
-import { chances, dismount, mount, rideOf } from '../sim/ride';
+import { chances, dismount, mount, rideOf, threats } from '../sim/ride';
 import { ALL_SPECIES, State, type Animal, type DeathCause, type World } from '../sim/types';
 import { ALL_BIOMES, residents, type Biome } from '../sim/biomes';
 import { findEvents } from '../sim/events';
@@ -88,7 +88,7 @@ function sendFrame(w: World) {
   const hunt = w.hunts[0];
   const quarry = hunt ? (w.kin.get(hunt.prey)?.species ?? null) : null;
   const flock = w.flock && { out: w.flock.out, hay: w.flock.hay };
-  send({ type: 'frame', tick: w.tick, animals: out, hunt: hunt?.leader ?? 0, quarry, weather: weatherOf(w), flock, carrion: w.alpine?.carrion.flatMap((c) => [c.x, c.y, c.meat]) ?? [], spirit: w.spirit, spiritPerDay: spiritPerDay(w), miracles: w.miracles }, [out.buffer]);
+  send({ type: 'frame', tick: w.tick, animals: out, hunt: hunt?.leader ?? 0, quarry, weather: weatherOf(w), flock, carrion: w.alpine?.carrion.flatMap((c) => [c.x, c.y, c.meat]) ?? [], spirit: w.spirit, spiritPerDay: spiritPerDay(w), miracles: w.miracles, threats: threats(w) }, [out.buffer]);
 }
 
 function sendFields(w: World) {

@@ -209,7 +209,11 @@ Xong khi: mỗi chuyện trong báo cáo đều dẫn về một cột mốc có
   - [x] Cây và cỏ che trước con thỏ thì trong đi hoặc rạp xuống
   - [x] Màn hình khi chết, nhập vai tiếp con khác
   - [x] Cần điều khiển và nút bấm trên điện thoại
-- [ ] **6.2** Cảm giác bị săn: sức bền, tiếng động, cảnh báo hướng nguy hiểm, bụi cỏ để nấp
+- [x] **6.2** Cảm giác bị săn: sức bền, tiếng động, cảnh báo hướng nguy hiểm, bụi cỏ để nấp
+  - [x] Sức bền: chạy 5 giây thì hụt hơi, nghỉ mới chạy lại được; chạy đỡ tốn sức lực hơn trước
+  - [x] Tiếng động và chỗ nấp quyết định thú săn nhận ra từ bao xa
+  - [x] Mũi tên chỉ hướng thú săn, ba mức: ở gần, đang rình, đang đuổi
+  - [x] Rẽ gấp để né cú vồ, nằm im trong cỏ cao để nó mất dấu
 - [ ] **6.3** Trọn một đời: tìm bạn đời, sinh con, chết, sống tiếp bằng con mình
 - [ ] **6.4** Các loài khác: cáo và sói đi săn, hươu theo đàn, diệc bay
 - [ ] **6.5** Góc nhìn từ mắt, mỗi loài thấy một kiểu

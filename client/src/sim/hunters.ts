@@ -1,4 +1,5 @@
-import { ALPINE, DAYS_PER_YEAR, FLOCK, HUNT, MARSH, SIZE, SPECIES, STALK, STRIKE, WEATHER, ZONES } from './config';
+import { ALPINE, DAYS_PER_YEAR, FLOCK, HUNT, MARSH, RIDE, SIZE, SPECIES, STALK, STRIKE, WEATHER, ZONES } from './config';
+import { jinking, noticed, rideOf, vanished } from './ride';
 import { dayOf, daylight, seasonOf } from './calendar';
 import { Zone, type Habit } from './habits';
 import {
@@ -314,7 +315,7 @@ function decideWolf(w: World, a: HunterAnimal, index: Index, season: number, lig
     // Không có hươu vừa ý thì từng con tự bắt thỏ, khi đói lả hoặc vào mùa hươu lên núi.
     if (a.energy < h.desperateBelow || (habit.smallPrey && a.energy < appetite)) {
       const rabbit = chooseRabbit(w, a, index);
-      if (rabbit) return launch(a, rabbit);
+      if (rabbit) return launch(w, a, rabbit);
     }
     if (leads) return followScent(w, a, index);
   }
@@ -350,14 +351,17 @@ export function judgeRabbit(w: World, r: Animal, far: number): Choice {
 function chooseRabbit(w: World, a: HunterAnimal, index: Index): Choice | null {
   let best: Choice | null = null;
   const vision = SPECIES[a.species].vision * hunterSight(w);
-  index.near('rabbit', a.x, a.y, vision, (r, d2) => {
+  const ride = rideOf(w);
+  index.near('rabbit', a.x, a.y, vision * (ride ? RIDE.notice.run : 1), (r, d2) => {
+    const ridden = r.id === ride?.id;
     const t = tileAt(r.x, r.y);
     const far = Math.sqrt(d2);
-    if (w.burrow[t] || warded(w, r)) return;
+    if (w.burrow[t] || warded(w, r) || (!ridden && far >= vision)) return;
     // Rừng che khuất; con thỏ nằm im cũng khó thấy.
-    const sight = (w.terrain.zone[t] === Zone.Forest ? ZONES.hunterSightInForest : 1) * (r.state === State.Alert ? 0.6 : 1) * (buried(r) && r.state === State.Hide ? ALPINE.hearing : camouflage(w, r));
+    const sight = (w.terrain.zone[t] === Zone.Forest ? ZONES.hunterSightInForest : 1) * (ridden ? noticed(w, r) : r.state === State.Alert ? 0.6 : 1) * (buried(r) && r.state === State.Hide ? ALPINE.hearing : camouflage(w, r));
     if (far > vision * sight) return;
     const choice = judgeRabbit(w, r, far);
+    if (ridden && r.state === State.Flee) choice.score += RIDE.loud;
     if ((!best || choice.score > best.score) && landBetween(w, a, r)) best = choice;
   });
   // Ở đầm lầy cáo bắt thêm ếch, miễn là nó chưa xuống nước.
@@ -371,12 +375,14 @@ function chooseRabbit(w: World, a: HunterAnimal, index: Index): Choice | null {
   return best;
 }
 
-function launch(a: HunterAnimal, { prey, reasons }: Pick<Choice, 'prey' | 'reasons'>) {
+function launch(w: World, a: HunterAnimal, { prey, reasons }: Pick<Choice, 'prey' | 'reasons'>) {
   a.state = State.Hunt;
   a.targetId = prey.id;
   a.reasons = reasons;
   a.chase = 1;
-  a.intent = prey.state === State.Flee || prey.state === State.Alert ? 'chase' : 'pounce';
+  // Con do người chơi điều khiển đứng im thì chưa chắc đã biết có thú săn, nên vẫn bị vồ bất ngờ.
+  const wary = prey.state === State.Alert && rideOf(w)?.id !== prey.id;
+  a.intent = prey.state === State.Flee || wary ? 'chase' : 'pounce';
 }
 
 function decideFox(w: World, a: HunterAnimal, index: Index, season: number, light: number) {
@@ -389,17 +395,22 @@ function decideFox(w: World, a: HunterAnimal, index: Index, season: number, ligh
   if (a.state === State.Stalk) {
     const prey = index.byId.get(a.targetId);
     const far = prey ? distance(a, prey) : Infinity;
+    if (prey && vanished(w, prey, a)) {
+      // Mất dấu: đi tới chỗ thấy lần cuối rồi tìm con khác.
+      escaped(w, prey, a.species);
+      return loseTrack(w, a);
+    }
     const ok = prey && !w.burrow[tileAt(prey.x, prey.y)] && far < SPECIES.fox.vision * 1.2 && landBetween(w, a, prey);
     if (ok && w.tick - a.since < STALK.fox.maxTicks) {
       // Tới gần hoặc bị lộ thì vồ ngay; còn xa mà mồi đã chạy thì bỏ.
       if (buried(prey) && prey.state === State.Hide) {
         // Con mồi nằm dưới tuyết: nghe cho đúng chỗ rồi nhảy bổ đầu xuống.
         if (far >= ALPINE.plungeAt) return setTarget(a, State.Stalk, prey.x, prey.y, 'stalk');
-        launch(a, { prey, reasons: a.reasons });
+        launch(w, a, { prey, reasons: a.reasons });
         a.intent = 'plunge';
         return;
       }
-      if (far < STALK.fox.launchAt || (prey.state === State.Flee && far < 6)) return launch(a, { prey, reasons: a.reasons });
+      if (far < STALK.fox.launchAt || (prey.state === State.Flee && far < 6)) return launch(w, a, { prey, reasons: a.reasons });
       if (prey.state !== State.Flee) {
         setTarget(a, State.Stalk, prey.x, prey.y, 'stalk');
         return;
@@ -429,6 +440,14 @@ function decideFox(w: World, a: HunterAnimal, index: Index, season: number, ligh
   else if (!travel(w, a, habit)) wander(w, a, 12);
 }
 
+/** Quay đi hướng khác và một lúc sau mới tìm mồi lại */
+function loseTrack(w: World, a: HunterAnimal) {
+  const to = openWay(w, a, a.heading + w.rng.range(1.5, 4.7), 6);
+  a.targetId = 0;
+  a.chase = -HUNT[a.species].restTicks;
+  setTarget(a, State.Wander, to.x, to.y, 'scent');
+}
+
 /** Không thấy mồi thì xoay sang quả rừng hoặc chuột, tùy mùa. */
 function forage(w: World, a: HunterAnimal, habit: Habit) {
   const here = tileAt(a.x, a.y);
@@ -447,6 +466,8 @@ export function decideHunter(w: World, a: HunterAnimal, index: Index, season: nu
   if (!planned && a.state !== State.Stalk && leaveIce(w, a)) return;
   if (a.state !== State.Hunt && thirsty(w, a) && goDrink(w, a)) return;
   if (a.chase < 0) {
+    // Vừa mất dấu con mồi thì đi hẳn ra chỗ khác rồi mới nghỉ.
+    if (a.state === State.Wander && a.intent === 'scent' && !arrived(a)) return;
     setTarget(a, State.Rest, a.x, a.y, a.intent === 'wait' ? 'wait' : null);
     return;
   }
@@ -493,7 +514,7 @@ export function pursue(w: World, a: HunterAnimal, index: Index, dead: Map<number
     escaped(w, prey, a.species);
     return giveUp();
   }
-  if (warded(w, prey)) {
+  if (warded(w, prey) || vanished(w, prey, a)) {
     escaped(w, prey, a.species);
     return giveUp();
   }
@@ -552,7 +573,7 @@ export function pursue(w: World, a: HunterAnimal, index: Index, dead: Map<number
   const frail = !isAdult(prey) ? STRIKE.young : isWeak(prey) ? STRIKE.weak : isOld(prey) ? STRIKE.old : STRIKE.healthy;
   const surprise = a.intent === 'plunge' ? ALPINE.plungeHit : a.intent === 'pounce' && prey.state !== State.Flee ? STRIKE.unaware : 1;
   const perched = prey.species === 'goat' && onCliff(w, prey) ? ALPINE.perched : 1;
-  const dodge = prey.intent === 'zigzag' ? STRIKE.zigzag : 1;
+  const dodge = jinking(w, prey) ? RIDE.dodge : prey.intent === 'zigzag' ? STRIKE.zigzag : 1;
   const chance = (habit.strike ?? 1) * h.catchChance * teamwork * frail * surprise * dodge * perched * STRIKE.guard ** guards;
   if (w.rng.chance((chance * around) / (around + h.scarceAt))) {
     dead.set(prey.id, 'hunted');

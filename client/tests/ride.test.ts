@@ -128,6 +128,8 @@ it('đứng giữa bãi trống không chịu chạy thì bị thú săn bắt',
   wild.forEach((f, k) => w.animals.push(Object.assign(f, { x: a.x + 5, y: a.y + k - 1, energy: 0.3, water: 1, state: State.Wander, tx: a.x + 5, ty: a.y, chase: 0, targetId: -1 })));
   for (let k = 0; k < 4000 && w.animals.includes(a); k++) {
     a.energy = a.water = 0.9;
+    // Cỏ cao thì nấp được, nên để trụi.
+    w.grass[tileAt(a.x, a.y)] = 0;
     step(w);
   }
   expect(w.kin.get(a.id)?.cause).toBe('hunted');

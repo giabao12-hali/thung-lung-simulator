@@ -1,4 +1,4 @@
-import { CLIMATE, DECIDE_INTERVAL, FIRE, FLOCK, MARSH, SPECIES, STALK, TICKS_PER_DAY, WEATHER, ZONES } from './config';
+import { CLIMATE, DECIDE_INTERVAL, FIRE, FLOCK, MARSH, RIDE, SPECIES, STALK, TICKS_PER_DAY, WEATHER, ZONES } from './config';
 import { dayOf, daylight, seasonOf } from './calendar';
 import { Zone } from './habits';
 import { Index, arrived, isHunter, jostle, move, zoneOf } from './body';
@@ -89,7 +89,7 @@ export function updateAnimals(w: World) {
     const running = a.state === State.Flee || a.state === State.Hunt || a.state === State.Guard;
     const idle = a.state === State.Rest || a.state === State.Hide || a.state === State.Alert;
     const tame = a.species === 'sheep' || a.species === 'dog';
-    const effort = running ? (tame ? FLOCK.trot : 1.8) : a.intent === 'hibernate' ? MARSH.sleepCost : idle ? 0.55 : 1;
+    const effort = running ? (tame ? FLOCK.trot : ride?.id === a.id ? RIDE.effort : 1.8) : a.intent === 'hibernate' ? MARSH.sleepCost : idle ? 0.55 : 1;
     a.age += 1 / TICKS_PER_DAY;
     a.energy -= (s.energyPerDay * effort * (1 + (cold ? cold * exposed(w, a) : 0))) / TICKS_PER_DAY;
     a.water -= (s.thirstPerDay * thirst * (idle ? 0.6 : 1)) / TICKS_PER_DAY;

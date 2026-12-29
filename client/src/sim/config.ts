@@ -624,7 +624,33 @@ export const RIDE = {
   reach: 1.5,
   /** Ăn uống tới mức này thì coi như no */
   full: 0.99,
+  /** Chạy tốn sức gấp mấy lần đi; thấp hơn thỏ thường vì đã có sức bền giới hạn */
+  effort: 1.3,
+  /** Sức bền: mỗi tick mất khi chạy, hồi khi đi và khi đứng yên */
+  wind: { run: 0.02, walk: 0.005, still: 0.013 },
+  /** Đã hụt hơi thì phải hồi tới mức này mới chạy tiếp được */
+  secondWind: 0.3,
+  /** Thú săn thấy hoặc nghe được từ bao xa, nhân với tầm nhìn của nó */
+  notice: { run: 1.4, walk: 0.9, busy: 0.75, still: 0.6 },
+  /** Tiếng chạy làm thú săn chú ý tới con này hơn những con khác */
+  loud: 0.3,
+  /** Cỏ cao từ mức nào thì bắt đầu che, và mức nào thì che kín */
+  cover: [0.45, 0.75],
+  /** Cỏ che kín thì giảm bao nhiêu phần bị thấy, khi đứng yên và khi đi */
+  hiding: { still: 0.65, walk: 0.3 },
+  /** Nằm im trong cỏ và thú săn còn cách hơn chừng này thì mỗi tick có cơ hội mất dấu */
+  lostBeyond: 2,
+  lost: 0.07,
+  /** Rẽ gắt hơn chừng này radian thì trong ít tick sau khó bị vồ trúng */
+  jink: 0.9,
+  jinkTicks: 8,
+  dodge: 0.45,
+  /** Nghe được thú săn từ bao xa, khi đứng yên, khi đi và khi chạy */
+  hear: { still: 13, walk: 9, run: 6 },
+  /** Con đang rình thì đi rón rén, chỉ nghe được ở chừng này phần quãng trên */
+  sneak: 0.6,
 };
+
 
 export const HUNT = {
   fox: {

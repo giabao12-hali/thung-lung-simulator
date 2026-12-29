@@ -6,7 +6,7 @@ import type { Row } from '../sim/ledger';
 import type { Life, Relative } from '../sim/lineage';
 import type { Activity, SkipTo } from '../sim/activities';
 import type { Aim } from '../sim/powers';
-import type { Chances, Deed } from '../sim/ride';
+import type { Chances, Deed, Threat } from '../sim/ride';
 import type { Power } from '../sim/powerlist';
 import type { ChronicleEntry, DeathCause, FireCause, Food, Intent, Miracle, Reason, Sample, Sky, Species, State, Weather } from '../sim/types';
 
@@ -152,7 +152,7 @@ export type FromWorker =
   /** fresh: thế giới vừa tạo */
   | { type: 'world'; fresh: boolean; biome: Biome; seed: number; height: Float32Array; waterLevel: number; land: Int32Array; zone: Uint8Array; river: Uint8Array; riverTop: Float32Array; downstream: Int32Array; fold: number | null }
   /** hunt: id con đầu đàn của cuộc săn đang diễn ra, 0 = không có */
-  | { type: 'frame'; tick: number; animals: Float32Array; hunt: number; /** Cuộc săn đó nhắm vào loài nào */ quarry: Species | null; weather: WeatherFrame; flock: FlockFrame | null; /** Xác mồi trên núi tuyết: x, y, phần thịt còn lại */ carrion: number[]; spirit: number; /** Linh Khí thêm được mỗi ngày */ spiritPerDay: number; miracles: Miracle[] }
+  | { type: 'frame'; tick: number; animals: Float32Array; hunt: number; /** Cuộc săn đó nhắm vào loài nào */ quarry: Species | null; weather: WeatherFrame; flock: FlockFrame | null; /** Xác mồi trên núi tuyết: x, y, phần thịt còn lại */ carrion: number[]; spirit: number; /** Linh Khí thêm được mỗi ngày */ spiritPerDay: number; miracles: Miracle[]; /** Thú săn mà con đang nhập vai nghe thấy */ threats: Threat[] }
   /** RGBA mỗi ô: cỏ, cây, độ ẩm, hang */
   | { type: 'fields'; data: Uint8Array; /** Bốn số mỗi ô: lửa, tro, băng, bỏ trống */ scars: Uint8Array }
   /** Trả lời cho 'cast'; refused = lý do không dùng được */

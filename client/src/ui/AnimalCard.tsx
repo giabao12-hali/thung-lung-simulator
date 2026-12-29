@@ -142,10 +142,10 @@ export function age(days: number) {
   return `${(days / DAYS_PER_YEAR).toFixed(1).replace('.', ',')} năm tuổi`;
 }
 
-export function Gauge({ label, value }: { label: string; value: number }) {
+export function Gauge({ label, value, warn }: { label: string; value: number; warn?: boolean }) {
   const v = Math.round(Math.min(1, Math.max(0, value)) * 100);
   return (
-    <div className={v < 25 && (label === 'Sức lực' || label === 'Nước') ? 'gauge low' : 'gauge'}>
+    <div className={(warn ?? (v < 25 && (label === 'Sức lực' || label === 'Nước'))) ? 'gauge low' : 'gauge'}>
       <span>{label}</span>
       <div role="meter" aria-label={label} aria-valuenow={v} aria-valuemin={0} aria-valuemax={100}>
         <i style={{ width: `${v}%` }} />

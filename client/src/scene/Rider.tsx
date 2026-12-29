@@ -200,7 +200,10 @@ export function Rider({ world, id }: { world: WorldInfo; id: number }) {
     shared.uFocus.value.set(pose.x, pose.y, pose.z, 1);
     shared.uFocusDir.value.set(-Math.cos(look.yaw), -Math.sin(look.yaw));
     shared.uFocusWide.value = 0.5;
-    shared.uParting.value = 1;
+    // Nấp trong cỏ thì để cỏ đứng cao hơn, cho thấy là đang được che.
+    const covered = sim.getState().selected?.can?.cover ?? 0;
+    const part = steering.angle === null ? 1 - 0.55 * covered : 1;
+    shared.uParting.value += (part - shared.uParting.value) * (1 - Math.exp(-dt * 5));
     mark.current?.position.set(goal.x, pose.y + 1.75 + Math.sin(shared.uTime.value * 3) * 0.05, goal.z);
   });
   // Dấu nhỏ trên đầu để không lẫn với những con khác lúc cỏ cao.

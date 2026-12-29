@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { look, pose, stick } from '../scene/Rider';
 import { SEASON_NAMES, nameIn, seasonOf, yearOf } from '../sim/calendar';
+import type { Biome } from '../sim/biomes';
+import type { Chances, Peril } from '../sim/ride';
 import { SIZE, TICKS_PER_DAY } from '../sim/config';
 import { ALL_SPECIES, State } from '../sim/types';
 import { narrow, sim, type UiState, type WorldInfo } from '../worker/client';
@@ -55,6 +57,76 @@ function Compass({ label, find }: { label: string; find: () => { x: number; z: n
       {label} <strong ref={text} />
     </p>
   );
+}
+
+const WARNINGS: Record<Peril, (who: string) => string> = {
+  1: (who) => `Có ${who} ở gần`,
+  2: (who) => `${who[0].toUpperCase()}${who.slice(1)} đang rình bạn`,
+  3: (who) => `${who[0].toUpperCase()}${who.slice(1)} đang đuổi bạn! Rẽ gấp hoặc chạy về hang`,
+};
+const SAFE_MS = 2500;
+
+/** Mũi tên quanh con thỏ chỉ về phía từng con thú săn nghe được, và một dòng báo ở phía trên */
+function Danger({ biome }: { biome: Biome }) {
+  const arrows = useRef<(HTMLElement | null)[]>([]);
+  const [peril, setPeril] = useState<Peril | 0>(0);
+  const [who, setWho] = useState('');
+  const [safe, setSafe] = useState(false);
+  useEffect(() => {
+    let was: Peril | 0 = 0;
+    let quiet = 0;
+    let frame = requestAnimationFrame(function draw(now) {
+      frame = requestAnimationFrame(draw);
+      const { threats } = sim.live;
+      arrows.current.forEach((el, k) => {
+        if (!el) return;
+        const t = pose.ready ? threats[k] : undefined;
+        el.style.visibility = t ? 'visible' : 'hidden';
+        if (!t) return;
+        el.dataset.peril = String(t.peril);
+        el.style.transform = `rotate(${Math.atan2(t.y - pose.z, t.x - pose.x) - look.yaw}rad)`;
+      });
+      const top = threats[0];
+      const next = top?.peril ?? 0;
+      if (top) setWho(nameIn(top.species, biome).toLowerCase());
+      if (next !== was) {
+        // Vừa bị đuổi mà giờ không còn con nào đuổi nữa.
+        if (was === 3) quiet = now + SAFE_MS;
+        if (next === 3) quiet = 0;
+        was = next;
+        setPeril(next);
+      }
+      setSafe(now < quiet);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [biome]);
+  return (
+    <>
+      {peril === 3 && <div className="chased" aria-hidden="true" />}
+      <div className="ring" aria-hidden="true">
+        {[0, 1, 2, 3].map((k) => (
+          <i
+            key={k}
+            ref={(el) => {
+              arrows.current[k] = el;
+            }}
+          />
+        ))}
+      </div>
+      <p className="warning" role="status" data-peril={safe && peril < 3 ? 0 : peril}>
+        {safe && peril < 3 ? 'Thoát rồi!' : peril > 0 && WARNINGS[peril as Peril](who)}
+      </p>
+    </>
+  );
+}
+
+/** Đang lộ mình tới đâu, nói bằng lời */
+function hiding(state: State, can: Chances) {
+  if (state === State.Hide) return 'Trong hang, không con nào vào được';
+  if (can.spent) return 'Hụt hơi, chưa chạy lại được';
+  if (state === State.Flee) return 'Chạy rất ồn, dễ bị nghe thấy';
+  if (can.cover > 0.6) return state === State.Wander ? 'Đi trong cỏ cao, đứng im sẽ kín hơn' : 'Nấp trong cỏ cao, khó bị thấy';
+  return can.cover > 0.2 ? 'Cỏ che được một phần' : 'Chỗ trống, không có gì che';
 }
 
 const hasHole = (i: number) => (sim.live.fields?.[i * 4 + 3] ?? 0) > 0;
@@ -162,6 +234,7 @@ export function RideHud({ state }: { state: UiState }) {
   const meal = can?.eat && EATING[can.eat].replace('Đang ', '').replace(/^./, (c) => c.toUpperCase());
   return (
     <div className="hud ride">
+      <Danger biome={world.biome} />
       <section className="rider" aria-label="Con vật bạn đang nhập vai">
         <h2>{name}</h2>
         <p>
@@ -169,7 +242,14 @@ export function RideHud({ state }: { state: UiState }) {
         </p>
         <Gauge label="Sức lực" value={d.energy} />
         <Gauge label="Nước" value={d.water} />
+        {can && (
+          <>
+            <Gauge label="Sức bền" value={can.wind} warn={can.spent} />
+            <Gauge label="Lộ mình" value={can.shown} warn={can.shown > 0.65} />
+          </>
+        )}
         <p className="doing">{BY_HAND[d.state] ?? doing(d)}</p>
+        {can && <p>{hiding(d.state, can)}</p>}
         {d.pregnant && <p>Đang mang thai</p>}
       </section>
       <section className="finder" aria-label="Chỉ đường">

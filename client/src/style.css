@@ -428,6 +428,9 @@ body:has(.guide[data-step='land']) .land-card,
 .ride .keys { left: 16px; bottom: 16px; padding: 8px 16px; color: var(--muted); }
 .ride .deeds { right: 16px; bottom: 16px; background: none; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 .deeds button { min-height: 44px; padding: 0 16px; background: var(--ink); color: #1c251e; font-weight: 600; border-radius: 6px; pointer-events: auto; }
+.deeds .now { background: #ff8a5c; }
+.deeds .far { opacity: 0.6; }
+.ride .rider .aiming { color: #ffe6a8; }
 .deeds .leave { background: var(--panel); color: var(--ink); font-weight: 400; }
 kbd { font: inherit; font-size: 12px; padding: 1px 6px; margin-right: 4px; border: 1px solid currentColor; border-radius: 4px; opacity: 0.7; }
 .ride .stick { left: 24px; bottom: 24px; width: 128px; height: 128px; border-radius: 50%; display: grid; place-items: center; pointer-events: auto; touch-action: none; }

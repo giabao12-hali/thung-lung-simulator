@@ -1,4 +1,4 @@
-import { ALARM, FOOD, SIZE, SPECIES, STALK } from './config';
+import { ALARM, FOOD, RIDE, SIZE, SPECIES, STALK } from './config';
 import { preySight } from './water';
 import { cellAt, arrived, distance, followField, isAdult, landBetween, openWay, setTarget, type Index } from './body';
 import { bestFood, fording, habitOf, seekMate, shelter, thirsty, travel, wander } from './needs';
@@ -7,10 +7,11 @@ import { goDrink, keepWarm, leaveIce } from './ice';
 import { tileAt } from './terrain';
 import { buried, digIn } from './alpine';
 import { inYard } from './obstacles';
+import { herdCaller, stealth } from './ride';
 import { State, type Animal, type World } from './types';
 
 /** Thú săn đang rượt thì ai cũng thấy; đang rình thì phải lại gần mới lộ; đang nằm thì coi như vô hại. */
-function exposure(h: Animal): number {
+export function exposure(h: Animal): number {
   const e = STALK.exposure;
   if (h.state === State.Hunt) return e.hunt;
   if (h.state === State.Stalk) return h.species === 'fox' ? e.foxStalk : e.wolfStalk;
@@ -19,7 +20,7 @@ function exposure(h: Animal): number {
 
 export function spotEnemy(w: World, a: Animal, index: Index, sight: number): Animal | null {
   const clear = preySight(w);
-  const seen = (h: Animal) => distance(a, h) < sight * clear * exposure(h) * w.rng.range(0.8, 1.2);
+  const seen = (h: Animal) => distance(a, h) < sight * clear * exposure(h) * stealth(w, h) * w.rng.range(0.8, 1.2);
   return (
     index.nearest('wolf', a.x, a.y, sight, seen) ??
     (a.species === 'rabbit' ? index.nearest('fox', a.x, a.y, sight, seen) : null)
@@ -140,6 +141,16 @@ function standsGuard(w: World, a: Animal, herd: Herd) {
   return herd.size >= 4 && isAdult(a) && a.energy > 0.5 && (Math.floor(w.tick / 80) + a.id) % ALARM.sentinelOneIn === 0;
 }
 
+/** Con đầu đàn do người chơi điều khiển đang gọi thì đi theo nó. */
+function heed(w: World, a: Animal): boolean {
+  const lead = herdCaller(w);
+  if (!lead || a.energy < 0.35) return false;
+  const far = distance(a, lead);
+  if (far > RIDE.call.reach || far < RIDE.call.close || !landBetween(w, a, lead)) return false;
+  setTarget(a, State.Travel, lead.x, lead.y, 'follow');
+  return true;
+}
+
 function wanderWithHerd(w: World, a: Animal, index: Index, herd: Herd) {
   if (a.state === State.Wander && !arrived(a) && !w.rng.chance(0.03)) return;
   // Con non bám theo hươu cái gần nhất.
@@ -196,6 +207,7 @@ export function decideGrazer(w: World, a: Animal, index: Index, season: number, 
   if (thirsty(w, a) && goDrink(w, a)) return;
   if (shelter(w, a) || fording(w, a)) return;
   const habit = habitOf(w, a, season);
+  if (herd && heed(w, a)) return;
   // Hươu di cư theo mùa: còn sức thì đi tới vùng mới rồi mới ăn.
   if (herd && light > 0.2 && a.energy > 0.55) {
     if (seekMate(w, a, index, season) || travel(w, a, habit)) return;

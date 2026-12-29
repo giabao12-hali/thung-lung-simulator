@@ -7,6 +7,7 @@ import type { Life, Relative } from '../sim/lineage';
 import type { Activity, SkipTo } from '../sim/activities';
 import type { Aim } from '../sim/powers';
 import type { Chances, Courtship, Deed, Heir, Threat } from '../sim/ride';
+import type { Beast } from '../sim/prowl';
 import type { Power } from '../sim/powerlist';
 import type { ChronicleEntry, DeathCause, FireCause, Food, Intent, Miracle, Reason, Sample, Sky, Species, State, Weather } from '../sim/types';
 
@@ -40,7 +41,7 @@ export type ToWorker =
   /** Tên trống = lấy lại tên có sẵn */
   /** Nhập vai một con vật, null = thôi */
   | { type: 'ride'; id: number | null }
-  | { type: 'steer'; angle: number | null; run: boolean }
+  | { type: 'steer'; angle: number | null; run: boolean; sneak: boolean }
   | { type: 'deed'; deed: Deed }
   | { type: 'rename'; id: number; name: string }
   | { type: 'love'; id: number; loved: boolean }
@@ -89,6 +90,8 @@ export interface AnimalDetail {
   can: Chances | null;
   /** Đang được nhập vai thì chuyện kết đôi tới đâu */
   love: Courtship | null;
+  /** Đang được nhập vai thì mồi, đàn và bầy ra sao */
+  beast: Beast | null;
   /** Vừa chết khi đang được nhập vai: những con có thể sống tiếp thay nó */
   heirs: Heir[];
   /** Có giá trị khi con vật vừa chết */

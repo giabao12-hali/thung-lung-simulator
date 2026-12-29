@@ -2,8 +2,9 @@ import { MapControls } from '@react-three/drei';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import type { PerspectiveCamera } from 'three';
-import { SIZE } from '../sim/config';
+import { SIZE, isRideable } from '../sim/config';
 import type { Biome } from '../sim/biomes';
+import type { Species } from '../sim/types';
 import { MENU_WIDTH, narrow, sim, type WorldInfo } from '../worker/client';
 import { Animals } from './Animals';
 import { background, easeWeather, shared, updateAtmosphere } from './atmosphere';
@@ -68,7 +69,7 @@ function MakeRoom() {
   return null;
 }
 
-export function Valley({ world, overview, riding }: { world: WorldInfo; overview: boolean; riding: number | null }) {
+export function Valley({ world, overview, riding, species }: { world: WorldInfo; overview: boolean; riding: number | null; species: Species | null }) {
   return (
     <Canvas flat dpr={[1, 1.5]} camera={{ position: [0, 74, 98], fov: 36, near: 1, far: 400 }}>
       <MakeRoom />
@@ -90,7 +91,7 @@ export function Valley({ world, overview, riding }: { world: WorldInfo; overview
             <Weather world={world} />
             <Powers world={world} />
           </group>
-          {riding !== null && <Rider key={riding} world={world} id={riding} />}
+          {riding !== null && species && isRideable(species) && <Rider key={riding} world={world} id={riding} species={species} />}
           <Shadows />
           <Reflection />
         </>

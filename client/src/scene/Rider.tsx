@@ -1,15 +1,30 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
-import { SIZE } from '../sim/config';
+import { SIZE, type Rideable } from '../sim/config';
+import type { Species } from '../sim/types';
 import { sim, type WorldInfo } from '../worker/client';
 import { shared } from './atmosphere';
+import { drawn } from './drawn';
 import { groundY } from './ground';
 
 const half = SIZE / 2;
 /** Cần cảm ứng: -1..1 mỗi trục, y dương là tiến tới. Đẩy gần hết cỡ thì chạy. */
 export const stick = { x: 0, y: 0 };
 const STICK_RUN = 0.85;
+/** Đẩy nhẹ thì rón rén */
+const STICK_SNEAK = 0.55;
+
+/** Camera lùi xa bao nhiêu, nhìn vào điểm cao bao nhiêu, và dấu trên đầu ở đâu, tùy con to hay nhỏ */
+const RIGS: Record<Rideable, { far: number; high: number; mark: number }> = {
+  rabbit: { far: 5.2, high: 0.75, mark: 1.75 },
+  fox: { far: 6.4, high: 0.95, mark: 2 },
+  wolf: { far: 7.4, high: 1.2, mark: 2.5 },
+  deer: { far: 8.6, high: 1.6, mark: 3.7 },
+  heron: { far: 7.2, high: 1.3, mark: 3 },
+};
+/** Con bấm phím cách là vồ hoặc mổ, không phải chui hang */
+export const strikes = (s: Species) => s === 'fox' || s === 'wolf' || s === 'heron';
 /** Chỗ con vật nhập vai đang được vẽ, đoán trước nửa nhịp để bấm phím là thấy phản hồi ngay */
 export const pose = { ready: false, x: 0, y: 0, z: 0, heading: 0 };
 /** Hướng camera đang nhìn, trên mặt đất */
@@ -46,6 +61,15 @@ export function predict(x: number, z: number, heading: number, dx: number, dz: n
   return pose;
 }
 
+const TALL: Partial<Record<Species, number>> = { frog: 0.9, sheep: 2, goat: 2, deer: 3.2, buffalo: 2.8 };
+
+/** Chỗ một con vật đang được vẽ, đã làm mượt giữa hai bước mô phỏng */
+function whereIs(id: number) {
+  const { data, count } = drawn;
+  for (let k = 0; k < count; k++) if (data[k * 4] === id) return { x: data[k * 4 + 1], y: data[k * 4 + 2], z: data[k * 4 + 3] };
+  return null;
+}
+
 interface Controls {
   target: THREE.Vector3;
 }
@@ -60,12 +84,14 @@ const seat = new THREE.Vector3();
 const aim = new THREE.Vector3();
 
 /** Camera thấp sau lưng con vật, cùng phím và cần điều khiển */
-export function Rider({ world, id }: { world: WorldInfo; id: number }) {
+export function Rider({ world, id, species }: { world: WorldInfo; id: number; species: Rideable }) {
+  const build = RIGS[species];
   const { gl } = useThree();
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const controls = useThree((s) => s.controls) as unknown as Controls | null;
   const mark = useRef<THREE.Mesh>(null);
-  const rig = useRef({ pitch: 0.34, far: 5.2, touchedAt: 0, settled: false });
+  const prey = useRef<THREE.Mesh>(null);
+  const rig = useRef({ pitch: 0.34, far: build.far, touchedAt: 0, settled: false });
 
   useEffect(() => {
     pose.ready = false;
@@ -73,6 +99,7 @@ export function Rider({ world, id }: { world: WorldInfo; id: number }) {
     stick.x = stick.y = 0;
     const held = new Set<string>();
     let run = false;
+    let sneak = false;
     const lens = { fov: camera.fov, near: camera.near };
     camera.fov = FOV;
     camera.near = 0.15;
@@ -88,7 +115,8 @@ export function Rider({ world, id }: { world: WorldInfo; id: number }) {
       const push = Math.hypot(x, y);
       // Phải của camera là hướng nhìn quay thêm một góc vuông.
       const angle = push < 0.25 ? null : look.yaw + Math.atan2(x, y);
-      sim.steer(angle, run || Math.hypot(stick.x, stick.y) > STICK_RUN);
+      const lean = Math.hypot(stick.x, stick.y);
+      sim.steer(angle, run || lean > STICK_RUN, strikes(species) && (sneak || (lean > 0 && lean < STICK_SNEAK)));
     };
     const onKey = (e: KeyboardEvent) => {
       const down = e.type === 'keydown';
@@ -105,11 +133,15 @@ export function Rider({ world, id }: { world: WorldInfo; id: number }) {
         sim.deed('eat');
       } else if (e.code === 'KeyQ') {
         sim.deed('drink');
+      } else if (e.code === 'KeyC') {
+        sneak = !sneak;
+      } else if (e.code === 'KeyR') {
+        sim.deed('call');
       } else if (e.code === 'KeyF') {
         sim.deed('mate');
       } else if (e.code === 'Space') {
         e.preventDefault();
-        sim.deed('hide');
+        sim.deed(strikes(species) ? 'strike' : 'hide');
       } else return;
       steer();
     };
@@ -136,7 +168,7 @@ export function Rider({ world, id }: { world: WorldInfo; id: number }) {
       if (drag?.id === e.pointerId) drag = null;
     };
     const onWheel = (e: WheelEvent) => {
-      rig.current.far = THREE.MathUtils.clamp(rig.current.far * Math.exp(e.deltaY * 0.001), 3, 11);
+      rig.current.far = THREE.MathUtils.clamp(rig.current.far * Math.exp(e.deltaY * 0.001), build.far * 0.6, build.far * 2.1);
     };
     // Camera xoay thì hướng "tiến tới" cũng đổi, nên phải báo lại đều đặn.
     const beat = setInterval(steer, 50);
@@ -169,7 +201,7 @@ export function Rider({ world, id }: { world: WorldInfo; id: number }) {
       controls?.target.copy(target);
       pose.ready = false;
     };
-  }, [id, camera, controls, gl]);
+  }, [id, species, build, camera, controls, gl]);
 
   useFrame((_, dt) => {
     if (!pose.ready || !controls) return;
@@ -181,7 +213,7 @@ export function Rider({ world, id }: { world: WorldInfo; id: number }) {
       const off = turnTo(look.yaw, steering.angle);
       if (Math.abs(off) < 2.4) look.yaw += Math.sin(off) * dt * 1.3;
     }
-    goal.set(pose.x - half, pose.y + 0.75, pose.z - half);
+    goal.set(pose.x - half, pose.y + build.high, pose.z - half);
     const flat = Math.cos(r.pitch) * r.far;
     eye.set(goal.x - Math.cos(look.yaw) * flat, goal.y + Math.sin(r.pitch) * r.far, goal.z - Math.sin(look.yaw) * flat);
     // Không chui xuống đất hay xuống nước.
@@ -206,14 +238,30 @@ export function Rider({ world, id }: { world: WorldInfo; id: number }) {
     const covered = sim.getState().selected?.can?.cover ?? 0;
     const part = steering.angle === null ? 1 - 0.55 * covered : 1;
     shared.uParting.value += (part - shared.uParting.value) * (1 - Math.exp(-dt * 5));
-    mark.current?.position.set(goal.x, pose.y + 1.75 + Math.sin(shared.uTime.value * 3) * 0.05, goal.z);
+    mark.current?.position.set(goal.x, pose.y + build.mark + Math.sin(shared.uTime.value * 3) * 0.05, goal.z);
+    // Dấu trên đầu con mồi đang nhắm, đổi màu khi đã vào tầm vồ.
+    const quarry = sim.getState().selected?.beast?.quarry;
+    const spot = quarry ? whereIs(quarry.id) : null;
+    if (prey.current) {
+      prey.current.visible = spot !== null;
+      if (spot && quarry) {
+        prey.current.position.set(spot.x - half, spot.y + (TALL[quarry.species] ?? 1.5) + Math.sin(shared.uTime.value * 5) * 0.07, spot.z - half);
+        (prey.current.material as THREE.MeshBasicMaterial).color.set(quarry.reach ? '#ff6a45' : '#ffc861');
+      }
+    }
   });
   // Dấu nhỏ trên đầu để không lẫn với những con khác lúc cỏ cao.
   return (
-    <mesh ref={mark} rotation-x={Math.PI} renderOrder={2}>
-      <coneGeometry args={[0.09, 0.16, 4]} />
-      <meshBasicMaterial color="#fff6d8" transparent opacity={0.9} depthTest={false} />
-    </mesh>
+    <>
+      <mesh ref={mark} rotation-x={Math.PI} renderOrder={2}>
+        <coneGeometry args={[0.09, 0.16, 4]} />
+        <meshBasicMaterial color="#fff6d8" transparent opacity={0.9} depthTest={false} />
+      </mesh>
+      <mesh ref={prey} rotation-x={Math.PI} renderOrder={2} visible={false}>
+        <coneGeometry args={[0.16, 0.3, 4]} />
+        <meshBasicMaterial transparent opacity={0.95} depthTest={false} />
+      </mesh>
+    </>
   );
 }
 

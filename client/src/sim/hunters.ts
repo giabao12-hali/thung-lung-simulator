@@ -61,7 +61,9 @@ class Score {
 
 /** Con trưởng thành từng trải và khỏe nhất dẫn bầy; những con ở gần đi theo. */
 export function organisePacks(w: World, index: Index) {
-  const rank = (a: Animal) => Math.min(a.age, a.maxAge * 0.7) / a.maxAge + a.energy * 0.3;
+  // Con lớn do người chơi điều khiển thì dẫn bầy.
+  const player = rideOf(w)?.id;
+  const rank = (a: Animal) => Math.min(a.age, a.maxAge * 0.7) / a.maxAge + a.energy * 0.3 + (a.id === player && isAdult(a) ? 10 : 0);
   const wolves = w.animals.filter((a) => a.species === 'wolf').sort((a, b) => rank(b) - rank(a) || a.id - b.id);
   const placed = new Set<number>();
   // Đang vây mồi thì giữ nguyên bầy cho tới khi xong.
@@ -149,12 +151,14 @@ export function judgeGoat(w: World, g: Animal, index: Index, far: number): Choic
 function chooseDeer(w: World, pack: Animal[], index: Index, season: number): Choice | null {
   let best: Choice | null = null;
   const seen = new Set<number>();
+  const player = rideOf(w)?.id;
   for (const wolf of pack) {
     const vision = SPECIES.wolf.vision * hunterSight(w);
     index.near('deer', wolf.x, wolf.y, vision, (d) => {
       if (seen.has(d.id) || warded(w, d)) return;
       const far = distance(wolf, d);
       if (zoneOf(w, d) === Zone.Forest && far > vision * ZONES.hunterSightInForest) return;
+      if (d.id === player && far > vision * noticed(w, d)) return;
       if (!landBetween(w, wolf, d)) return;
       seen.add(d.id);
       const choice = judgeDeer(w, d, index, far, season);
@@ -199,6 +203,7 @@ export function pickDecoy(pack: Animal[], leader: number, prey: Animal, index: I
 /** Mỗi tick: chuyển giai đoạn hoặc kết thúc các cuộc săn. */
 export function updateHunts(w: World, index: Index) {
   if (!w.hunts.length) return;
+  const player = rideOf(w)?.id;
   w.hunts = w.hunts.filter((h) => {
     const prey = index.byId.get(h.prey);
     const pack = packOf(w, h.leader);
@@ -224,7 +229,7 @@ export function updateHunts(w: World, index: Index) {
       return stop(true);
     }
     if (nearest > SPECIES.wolf.vision * 1.8) return stop(false);
-    const ready = active.every((a) => a.id === h.decoy || Math.abs(slotTurn(a, prey, pack, h)) < 0.45 && distance(a, prey) < STALK.wolf.launchAt + 2);
+    const ready = active.every((a) => a.id === h.decoy || a.id === player || Math.abs(slotTurn(a, prey, pack, h)) < 0.45 && distance(a, prey) < STALK.wolf.launchAt + 2);
     const spotted = prey.state === State.Flee && nearest < STALK.rushWithin;
     if (ready || spotted || w.tick - h.since > STALK.wolf.maxTicks) {
       h.phase = 'chase';
@@ -557,7 +562,13 @@ export function pursue(w: World, a: HunterAnimal, index: Index, dead: Map<number
   const burst = (a.intent === 'pounce' || a.intent === 'plunge') && a.chase < STALK[a.species].burstTicks ? STALK[a.species].burst : 1;
   move(w, a, SPECIES[a.species].run * slope * burst);
   if (distance(a, prey) >= 0.55) return;
+  bite(w, a, prey, index, dead);
+  giveUp();
+}
 
+/** Đã tới sát: bắt được hay trượt. Bắt được thì ăn và chia cho cả bầy. */
+export function bite(w: World, a: HunterAnimal, prey: Animal, index: Index, dead: Map<number, DeathCause>, odds = 1): boolean {
+  const h = HUNT[a.species];
   let around = 0;
   let guards = 0;
   index.near(prey.species, a.x, a.y, h.scarceRadius, (b, d2) => {
@@ -574,7 +585,7 @@ export function pursue(w: World, a: HunterAnimal, index: Index, dead: Map<number
   const surprise = a.intent === 'plunge' ? ALPINE.plungeHit : a.intent === 'pounce' && prey.state !== State.Flee ? STRIKE.unaware : 1;
   const perched = prey.species === 'goat' && onCliff(w, prey) ? ALPINE.perched : 1;
   const dodge = jinking(w, prey) ? RIDE.dodge : prey.intent === 'zigzag' ? STRIKE.zigzag : 1;
-  const chance = (habit.strike ?? 1) * h.catchChance * teamwork * frail * surprise * dodge * perched * STRIKE.guard ** guards;
+  const chance = odds * (habit.strike ?? 1) * h.catchChance * teamwork * frail * surprise * dodge * perched * STRIKE.guard ** guards;
   if (w.rng.chance((chance * around) / (around + h.scarceAt))) {
     dead.set(prey.id, 'hunted');
     caught(w, prey, a);
@@ -592,9 +603,9 @@ export function pursue(w: World, a: HunterAnimal, index: Index, dead: Map<number
       pack.sort((p, q) => p.energy - q.energy);
       for (const b of pack.slice(0, h.shareWith)) feed(b, h.share, habit);
     }
-  } else {
-    escaped(w, prey, a.species);
-    if (guards) a.energy = Math.max(0.02, a.energy - 0.03);
+    return true;
   }
-  giveUp();
+  escaped(w, prey, a.species);
+  if (guards) a.energy = Math.max(0.02, a.energy - 0.03);
+  return false;
 }

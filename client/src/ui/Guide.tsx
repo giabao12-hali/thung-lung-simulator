@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { drawn } from '../scene/Animals';
+import { drawn } from '../scene/drawn';
 import { SIZE } from '../sim/config';
 import { narrow, sim, type UiState } from '../worker/client';
 

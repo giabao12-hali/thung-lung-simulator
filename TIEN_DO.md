@@ -218,7 +218,12 @@ Xong khi: mỗi chuyện trong báo cáo đều dẫn về một cột mốc có
   - [x] Mũi tên chỉ bạn đời và con; nói rõ vì sao chưa kết đôi được
   - [x] Chết thì thế giới dừng, chọn con, cháu hoặc bạn đời đang mang thai để sống tiếp
   - [x] Đếm đời thứ mấy của dòng họ
-- [ ] **6.4** Các loài khác: cáo và sói đi săn, hươu theo đàn, diệc bay
+- [x] **6.4** Các loài khác: cáo và sói đi săn, hươu theo đàn, diệc bay
+  - [x] Rón rén, vồ, vồ hụt mất sức; dấu trên đầu con mồi báo đã vào tầm
+  - [x] Sói đầu đàn gọi bầy vây con mồi, bắt được thì chia
+  - [x] Hươu gọi đàn đi theo hoặc báo động có sói
+  - [x] Diệc bay qua nước và rừng, tự đáp vào bờ, đứng im rồi mổ ếch
+  - [x] Camera, nút bấm và chỉ đường riêng cho từng loài
 - [ ] **6.5** Góc nhìn từ mắt, mỗi loài thấy một kiểu
 
 ## Các giai đoạn sau (đề xuất, chưa chốt)

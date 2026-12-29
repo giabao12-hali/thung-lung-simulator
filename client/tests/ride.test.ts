@@ -31,11 +31,14 @@ const open = (w: World) =>
     return w.terrain.zone[i] === 1;
   })!;
 
-it('chỉ nhập vai được thỏ còn sống', () => {
+it('chỉ nhập vai được con còn sống thuộc năm loài', () => {
   const w = createWorld(42);
-  expect(mount(w, w.animals.find((a) => a.species === 'fox')!.id)).toBe(false);
+  const sheep = { ...w.animals[0], id: 90_000, species: 'sheep' as const };
+  w.animals.push(sheep);
+  expect(mount(w, sheep.id)).toBe(false);
   expect(mount(w, 999_999)).toBe(false);
   expect(rideOf(w)).toBeUndefined();
+  for (const s of ['rabbit', 'fox', 'wolf', 'deer'] as const) expect(mount(w, w.animals.find((a) => a.species === s)!.id)).toBe(true);
 });
 
 it('đi theo đúng hướng, chạy nhanh hơn đi, không giữ phím thì đứng yên', () => {
@@ -48,7 +51,7 @@ it('đi theo đúng hướng, chạy nhanh hơn đi, không giữ phím thì đ�
     expect(Math.abs(a.y - from.y)).toBeLessThan(0.3);
     return a.x - from.x;
   };
-  expect(go(false)).toBeCloseTo(SPECIES.rabbit.walk * RIDE.walk * 10, 0);
+  expect(go(false)).toBeCloseTo(SPECIES.rabbit.walk * RIDE.walk.rabbit * 10, 0);
   expect(a.state).toBe(State.Wander);
   expect(go(true)).toBeGreaterThan(1);
   expect(a.state).toBe(State.Flee);

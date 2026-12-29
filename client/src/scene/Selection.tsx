@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { SIZE } from '../sim/config';
 import { powerOf } from '../sim/powerlist';
 import { sim } from '../worker/client';
-import { drawn } from './Animals';
+import { drawn } from './drawn';
 import { shared } from './atmosphere';
 import { groundUnder } from './ground';
 

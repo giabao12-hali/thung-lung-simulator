@@ -1,4 +1,4 @@
-import { RIDE, SPECIES, TICKS_PER_SECOND } from '../sim/config';
+import { TICKS_PER_SECOND, isRideable, ridePace } from '../sim/config';
 import type { Biome } from '../sim/biomes';
 import type { Life } from '../sim/lineage';
 import type { Activity, SkipTo } from '../sim/activities';
@@ -139,7 +139,7 @@ class SimClient {
     /** Chỗ camera đang bay tới */
     goTo: null as { x: number; y: number } | null,
     /** Hướng người chơi đang giữ khi nhập vai, bước dài bao nhiêu, và lúc đổi gần nhất */
-    steering: { angle: null as number | null, run: false, pace: 0, at: 0 },
+    steering: { angle: null as number | null, run: false, sneak: false, pace: 0, at: 0 },
   };
   private state: UiState = { world: null, lands: [], pulse: [], overview: false, clock: 0, history: [], chronicle: [], speed: 1, selected: null, life: null, loved: [], news: [], riding: null, lives: 1, following: false, showZones: true, menu: menuWasOpen(), hunt: 0, quarry: null, sky: 'clear', weather: CALM, burning: false, valleys: [], valley: '', saving: 'ok', showValleys: false, showStats: false, stats: null, spirit: 0, spiritPerDay: 0, showPowers: false, aiming: null, calling: null, refused: null, casts: 0, debug: false, activities: {}, missing: null };
   private selectedId: number | null = null;
@@ -260,7 +260,7 @@ class SimClient {
   ride(id: number | null, heir = false) {
     const { riding, selected } = this.state;
     if (id === null && riding === null) return;
-    this.live.steering = { angle: null, run: false, pace: 0, at: 0 };
+    this.live.steering = { angle: null, run: false, sneak: false, pace: 0, at: 0 };
     if (id !== null) {
       if (riding === null) this.speedBefore = this.state.speed;
       this.select(id);
@@ -275,14 +275,15 @@ class SimClient {
     this.post({ type: 'ride', id });
   }
 
-  steer(angle: number | null, run: boolean) {
+  steer(angle: number | null, run: boolean, sneak: boolean) {
     const { live } = this;
     const was = live.steering;
     const same = angle === was.angle || (angle !== null && was.angle !== null && Math.abs(angle - was.angle) < 0.02);
-    if (same && run === was.run) return;
-    const { walk, run: dash } = SPECIES.rabbit;
-    live.steering = { angle, run, pace: run ? dash : walk * RIDE.walk, at: performance.now() };
-    this.post({ type: 'steer', angle, run });
+    if (same && run === was.run && sneak === was.sneak) return;
+    const species = this.state.selected?.species;
+    const gait = run ? 'run' : sneak ? 'sneak' : 'walk';
+    live.steering = { angle, run, sneak, pace: species && isRideable(species) ? ridePace(species, gait) : 0, at: performance.now() };
+    this.post({ type: 'steer', angle, run, sneak });
   }
 
   deed(deed: Deed) {

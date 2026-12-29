@@ -1,4 +1,4 @@
-import { DAYS_PER_YEAR, FOOD } from '../sim/config';
+import { DAYS_PER_YEAR, FOOD, isRideable } from '../sim/config';
 import { nameIn } from '../sim/calendar';
 import { BIOMES, type Biome } from '../sim/biomes';
 import { State, type DeathCause, type Food, type Intent, type Reason } from '../sim/types';
@@ -96,7 +96,7 @@ const PLANS: Record<Intent, string> = {
   yield: 'Húc thua, bỏ đi',
   won: 'Vừa húc thắng',
 };
-const REASONS: Record<Reason, string> = {
+export const REASONS: Record<Reason, string> = {
   young: 'còn non',
   old: 'già',
   weak: 'yếu sức',
@@ -195,7 +195,7 @@ export function AnimalCard({ detail: d, biome, life, following }: { detail: Anim
             {following ? 'Đang dõi theo' : 'Dõi theo'}
           </button>
         )}
-        {!d.died && d.species === 'rabbit' && (
+        {!d.died && isRideable(d.species) && (
           <button className="go" onClick={() => sim.ride(d.id)}>
             Nhập vai
           </button>

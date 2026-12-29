@@ -56,7 +56,7 @@ it('chạy mãi thì hụt hơi, chỉ còn đi được; nghỉ một lúc thì
   expect(go(40)).toBeCloseTo(SPECIES.rabbit.run, 2);
   go(12);
   expect(ride.spent).toBe(true);
-  expect(go(10)).toBeCloseTo(SPECIES.rabbit.walk * RIDE.walk, 2);
+  expect(go(10)).toBeCloseTo(SPECIES.rabbit.walk * RIDE.walk.rabbit, 2);
   expect(a.state).toBe(State.Wander);
   ride.angle = null;
   for (let k = 0; k < 30; k++) step(w);

@@ -12,6 +12,8 @@ import { leap } from '../sim/alpine';
 import { mudAt } from '../sim/marsh';
 import { cast, spiritPerDay } from '../sim/powers';
 import { spawn } from '../sim/animals';
+import { Index, arrived } from '../sim/body';
+import { beastOf } from '../sim/prowl';
 import { chances, courtship, dismount, heirsOf, mount, rideOf, threats } from '../sim/ride';
 import { ALL_SPECIES, State, type Animal, type DeathCause, type World } from '../sim/types';
 import { ALL_BIOMES, residents, type Biome } from '../sim/biomes';
@@ -48,6 +50,8 @@ let lastSave = 0;
 /** Các việc mở, lưu, xóa xếp hàng để không chen vào nhau */
 let queue: Promise<unknown> = Promise.resolve();
 let debugging = false;
+/** Lưới tìm hàng xóm riêng cho thẻ con đang nhập vai */
+const around = new Index();
 
 const send = (msg: FromWorker, transfer: Transferable[] = []) =>
   (self as unknown as Worker).postMessage(msg, transfer);
@@ -82,7 +86,7 @@ function sendFrame(w: World) {
     out[o++] = a.heading;
     out[o++] = a.state;
     out[o++] = 0.45 + 0.55 * grown;
-    const flying = a.species === 'heron' && (a.state === State.Mate || a.state === State.Flee || a.intent === 'fly');
+    const flying = a.species === 'heron' && ((a.state === State.Mate && !arrived(a)) || a.state === State.Flee || a.intent === 'fly');
     out[o++] = flying || (a.species === 'deer' && !a.female && grown === 1) ? 1 : leap(w, a);
   }
   const hunt = w.hunts[0];
@@ -120,7 +124,7 @@ function sendDetail(w: World, a: Animal, died: DeathCause | null) {
   const ridden = rideOf(w)?.id === id;
   send({
     type: 'detail',
-    detail: { id, species, female, age, adult, energy, water, pregnant: a.pregnant > 0, offspring, state, reserve, food, zone, mired: a.species !== 'frog' && a.species !== 'heron' && mudAt(w, a) > 0.35, intent, target, mates, leads: a.leader === id, can: !died && ridden ? chances(w, a) : null, love: !died && ridden ? courtship(w, a) : null, heirs: died && ridden ? heirsOf(w, id) : [], died },
+    detail: { id, species, female, age, adult, energy, water, pregnant: a.pregnant > 0, offspring, state, reserve, food, zone, mired: a.species !== 'frog' && a.species !== 'heron' && mudAt(w, a) > 0.35, intent, target, mates, leads: a.leader === id, can: !died && ridden ? chances(w, a) : null, love: !died && ridden ? courtship(w, a) : null, beast: !died && ridden ? beastOf(w, a, around.rebuild(w.animals)) : null, heirs: died && ridden ? heirsOf(w, id) : [], died },
   });
 }
 
@@ -138,7 +142,7 @@ function sendMemory(w: World, id: number) {
     type: 'detail',
     detail: {
       id, species: k.species, female: k.female, age, adult: age >= SPECIES[k.species].adultAge, energy: 0, water: 0, pregnant: false,
-      offspring: k.children.length, state: State.Rest, reserve: 0, food: null, zone: k.zone, mired: false, intent: null, target: null, mates: [], leads: false, can: null, love: null, heirs: [], died: k.cause,
+      offspring: k.children.length, state: State.Rest, reserve: 0, food: null, zone: k.zone, mired: false, intent: null, target: null, mates: [], leads: false, can: null, love: null, beast: null, heirs: [], died: k.cause,
     },
   });
 }
@@ -384,7 +388,7 @@ self.onmessage = ({ data }: MessageEvent<ToWorker>) => {
     if (data.id !== null && mount(world, data.id) && watched) sendDetail(world, watched, null);
   } else if (data.type === 'steer') {
     const ride = rideOf(world);
-    if (ride) Object.assign(ride, { angle: data.angle, run: data.run });
+    if (ride) Object.assign(ride, { angle: data.angle, run: data.run, sneak: data.sneak });
   } else if (data.type === 'deed') {
     const ride = rideOf(world);
     // Bấm lại việc đang làm thì thôi.

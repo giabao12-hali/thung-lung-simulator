@@ -1,18 +1,19 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
-import { look, pose, stick } from '../scene/Rider';
+import { look, pose, stick, strikes } from '../scene/Rider';
 import { SEASON_NAMES, nameIn, seasonOf, yearOf } from '../sim/calendar';
 import type { Biome } from '../sim/biomes';
 import type { Chances, Courtship, Heir, Peril } from '../sim/ride';
-import { SIZE, TICKS_PER_DAY } from '../sim/config';
-import { ALL_SPECIES, State } from '../sim/types';
+import type { Beast } from '../sim/prowl';
+import { RIDE, SIZE, TICKS_PER_DAY } from '../sim/config';
+import { ALL_SPECIES, State, type Species } from '../sim/types';
 import { narrow, sim, type UiState, type WorldInfo } from '../worker/client';
 import { ANIMAL_STRIDE } from '../worker/protocol';
-import { EATING, Gauge, age, doing } from './AnimalCard';
+import { EATING, Gauge, REASONS, age, doing } from './AnimalCard';
 
 const touch = matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && narrow());
 
 /** Việc do người chơi điều khiển thì gọi đúng tên, không kể như con vật tự quyết */
-const BY_HAND: Partial<Record<State, string>> = { [State.Wander]: 'Đang đi', [State.Flee]: 'Đang chạy', [State.Alert]: 'Đứng im', [State.Drink]: 'Đang uống', [State.Hide]: 'Đang nấp trong hang', [State.Mate]: 'Đang làm quen' };
+const BY_HAND: Partial<Record<State, string>> = { [State.Wander]: 'Đang đi', [State.Flee]: 'Đang chạy', [State.Alert]: 'Đứng im', [State.Drink]: 'Đang uống', [State.Hide]: 'Đang nấp trong hang', [State.Mate]: 'Đang làm quen', [State.Stalk]: 'Đang rón rén', [State.Hunt]: 'Đang chạy' };
 
 const BONDS: Record<Heir['bond'], string> = { child: 'Con', grandchild: 'Cháu', mate: 'Bạn đời đang mang con của nó' };
 const wait = (days: number) => `${Math.max(0.1, days).toFixed(1).replace('.', ',')} ngày`;
@@ -76,15 +77,16 @@ function Compass({ label, find }: { label: string; find: () => { x: number; z: n
   );
 }
 
-const WARNINGS: Record<Peril, (who: string) => string> = {
+const ESCAPE: Partial<Record<Species, string>> = { rabbit: 'Rẽ gấp hoặc chạy về hang', deer: 'Chạy ngay, nó áp sát thì rẽ gấp' };
+const WARNINGS: Record<Peril, (who: string, me: Species) => string> = {
   1: (who) => `Có ${who} ở gần`,
   2: (who) => `${who[0].toUpperCase()}${who.slice(1)} đang rình bạn`,
-  3: (who) => `${who[0].toUpperCase()}${who.slice(1)} đang đuổi bạn! Rẽ gấp hoặc chạy về hang`,
+  3: (who, me) => `${who[0].toUpperCase()}${who.slice(1)} đang đuổi bạn! ${ESCAPE[me] ?? ''}`,
 };
 const SAFE_MS = 2500;
 
-/** Mũi tên quanh con thỏ chỉ về phía từng con thú săn nghe được, và một dòng báo ở phía trên */
-function Danger({ biome }: { biome: Biome }) {
+/** Mũi tên quanh con vật chỉ về phía từng con thú săn nghe được, và một dòng báo ở phía trên */
+function Danger({ biome, me }: { biome: Biome; me: Species }) {
   const arrows = useRef<(HTMLElement | null)[]>([]);
   const [peril, setPeril] = useState<Peril | 0>(0);
   const [who, setWho] = useState('');
@@ -131,7 +133,7 @@ function Danger({ biome }: { biome: Biome }) {
         ))}
       </div>
       <p className="warning" role="status" data-peril={safe && peril < 3 ? 0 : peril}>
-        {safe && peril < 3 ? 'Thoát rồi!' : peril > 0 && WARNINGS[peril as Peril](who)}
+        {safe && peril < 3 ? 'Thoát rồi!' : peril > 0 && WARNINGS[peril as Peril](who, me)}
       </p>
     </>
   );
@@ -145,6 +147,52 @@ function hiding(state: State, can: Chances) {
   if (can.cover > 0.6) return state === State.Wander ? 'Đi trong cỏ cao, đứng im sẽ kín hơn' : 'Nấp trong cỏ cao, khó bị thấy';
   return can.cover > 0.2 ? 'Cỏ che được một phần' : 'Chỗ trống, không có gì che';
 }
+
+/** Con đi săn đang dễ lộ tới đâu */
+function prowling(state: State, can: Chances, beast: Beast, me: Species, energy: number) {
+  if (beast.aloft) return touch ? 'Đẩy cần nhẹ lại thì đáp xuống' : 'Buông phím chạy thì đáp xuống';
+  if (can.spent) return 'Hụt hơi, chưa chạy lại được';
+  if (energy >= RIDE.sated && me !== 'heron') return null;
+  if (beast.repelled) return 'Vừa bị đuổi, chưa dám vồ';
+  if (me === 'heron') return beast.steady ? 'Đứng im đủ lâu, mổ sẽ chuẩn' : 'Đứng im dưới nước thì có lúc bắt được cá, mổ ếch cũng chuẩn hơn';
+  if (state === State.Hunt) return 'Đang chạy, con mồi thấy từ xa';
+  if (state === State.Stalk) return can.cover > 0.3 ? 'Rón rén trong cỏ, rất khó bị thấy' : 'Rón rén, khó bị thấy';
+  if (beast.quarry?.mood !== 'calm') return null;
+  return touch ? 'Đẩy cần nhẹ thì rón rén, khó bị thấy' : 'Bấm C để rón rén, khó bị thấy hơn';
+}
+
+const MOODS = { calm: 'chưa thấy bạn', wary: 'đang nghe ngóng', fleeing: 'đang chạy' };
+
+/** Con mồi đang nhắm: loài gì, vì sao dễ bắt, đã thấy mình chưa */
+function aiming(beast: Beast, energy: number, biome: Biome) {
+  if (energy >= RIDE.sated) return 'No rồi, chưa cần săn';
+  if (!beast.quarry) return null;
+  const { species, reasons, mood } = beast.quarry;
+  const why = reasons.filter((r) => r !== 'near').map((r) => REASONS[r]);
+  return `Nhắm một con ${[nameIn(species, biome).toLowerCase(), ...why].join(', ')}: ${MOODS[mood]}`;
+}
+
+/** Báo kết quả cú vồ trong chốc lát */
+function Outcome({ last, biome, me }: { last: Beast['last']; biome: Biome; me: Species }) {
+  const [seen, setSeen] = useState(last?.tick);
+  const tick = last?.tick;
+  useEffect(() => {
+    const timer = setTimeout(() => setSeen(tick), 2500);
+    return () => clearTimeout(timer);
+  }, [tick]);
+  return (
+    <p className="born" role="status">
+      {last && last.tick !== seen && (last.hit ? `Bắt được ${nameIn(last.species, biome).toLowerCase()}!` : me === 'heron' ? 'Mổ hụt!' : 'Vồ hụt!')}
+    </p>
+  );
+}
+
+const KEYS: Partial<Record<Species, string>> = {
+  rabbit: 'WASD đi, Shift chạy, kéo chuột để nhìn quanh',
+  deer: 'WASD đi, Shift chạy, R gọi đàn, kéo chuột để nhìn quanh',
+  heron: 'WASD lội, C rón rén, giữ Shift để bay, Cách mổ',
+};
+const HUNTER_KEYS = 'WASD đi, C rón rén, Shift chạy, Cách vồ, kéo chuột để nhìn quanh';
 
 /** Đứa con còn sống ở gần nhất */
 function nearestOf(ids: number[]) {
@@ -221,12 +269,12 @@ function Stick() {
 }
 
 /** Con cùng loài đã lớn ở gần chỗ vừa chết nhất */
-function another(id: number): number | null {
+function another(id: number, species: Species): number | null {
   const { current } = sim.live;
   let best: number | null = null;
   let near = Infinity;
   for (let o = 0; o < current.length; o += ANIMAL_STRIDE) {
-    if (ALL_SPECIES[current[o + 1]] !== 'rabbit' || current[o] === id || current[o + 6] < 0.8) continue;
+    if (ALL_SPECIES[current[o + 1]] !== species || current[o] === id || current[o + 6] < 0.8) continue;
     const d = Math.hypot(current[o + 2] - pose.x, current[o + 3] - pose.z);
     if (d < near) [near, best] = [d, current[o]];
   }
@@ -277,13 +325,13 @@ export function RideHud({ state }: { state: UiState }) {
           ) : (
             <p>{lives > 1 ? `Không còn con cháu nào. Dòng họ dừng lại ở đời thứ ${lives}.` : 'Nó không để lại con nào còn sống.'}</p>
           )}
-          {none && <p>Quanh đây không còn con thỏ lớn nào.</p>}
+          {none && <p>Quanh đây không còn con {nameIn(d.species, world.biome).toLowerCase()} lớn nào.</p>}
           <div className="actions">
             <button
               className={d.heirs.length ? '' : 'go'}
               autoFocus={!d.heirs.length}
               onClick={() => {
-                const next = another(d.id);
+                const next = another(d.id, d.species);
                 if (next === null) setNone(true);
                 else sim.ride(next);
               }}
@@ -297,13 +345,18 @@ export function RideHud({ state }: { state: UiState }) {
     );
   }
 
-  const { can, love } = d;
+  const { can, love, beast } = d;
+  const hunter = strikes(d.species);
+  const target = hunter && beast ? aiming(beast, d.energy, world.biome) : null;
+  const { quarry = null, scent = null, company = null } = beast ?? {};
+  const pack = d.species === 'wolf';
   const young = life?.id === d.id ? life.children.filter((c) => c.alive).map((c) => c.id) : [];
   const meal = can?.eat && EATING[can.eat].replace('Đang ', '').replace(/^./, (c) => c.toUpperCase());
   return (
     <div className="hud ride">
-      <Danger biome={world.biome} />
+      <Danger biome={world.biome} me={d.species} />
       {life?.id === d.id && <Newborn key={d.id} count={life.children.length} />}
+      {hunter && beast && <Outcome last={beast.last} biome={world.biome} me={d.species} />}
       <section className="rider" aria-label="Con vật bạn đang nhập vai">
         <h2>{name}</h2>
         <p>
@@ -313,25 +366,40 @@ export function RideHud({ state }: { state: UiState }) {
         <Gauge label="Nước" value={d.water} />
         {can && (
           <>
-            <Gauge label="Sức bền" value={can.wind} warn={can.spent} />
+            {d.species !== 'heron' && <Gauge label="Sức bền" value={can.wind} warn={can.spent} />}
             <Gauge label="Lộ mình" value={can.shown} warn={can.shown > 0.65} />
           </>
         )}
-        <p className="doing">{BY_HAND[d.state] ?? doing(d)}</p>
-        {love && love.progress > 0 ? <Gauge label="Kết đôi" value={love.progress} /> : can && <p>{hiding(d.state, can)}</p>}
+        <p className="doing">{beast?.aloft ? 'Đang bay' : (BY_HAND[d.state] ?? doing(d))}</p>
+        {target && <p className="aiming">{target}</p>}
+        {company?.hunting && <p>{company.hunting === 'encircle' ? 'Cả bầy đang vây con mồi' : 'Cả bầy đang đuổi con mồi'}</p>}
+        {company?.following && <p>Đàn đang đi theo bạn</p>}
+        {love && love.progress > 0 ? <Gauge label="Kết đôi" value={love.progress} /> : can && <p>{hunter && beast ? prowling(d.state, can, beast, d.species, d.energy) : hiding(d.state, can)}</p>}
         {love && <p>{family(love, d.female)}</p>}
         {love?.old && <p>Đã già, không còn sống lâu nữa</p>}
       </section>
       <section className="finder" aria-label="Chỉ đường">
-        <Compass label="Hang" find={() => nearest(hasHole)} />
+        {d.species === 'rabbit' && <Compass label="Hang" find={() => nearest(hasHole)} />}
+        {hunter && <Compass label="Mồi" find={() => (quarry ? nearestOf([quarry.id]) : scent && { x: scent.x, z: scent.y })} />}
+        {company && company.size > 1 && <Compass label={`${pack ? 'Bầy' : 'Đàn'} (${company.size})`} find={() => ({ x: company.x, z: company.y })} />}
         <Compass label="Nước" find={() => (shore ? nearest((i) => shore[i] === 1) : null)} />
         {love?.partner && <Compass label="Bạn đời" find={() => nearestOf([love.partner!.id])} />}
         {young.length > 0 && <Compass label={`Con (${young.length})`} find={() => nearestOf(young)} />}
       </section>
-      {!touch && <p className="keys">WASD đi, Shift chạy, kéo chuột để nhìn quanh</p>}
+      {!touch && <p className="keys">{KEYS[d.species] ?? HUNTER_KEYS}</p>}
       {touch && <Stick />}
       {/* Nút vừa bấm không giữ tiêu điểm, để phím cách không bấm nó lần nữa. */}
       <div className="deeds" onClick={() => (document.activeElement as HTMLElement | null)?.blur()}>
+        {can?.strike && quarry && (d.species !== 'heron' || quarry.reach) && (
+          <button className={quarry.reach ? 'now' : 'far'} onClick={() => sim.deed('strike')}>
+            {!touch && <kbd>Cách</kbd>} {d.species === 'heron' ? 'Mổ' : 'Vồ'}
+          </button>
+        )}
+        {(beast?.rally || can?.call) && (
+          <button onClick={() => sim.deed('call')}>
+            {!touch && <kbd>R</kbd>} {pack ? 'Gọi bầy vây con mồi' : 'Gọi đàn'}
+          </button>
+        )}
         {love?.near && (
           <button onClick={() => sim.deed('mate')}>
             {!touch && <kbd>F</kbd>} Kết đôi{love.partner && ` với ${love.partner.name}`}

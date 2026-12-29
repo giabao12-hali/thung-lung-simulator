@@ -9,6 +9,7 @@ import { SHADOW_LAYER, shared } from './atmosphere';
 import { coatOf } from '../sim/calendar';
 import { SIZE, TICKS_PER_DAY } from '../sim/config';
 import { groundY, riverY } from './ground';
+import { drawn } from './drawn';
 import { pose, predict } from './Rider';
 import { animalFragment, animalVertex } from './shaders';
 
@@ -42,9 +43,6 @@ const LENS = 2.4;
 const LOOK_AT = CREATURES.map((c) => LOOKS[c]);
 const STAG = CREATURES.indexOf('stag');
 const STORK = CREATURES.indexOf('stork');
-
-/** Vị trí đang vẽ của từng con vật (id, x, y, z), để chọn bằng chuột và để camera bám theo. */
-export const drawn = { count: 0, data: new Float32Array(3800 * 4) };
 
 export const animalMaterial = new THREE.ShaderMaterial({
   uniforms: { ...shared },

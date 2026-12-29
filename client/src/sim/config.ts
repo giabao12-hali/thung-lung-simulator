@@ -1,3 +1,5 @@
+import type { Species } from './types';
+
 /** Mọi con số cân bằng nằm ở đây. Sửa xong chạy `npm run balance` để xem hệ quả. */
 export const SIZE = 96;
 export const TILES = SIZE * SIZE;
@@ -617,9 +619,18 @@ export const GRAZE = {
 };
 
 /** Nhập vai một con vật */
+/** Các loài nhập vai được */
+export const RIDEABLE = ['rabbit', 'fox', 'wolf', 'deer', 'heron'] as const;
+export type Rideable = (typeof RIDEABLE)[number];
+export const isRideable = (s: Species): s is Rideable => (RIDEABLE as readonly Species[]).includes(s);
+export type Gait = 'sneak' | 'walk' | 'run';
+
 export const RIDE = {
-  /** Đi thường nhanh hơn lúc nó tự đi loanh quanh, để người chơi khỏi sốt ruột */
-  walk: 1.6,
+  /** Đi thường nhanh hơn lúc nó tự đi loanh quanh, để người chơi khỏi sốt ruột; rón rén thì chậm hơn. Diệc lội vốn rất chậm. */
+  walk: { rabbit: 1.6, fox: 1.6, wolf: 1.6, deer: 1.6, heron: 2.5 },
+  creep: 1.2,
+  /** Hươu của người chơi nước rút nhanh hơn hươu hoang, vì sói vốn nhanh hơn hẳn */
+  dash: { rabbit: 1, fox: 1, wolf: 1, deer: 1.15, heron: 1 },
   /** Miệng hang hay mép nước trong tầm này thì tự bước nốt tới nơi */
   reach: 1.5,
   /** Ăn uống tới mức này thì coi như no */
@@ -627,7 +638,11 @@ export const RIDE = {
   /** Chạy tốn sức gấp mấy lần đi; thấp hơn thỏ thường vì đã có sức bền giới hạn */
   effort: 1.3,
   /** Sức bền: mỗi tick mất khi chạy, hồi khi đi và khi đứng yên */
-  wind: { run: 0.02, walk: 0.005, still: 0.013 },
+  wind: { walk: 0.005, still: 0.013 },
+  /** Chạy liền được bao lâu: thỏ 5 giây, cáo 7, sói và hươu 12; diệc bay không mệt */
+  tire: { rabbit: 0.02, fox: 0.014, wolf: 0.0085, deer: 0.0085, heron: 0 },
+  /** Cỏ che được con này bao nhiêu so với thỏ */
+  small: { rabbit: 1, fox: 0.8, wolf: 0.5, deer: 0.4, heron: 0.3 },
   /** Đã hụt hơi thì phải hồi tới mức này mới chạy tiếp được */
   secondWind: 0.3,
   /** Thú săn thấy hoặc nghe được từ bao xa, nhân với tầm nhìn của nó */
@@ -653,7 +668,28 @@ export const RIDE = {
   fertile: 0.6,
   /** Con đang rình thì đi rón rén, chỉ nghe được ở chừng này phần quãng trên */
   sneak: 0.6,
+  /** Cú vồ: kéo dài bao nhiêu tick, nhanh gấp mấy lần chạy, tốn bao nhiêu sức bền, trúng khi cách chừng này, lệch hướng tối đa, nghỉ bao lâu */
+  lunge: { ticks: 6, speed: 1.25, cost: 0.12, hit: 0.6, aim: 0.7, rest: 15 },
+  /** Con mồi đang chạy thì khó trúng hơn nhiều so với vồ bất ngờ */
+  onTheRun: 0.55,
+  /** Bắt được thì đứng ăn chừng này tick; no tới mức này thì không săn nữa, để người chơi không diệt cả bầy mồi */
+  feast: 40,
+  sated: 0.9,
+  /** Vồ hụt thì mất thêm chừng này sức bền */
+  missed: 0.15,
+  /** Con mồi khó thấy thú săn hơn khi nó đứng im, và khi nó ở trong cỏ cao */
+  stealth: { still: 0.7, cover: 0.45 },
+  /** Hươu nghe gọi từ bao xa, đi theo trong bao nhiêu tick, và tới gần mức nào thì thôi */
+  call: { reach: 16, ticks: 200, close: 3.5 },
+  /** Diệc: đứng im từ chừng này tick thì mổ chuẩn; mổ hụt thì nghỉ bao lâu */
+  heron: { calm: 10, recover: 20 },
 };
+
+/** Mỗi tick đi được bao xa */
+export function ridePace(s: Rideable, gait: Gait) {
+  const { walk, run } = SPECIES[s];
+  return gait === 'run' ? run * RIDE.dash[s] : walk * (gait === 'sneak' ? RIDE.creep : RIDE.walk[s]);
+}
 
 
 export const HUNT = {

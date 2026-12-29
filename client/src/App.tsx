@@ -22,7 +22,7 @@ export function App() {
   if (!state.world) return <p className="loading">Đang đánh thức các vùng đất…</p>;
   return (
     <>
-      <Valley world={state.world} overview={state.overview} riding={state.riding} />
+      <Valley world={state.world} overview={state.overview} riding={state.riding} species={state.selected?.species ?? null} />
       {state.overview && <LandCards state={state} />}
       {state.showZones && !state.overview && state.riding === null && <ZoneLabels biome={state.world.biome} />}
       <Hud state={state} />

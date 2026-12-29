@@ -190,36 +190,48 @@ Mầm mọc quanh cây lớn hoặc trên tro sau cháy, và cần khoảng mộ
 
 ## Nhập vai
 
-Chọn một con thỏ rồi bấm **Nhập vai** để tự điều khiển nó, camera đi thấp sau lưng. Cáo và sói vẫn săn nó, và để ý nó nhiều hay ít tùy bạn làm gì.
+Chọn một con thỏ, cáo, sói, hươu hoặc diệc rồi bấm **Nhập vai** để tự điều khiển nó, camera đi thấp sau lưng. Cả thế giới quanh nó vẫn sống như thường.
 
 | Phím | Việc |
 |---|---|
 | WASD hoặc mũi tên | Đi theo hướng camera |
-| Shift | Chạy, tốn sức bền |
+| Shift | Chạy, tốn sức bền; diệc thì bay |
+| C | Bật hoặc tắt rón rén (cáo, sói, diệc) |
+| Phím cách | Vồ (cáo, sói), mổ (diệc), chui vào hang (thỏ, khi ở cửa hang) |
+| R | Gọi đàn (hươu), gọi bầy vây con mồi (sói đầu đàn) |
 | F | Kết đôi, khi có bạn đời hợp ở cạnh |
-| E, Q, phím cách | Ăn, uống, chui vào hang (chỉ khi ở đúng chỗ) |
+| E, Q | Ăn, uống (chỉ khi ở đúng chỗ) |
 | Kéo chuột, lăn chuột | Nhìn quanh, gần hoặc xa |
 | Esc | Thôi nhập vai |
 
-Trên điện thoại có cần điều khiển và nút bấm; đẩy cần hết cỡ thì chạy. Lúc nhập vai tốc độ luôn là 1×. Việc nhập vai không ghi vào bản lưu.
+Trên điện thoại có cần điều khiển và nút bấm; đẩy cần hết cỡ thì chạy, đẩy nhẹ thì rón rén. Lúc nhập vai tốc độ luôn là 1×. Việc nhập vai không ghi vào bản lưu.
 
-Khi bị săn:
+Mỗi loài một kiểu sống:
 
-- **Sức bền**: chạy liền được 5 giây thì hụt hơi, chỉ còn đi được cho tới khi hồi lại 30%. Đứng yên hồi nhanh hơn đi.
+- **Cáo**: rón rén tới gần rồi vồ. Mũi nhọn trên đầu con mồi vàng là đang nhắm, đỏ là đã vào tầm. Vồ lúc nó chưa biết dễ trúng hơn nhiều so với lúc nó đang chạy; vồ hụt thì mất sức bền. Mùa đông còn bắt được chuột dưới tuyết.
+- **Sói**: đầu đàn gọi được cả bầy vây con mồi, bắt được thì cả bầy cùng ăn. Nhập vai sói trưởng thành thì vài giây sau nó thành đầu đàn. Chó và trâu vẫn đuổi được bạn.
+- **Hươu**: gọi thì những con quanh đó đi theo trong 20 giây; có sói ở gần thì tiếng gọi thành báo động. Nước rút nhanh hơn hươu hoang 15%, vì sói vốn nhanh hơn.
+- **Diệc**: giữ Shift để bay qua nước và rừng, buông ra thì đáp xuống; giữa hồ sâu thì nó tự bay vào bờ. Đứng im một giây rồi mổ thì chuẩn hơn, đứng im dưới nước thì có lúc tự bắt được cá.
+
+No tới 90% sức lực thì không săn nữa.
+
+Khi bị săn (thỏ và hươu):
+
+- **Sức bền**: thỏ chạy liền được 5 giây, cáo 7, sói và hươu 12, rồi hụt hơi, chỉ còn đi được cho tới khi hồi lại 30%. Đứng yên hồi nhanh hơn đi.
 - **Lộ mình**: thú săn nhận ra bạn từ xa hay gần. Chạy ồn nhất, đứng im kín nhất. Cỏ cao che thêm khi đứng im hoặc đi, không che khi chạy; ăn hết cỏ thì mất chỗ nấp.
-- **Mũi tên quanh con thỏ**: trắng là có thú săn ở gần, vàng là nó đang rình bạn, đỏ là đang đuổi. Đứng yên nghe được xa hơn; mưa và sương làm nghe kém đi.
-- **Cách thoát**: chạy về hang, rẽ gấp lúc nó sắp vồ, hoặc nằm im trong cỏ cao từ khi nó còn ở xa để nó mất dấu.
+- **Mũi tên quanh con vật**: trắng là có thú săn ở gần, vàng là nó đang rình bạn, đỏ là đang đuổi. Đứng yên nghe được xa hơn; mưa và sương làm nghe kém đi.
+- **Cách thoát**: chạy sớm, chạy về hang (thỏ), rẽ gấp lúc nó sắp vồ, hoặc nằm im trong cỏ cao từ khi nó còn ở xa để nó mất dấu.
 
 Sống trọn một đời:
 
-- **Lớn lên**: thỏ non sau 4 ngày thì trưởng thành.
+- **Lớn lên**: thỏ sau 4 ngày thì trưởng thành, cáo 9, hươu và diệc 10, sói 12.
 - **Kết đôi**: vào xuân và hè, mũi tên **Bạn đời** chỉ tới con hợp gần nhất. Đứng cạnh nó, bấm F và đợi 2 giây; bỏ đi giữa chừng thì thôi. Con cái cần trên 60% sức lực và đã nghỉ đủ 5 ngày sau lứa trước. Chỗ quá đông hoặc họ hàng gần thì không kết đôi được.
-- **Sinh con**: sau 1,5 ngày. Mũi tên **Con** chỉ tới đứa gần nhất. Chúng tự sống như thỏ hoang.
+- **Sinh con**: sau 1,5 ngày. Mũi tên **Con** chỉ tới đứa gần nhất. Chúng tự sống như con hoang.
 - **Chết**: thế giới dừng lại để bạn chọn sống tiếp bằng con, cháu, hoặc bạn đời đang mang con của nó. Mỗi lần nối tiếp là thêm một đời của dòng họ.
 
 Các luật này chỉ áp dụng cho con đang nhập vai, những con khác sống như cũ. Bụi cây chỉ là hình vẽ, chưa che được.
 
-Luật nằm ở `client/src/sim/ride.ts`, số liệu ở `RIDE` trong `config.ts`, camera và phím ở `client/src/scene/Rider.tsx`, bảng trên màn hình ở `client/src/ui/RideHud.tsx`.
+Luật chung nằm ở `client/src/sim/ride.ts`, phần đi săn, gọi bầy và bay ở `prowl.ts`, số liệu ở `RIDE` trong `config.ts`, camera và phím ở `client/src/scene/Rider.tsx`, bảng trên màn hình ở `client/src/ui/RideHud.tsx`.
 
 ## Linh Khí và quyền năng
 

@@ -12,7 +12,8 @@ import { catchInsects, decideBuffalo, decideFrog, decideHeron, strike, updateMar
 import { inYard } from './obstacles';
 import { eat } from './needs';
 import { updatePowers } from './powers';
-import { rideOf, steer } from './ride';
+import { control } from './prowl';
+import { rideOf } from './ride';
 import { flowField, tileAt } from './terrain';
 import { State, type Animal, type DeathCause, type Species, type World } from './types';
 
@@ -115,7 +116,7 @@ export function updateAnimals(w: World) {
       if (a.pregnant <= 0) giveBirth(w, a);
     }
 
-    if (ride?.id === a.id) steer(w, a, ride);
+    if (ride?.id === a.id) control(w, a, ride, index, dead);
     else if ((w.tick + a.id) % DECIDE_INTERVAL === 0) {
       if (a.species === 'sheep') decideSheep(w, a, index, season, light);
       else if (a.species === 'dog') decideDog(w, a, index, season, light);
@@ -178,7 +179,7 @@ function act(w: World, a: Animal, index: Index, dead: Map<number, DeathCause>) {
   const s = SPECIES[a.species];
   if (a.species === 'heron') strike(w, a, index, dead);
   if (a.chase < 0) a.chase++;
-  if (a.state === State.Hunt && isHunter(a)) return pursue(w, a, index, dead);
+  if (a.state === State.Hunt && isHunter(a) && rideOf(w)?.id !== a.id) return pursue(w, a, index, dead);
   if (a.state === State.Rest || a.state === State.Hide || a.state === State.Alert) return;
 
   if (!arrived(a)) {

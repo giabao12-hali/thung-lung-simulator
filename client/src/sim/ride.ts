@@ -1,4 +1,5 @@
-import { FOOD, RIDE, SIZE, SPECIES } from './config';
+import { exposure } from './grazers';
+import { ALARM, FOOD, MARSH, RIDE, SIZE, SPECIES, isRideable, ridePace, type Gait, type Rideable } from './config';
 import { dayOf, seasonOf } from './calendar';
 import { distance, isAdult, isHunter, landBetween, setTarget, stride } from './body';
 import { lifeOf, nameOf } from './lineage';
@@ -8,7 +9,8 @@ import { preySight } from './water';
 import { tileAt } from './terrain';
 import { State, type Animal, type Food, type Species, type World } from './types';
 
-export type Deed = 'eat' | 'drink' | 'hide' | 'mate';
+/** strike: vồ hoặc mổ con mồi trước mặt; call: gọi đàn, gọi bầy */
+export type Deed = 'eat' | 'drink' | 'hide' | 'mate' | 'strike' | 'call';
 
 /** Người chơi đang nhập vai con nào và đang bảo nó làm gì */
 export interface Ride {
@@ -16,6 +18,8 @@ export interface Ride {
   /** Hướng đi, radian; null = đứng yên */
   angle: number | null;
   run: boolean;
+  /** Đi rón rén, cho khó bị thấy */
+  sneak: boolean;
   deed: Deed | null;
   /** Sức bền 0..1, và đang hụt hơi hay không */
   wind: number;
@@ -24,6 +28,17 @@ export interface Ride {
   jinked: number;
   /** Đã ở cạnh bạn đời bao nhiêu tick */
   court: number;
+  /** Đã đứng im bao nhiêu tick */
+  calm: number;
+  /** Cú vồ còn bao nhiêu tick, và từ tick nào mới vồ tiếp được */
+  lunge: number;
+  ready: number;
+  /** Tiếng gọi đàn còn hiệu lực tới tick nào */
+  calling: number;
+  /** Diệc đang ở trên không */
+  aloft: boolean;
+  /** Kết quả cú vồ gần nhất */
+  last: { hit: boolean; species: Species; tick: number } | null;
 }
 
 /** 1 = có thú săn ở gần, 2 = đang rình hoặc chờ mình, 3 = đang rượt mình */
@@ -41,6 +56,10 @@ export interface Chances {
   eat: Food | null;
   drink: 'water' | 'snow' | null;
   hide: boolean;
+  /** Vồ hoặc mổ được ngay bây giờ */
+  strike: boolean;
+  /** Gọi đàn hay gọi bầy được không */
+  call: boolean;
   wind: number;
   spent: boolean;
   /** Cỏ quanh đây che được bao nhiêu, 0..1 */
@@ -55,8 +74,9 @@ export const rideOf = (w: World) => rides.get(w);
 
 export function mount(w: World, id: number): boolean {
   const a = w.animals.find((b) => b.id === id);
-  if (!a || a.species !== 'rabbit') return false;
-  rides.set(w, { id, angle: null, run: false, deed: null, wind: 1, spent: false, jinked: -Infinity, court: 0 });
+  if (!a || !isRideable(a.species)) return false;
+  if (isHunter(a)) a.chase = 0;
+  rides.set(w, { id, angle: null, run: false, sneak: false, calm: 0, lunge: 0, ready: 0, calling: 0, aloft: false, last: null, deed: null, wind: 1, spent: false, jinked: -Infinity, court: 0 });
   return true;
 }
 
@@ -64,7 +84,7 @@ export function dismount(w: World) {
   const a = w.animals.find((b) => b.id === rides.get(w)?.id);
   rides.delete(w);
   // Đang nấp hay đang ăn thì cứ tiếp tục, lượt nghĩ sau nó tự quyết.
-  if (a && (a.state === State.Flee || a.state === State.Alert)) setTarget(a, State.Wander, a.x, a.y);
+  if (a && [State.Flee, State.Alert, State.Hunt, State.Stalk, State.Travel].includes(a.state)) setTarget(a, State.Wander, a.x, a.y);
 }
 
 /** Ô gần nhất trong tầm với thỏa điều kiện, -1 = không có */
@@ -93,6 +113,21 @@ export function coverAt(w: World, a: { x: number; y: number }): number {
   const tall = Math.min(1, Math.max(0, (w.grass[tile] - from) / (to - from)));
   return w.fire[tile] > 0 || w.tree[tile] > 0.5 ? 0 : tall;
 }
+/** Con càng lớn thì cỏ càng ít che được */
+const concealed = (w: World, a: Animal) => coverAt(w, a) * RIDE.small[a.species as Rideable];
+
+/** Con mồi khó thấy con thú săn đang được nhập vai tới đâu; những con khác luôn là 1. */
+export function stealth(w: World, h: Animal): number {
+  if (rides.get(w)?.id !== h.id || h.state === State.Hunt) return 1;
+  return (h.state === State.Alert ? RIDE.stealth.still : 1) * (1 - RIDE.stealth.cover * concealed(w, h));
+}
+
+/** Con hươu đang được nhập vai, nếu nó đang gọi đàn */
+export function herdCaller(w: World): Animal | null {
+  const ride = rides.get(w);
+  if (!ride || w.tick >= ride.calling) return null;
+  return w.animals.find((b) => b.id === ride.id && b.species === 'deer') ?? null;
+}
 
 const still = (a: Animal) => a.state === State.Alert || a.state === State.Hide || a.state === State.Rest;
 
@@ -100,14 +135,14 @@ const still = (a: Animal) => a.state === State.Alert || a.state === State.Hide |
 export function noticed(w: World, a: Animal): number {
   const { notice, hiding } = RIDE;
   if (a.state === State.Flee) return notice.run;
-  if (a.state === State.Wander) return notice.walk * (1 - hiding.walk * coverAt(w, a));
-  return (still(a) ? notice.still : notice.busy) * (1 - hiding.still * coverAt(w, a));
+  if (a.state === State.Wander) return notice.walk * (1 - hiding.walk * concealed(w, a));
+  return (still(a) ? notice.still : notice.busy) * (1 - hiding.still * concealed(w, a));
 }
 
 /** Con đang nhập vai nằm im trong cỏ thì thú săn đang bám theo có thể mất dấu nó. */
 export function vanished(w: World, prey: Animal, hunter: Animal): boolean {
   if (rides.get(w)?.id !== prey.id || !still(prey) || distance(prey, hunter) < RIDE.lostBeyond) return false;
-  return w.rng.chance(RIDE.lost * coverAt(w, prey));
+  return w.rng.chance(RIDE.lost * concealed(w, prey));
 }
 
 /** Vừa rẽ gắt thì cú vồ dễ trượt */
@@ -116,22 +151,28 @@ export const jinking = (w: World, prey: Animal) => {
   return ride?.id === prey.id && w.tick - ride.jinked <= RIDE.jinkTicks;
 };
 
+/** Loài nào săn loài nào, trong các loài nhập vai được */
+const FOES: Partial<Record<Species, readonly Species[]>> = { rabbit: ['fox', 'wolf'], deer: ['wolf'] };
+
 /** Những con thú săn mà con đang nhập vai nghe hoặc thấy được, nguy hiểm nhất đứng trước */
 export function threats(w: World): Threat[] {
   const ride = rides.get(w);
   const me = ride && w.animals.find((b) => b.id === ride.id);
-  if (!me) return [];
+  const foes = me && FOES[me.species];
+  if (!me || !foes) return [];
   const { hear } = RIDE;
   const reach = (me.state === State.Flee ? hear.run : me.state === State.Wander ? hear.walk : hear.still) * preySight(w);
   const out: Threat[] = [];
   for (const h of w.animals) {
-    if (!isHunter(h)) continue;
+    if (!foes.includes(h.species)) continue;
     const mine = h.targetId === me.id;
     const peril: Peril = mine && h.state === State.Hunt ? 3 : mine && (h.state === State.Stalk || h.intent === 'wait') ? 2 : 1;
     if (h.state === State.Rest && peril === 1) continue;
     // Đã bị rượt thì lúc nào cũng biết; con rình thì phải lại gần mới nghe được.
     const far = distance(me, h);
-    if (peril < 3 && far > reach * (h.state === State.Stalk ? RIDE.sneak : 1)) continue;
+    // Đồng loại vừa báo động thì biết cả con mình chưa nghe thấy.
+    const told = w.tick < me.alarmUntil && me.alarmBy === h.id;
+    if (peril < 3 && !told && far > reach * (h.state === State.Stalk ? RIDE.sneak : 1)) continue;
     out.push({ id: h.id, species: h.species, x: h.x, y: h.y, peril });
   }
   return out.sort((p, q) => q.peril - p.peril || distance(me, p) - distance(me, q)).slice(0, 4);
@@ -166,12 +207,12 @@ function crowded(w: World, a: Animal) {
   return n > crowdLimit;
 }
 
-/** Cha mẹ, con cái, anh chị em */
+/** Cha mẹ, con cái; riêng thỏ đông nên tính cả anh chị em */
 function related(w: World, a: Animal, b: Animal) {
   const [k, o] = [w.kin.get(a.id), w.kin.get(b.id)];
   if (!k || !o) return false;
   const share = (p: number, q: number) => p > 0 && p === q;
-  return k.mother === o.id || k.father === o.id || o.mother === k.id || o.father === k.id || share(k.mother, o.mother) || share(k.father, o.father);
+  return k.mother === o.id || k.father === o.id || o.mother === k.id || o.father === k.id || (a.species === 'rabbit' && (share(k.mother, o.mother) || share(k.father, o.father)));
 }
 
 const suits = (w: World, a: Animal, b: Animal) => b.species === a.species && b.female !== a.female && barOf(b) === null && !related(w, a, b);
@@ -251,40 +292,76 @@ export function heirsOf(w: World, id: number): Heir[] {
   return out.slice(0, MAX_HEIRS);
 }
 
+/** Con mồi dễ thấy con đi săn này tới đâu, 1 là thấy từ xa hết tầm mắt */
+function betrayed(w: World, a: Animal): number {
+  if (isHunter(a)) return exposure(a) * stealth(w, a);
+  return a.state === State.Alert ? MARSH.stillness : a.state === State.Stalk ? MARSH.stillness * 2 : 1;
+}
+
+/** Ăn được gì ngay tại chỗ, ngoài con mồi */
+function morsel(w: World, a: Animal, tile: number, season: number): Food | null {
+  if (a.species === 'fox' && w.alpine?.carrion.some((c) => distance(a, c) < 1.2)) return 'carrion';
+  const habit = habitOf(w, a, season);
+  if (isHunter(a) && habit.foods.includes('mice')) return habit.zones.includes(w.terrain.zone[tile]) ? 'mice' : null;
+  return bestFood(w, a, tile, habit).food;
+}
+
 export function chances(w: World, a: Animal): Chances {
   const tile = tileAt(a.x, a.y);
   const season = seasonOf(dayOf(w.tick));
   const ride = rides.get(w);
+  const hunter = isHunter(a) || a.species === 'heron';
   return {
-    eat: w.fire[tile] > 0 || w.blocked[tile] ? null : bestFood(w, a, tile, habitOf(w, a, season)).food,
-    drink: brink(w, a) >= 0 ? 'water' : w.iceShare > 0 ? 'snow' : null,
-    hide: hole(w, a) >= 0,
+    eat: ride?.aloft || w.fire[tile] > 0 || w.blocked[tile] ? null : morsel(w, a, tile, season),
+    drink: ride?.aloft ? null : brink(w, a) >= 0 ? 'water' : w.iceShare > 0 ? 'snow' : null,
+    hide: a.species === 'rabbit' && hole(w, a) >= 0,
+    strike: hunter && !!ride && a.energy < RIDE.sated && !ride.spent && !ride.aloft && w.tick >= ride.ready && w.tick >= a.alarmUntil,
+    call: a.species === 'deer',
     wind: ride?.wind ?? 1,
     spent: ride?.spent ?? false,
     cover: coverAt(w, a),
     // Ở trong hang thì không con nào vào được.
-    shown: a.state === State.Hide ? 0 : noticed(w, a) / RIDE.notice.run,
+    shown: a.state === State.Hide ? 0 : hunter ? betrayed(w, a) : noticed(w, a) / RIDE.notice.run,
   };
 }
 
-function breathe(ride: Ride, change: number) {
+export function breathe(ride: Ride, change: number) {
   ride.wind = Math.min(1, Math.max(0, ride.wind + change));
   if (ride.wind === 0) ride.spent = true;
   else if (ride.wind >= RIDE.secondWind) ride.spent = false;
 }
 
+/** Dáng đi thành trạng thái, để những con quanh đây phản ứng như với một con hoang */
+const GAITS = {
+  prey: { sneak: State.Wander, walk: State.Wander, run: State.Flee },
+  hunter: { sneak: State.Stalk, walk: State.Wander, run: State.Hunt },
+} as const;
+
+/** Hươu: có thú săn thì báo động cho đàn, không thì gọi đàn đi theo. */
+function cry(w: World, a: Animal, ride: Ride) {
+  const [foe] = threats(w);
+  if (!foe) return void (ride.calling = w.tick + RIDE.call.ticks);
+  for (const b of w.animals) if (b.species === a.species && b !== a && distance(a, b) < ALARM.deerRadius) [b.alarmBy, b.alarmUntil] = [foe.id, w.tick + ALARM.ticks];
+}
+
 /** Thay cho phần con vật tự nghĩ và tự đi trong một tick. Ăn và uống vẫn do luật chung lo. */
 export function steer(w: World, a: Animal, ride: Ride) {
-  const s = SPECIES[a.species];
+  const kind = a.species as Rideable;
+  ride.calm = ride.angle === null ? ride.calm + 1 : 0;
+  if (ride.deed === 'call' && kind === 'deer') {
+    cry(w, a, ride);
+    ride.deed = null;
+  }
   if (ride.angle !== null || ride.deed !== 'mate') ride.court = 0;
   if (ride.angle !== null) {
     ride.deed = null;
     const run = ride.run && !ride.spent;
-    breathe(ride, run ? -RIDE.wind.run : RIDE.wind.walk);
+    breathe(ride, run ? -RIDE.tire[kind] : RIDE.wind.walk);
     const turn = ride.angle - a.heading;
     if (run && Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) > RIDE.jink) ride.jinked = w.tick;
-    stride(w, a, ride.angle, run ? s.run : s.walk * RIDE.walk);
-    setTarget(a, run ? State.Flee : State.Wander, a.x, a.y);
+    const gait: Gait = run ? 'run' : ride.sneak ? 'sneak' : 'walk';
+    stride(w, a, ride.angle, ridePace(kind, gait));
+    setTarget(a, GAITS[isHunter(a) ? 'hunter' : 'prey'][gait], a.x, a.y);
     return;
   }
   breathe(ride, RIDE.wind.still);
@@ -293,7 +370,7 @@ export function steer(w: World, a: Animal, ride: Ride) {
   const spot = ride.deed === 'hide' ? hole(w, a) : ride.deed === 'drink' ? brink(w, a) : -1;
   if (spot >= 0 && spot !== tileAt(a.x, a.y)) {
     const from = { x: a.x, y: a.y };
-    stride(w, a, Math.atan2(Math.floor(spot / SIZE) + 0.5 - a.y, (spot % SIZE) + 0.5 - a.x), s.walk * RIDE.walk);
+    stride(w, a, Math.atan2(Math.floor(spot / SIZE) + 0.5 - a.y, (spot % SIZE) + 0.5 - a.x), ridePace(kind, 'walk'));
     // Vướng gì đó không bước tới được thì thôi.
     if (a.x === from.x && a.y === from.y) ride.deed = null;
     return setTarget(a, State.Wander, a.x, a.y);
@@ -302,7 +379,7 @@ export function steer(w: World, a: Animal, ride: Ride) {
   if (ride.deed === 'drink' && can.drink && a.water < RIDE.full) return setTarget(a, State.Drink, a.x, a.y, can.drink === 'snow' ? 'snow' : null);
   if (ride.deed === 'eat' && can.eat) {
     const { store } = habitOf(w, a, seasonOf(dayOf(w.tick)));
-    if (a.energy < RIDE.full || (store && a.reserve < FOOD.maxReserve)) return setTarget(a, State.Eat, a.x, a.y);
+    if (a.energy < RIDE.full || (store && a.reserve < FOOD.maxReserve)) return setTarget(a, State.Eat, a.x, a.y, can.eat === 'carrion' ? 'scavenge' : null);
   }
   ride.deed = null;
   // Đứng yên thì khó bị thấy hơn, như mọi con thỏ đang nằm im.

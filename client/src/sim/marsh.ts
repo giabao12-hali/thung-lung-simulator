@@ -8,6 +8,7 @@ import { Zone } from './habits';
 import { goDrink, keepWarm, leaveIce, onIce } from './ice';
 import { caught, escaped } from './lineage';
 import { bestFood, fording, habitOf, seekMate, shelter, thirsty, travel, wander } from './needs';
+import { rideOf } from './ride';
 import { tileAt } from './terrain';
 import { State, type Animal, type DeathCause, type Marsh, type World } from './types';
 
@@ -65,7 +66,7 @@ export const mudAt = (w: World, a: { x: number; y: number }) => w.marsh?.mud[til
 
 // ───────────── Ếch ─────────────
 
-const wet = (w: World, tile: number) => !!w.terrain.water[tile] || w.terrain.shoreDist[tile] <= 1;
+export const wet = (w: World, tile: number) => !!w.terrain.water[tile] || w.terrain.shoreDist[tile] <= 1;
 
 /** Mặt nước nông gần nhất trong vài ô */
 function pool(w: World, a: Animal) {
@@ -209,20 +210,26 @@ export function strike(w: World, a: Animal, index: Index, dead: Map<number, Deat
     a.food = 'fish';
     a.energy = Math.min(1, a.energy + MARSH.fish);
   }
-  if (a.cooldown < 0 || w.tick < a.alarmUntil || a.energy > 0.95) return;
+  // Con do người chơi điều khiển thì chờ người chơi bảo mới mổ.
+  if (rideOf(w)?.id === a.id || a.cooldown < 0 || w.tick < a.alarmUntil || a.energy > 0.95) return;
   const frog = index.nearest('frog', a.x, a.y, MARSH.beak, (f) => f.state !== State.Hide && !dead.has(f.id) && !warded(w, f));
   if (!frog) return;
   a.alarmUntil = w.tick + MARSH.recover;
-  if (!w.rng.chance(a.state === State.Alert ? MARSH.strikeStill : MARSH.strikeMoving)) {
+  peck(w, a, frog, a.state === State.Alert ? MARSH.strikeStill : MARSH.strikeMoving, dead);
+}
+
+export function peck(w: World, a: Animal, frog: Animal, chance: number, dead: Map<number, DeathCause>): boolean {
+  if (!w.rng.chance(chance)) {
     escaped(w, frog, 'heron');
     frog.alarmUntil = w.tick + 50;
-    return;
+    return false;
   }
   dead.set(frog.id, 'hunted');
   caught(w, frog, a);
   w.marsh!.eaten++;
   a.food = 'frog';
   a.energy = Math.min(1, a.energy + MARSH.frogMeal);
+  return true;
 }
 
 // ───────────── Trâu nước ─────────────

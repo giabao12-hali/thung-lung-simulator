@@ -33,7 +33,7 @@ describe('gia phả', () => {
       expect(k.born).toBeGreaterThan(mother.born);
     }
     expect(born).toBeGreaterThan(50);
-  }, 30_000);
+  });
 
   it('anh em cùng lứa không trùng tên, tiểu sử kết thúc bằng cái chết', () => {
     const w = worldAt(7, YEAR);
@@ -43,13 +43,13 @@ describe('gia phả', () => {
       expect(new Set(names).size).toBe(names.length);
       if (k.died !== null) expect(life.events[0].kind).toBe('death');
     }
-  }, 30_000);
+  });
 
   it('không có hai con đang sống nào trùng tên', () => {
     const w = worldAt(7, YEAR);
     const names = w.animals.map((a) => nameOf(w.kin.get(a.id)!));
     expect(new Set(names).size).toBe(names.length);
-  }, 30_000);
+  });
 
   it('quên bớt con đã chết từ lâu nhưng giữ con được đặt tên', () => {
     const w = worldAt(7, YEAR);
@@ -58,7 +58,7 @@ describe('gia phả', () => {
     run(w, 2 * YEAR);
     expect(nameOf(w.kin.get(old.id)!)).toBe('Bông');
     expect(w.kin.size).toBeLessThan(w.nextId * 0.75);
-  }, 30_000);
+  });
 
   it('đặt tên, bỏ tên, yêu thích và báo tin', () => {
     const w = worldAt(42, 0);
@@ -84,5 +84,5 @@ describe('gia phả', () => {
     run(loved, 5 * TICKS_PER_DAY);
     expect(loved.rng.state).toBe(plain.rng.state);
     expect(loved.animals.map((a) => [a.id, a.x, a.y])).toEqual(plain.animals.map((a) => [a.id, a.x, a.y]));
-  }, 30_000);
+  });
 });

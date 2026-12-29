@@ -37,7 +37,7 @@ describe('sổ sinh tử', () => {
     for (const t of Object.values(year.species)) expect(balanced(t)).toBe(true);
     expect(year.climate.low).toBeLessThan(year.climate.temp);
     expect(year.climate.high).toBeGreaterThan(year.climate.temp);
-  }, 60_000);
+  });
 
   it('ghi sổ không làm đổi diễn biến của thế giới', () => {
     const [a, b] = [createWorld(7, 'steppe'), createWorld(7, 'steppe')];
@@ -45,7 +45,7 @@ describe('sổ sinh tử', () => {
     run(a, 20);
     run(b, 20);
     expect({ ...a, books: null }).toEqual(b);
-  }, 60_000);
+  });
 
   it('đàn người chơi gọi tới được ghi riêng', () => {
     const w = createWorld(42);

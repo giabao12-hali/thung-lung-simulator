@@ -21,7 +21,7 @@ describe('gói bản lưu để gửi lên mạng', () => {
     expect(same()).toBe(true);
     for (let k = 0; k < 2 * TICKS_PER_DAY; k++) for (const w of [...lands, ...again]) step(w);
     expect(same()).toBe(true);
-  }, 60_000);
+  });
 
   it('giữ đúng các giá trị JSON không ghi được', () => {
     const shared = Float32Array.of(1.5, NaN);
@@ -50,5 +50,5 @@ describe('gói bản lưu để gửi lên mạng', () => {
     const long = storyOf([Array.from({ length: 2400 }, (_, day) => ({ ...sample, day }))]);
     expect(long.days.length).toBeLessThanOrEqual(120);
     expect(long.days.at(-1)).toBe(2399);
-  }, 60_000);
+  });
 });

@@ -39,7 +39,7 @@ function outcomes(activity: Activity, within: number, seen: (w: World, a: Animal
 }
 
 // Mỗi việc phải chạy lại vài thế giới tới nhiều thời điểm nên lâu hơn mức mặc định.
-describe('bảng Debug', { timeout: 60_000 }, () => {
+describe('bảng Debug', () => {
   it('bầy sói vây rồi rượt', () => {
     expect(outcomes('packHunt', 300, (w, a) => w.hunts.some((h) => h.leader === a.id && h.phase === 'chase'))).toBeGreaterThanOrEqual(4);
   });

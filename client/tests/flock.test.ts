@@ -56,7 +56,7 @@ describe('thảo nguyên', () => {
     expect(mean(away.winter)).toBeLessThan(5);
     expect(drivenOff).toBeGreaterThan(3);
     expect([...intents]).toEqual(expect.arrayContaining(['patrol', 'herd', 'intercept', 'bark', 'bunch', 'hay', 'trough', 'bowl', 'repelled', 'lure']));
-  }, 60_000);
+  });
 
   it('Debug: tạo được cảnh sói rình đàn cừu', () => {
     const w = createWorld(7, 'steppe');

@@ -12,7 +12,7 @@ it.each([['steppe', 7], ['steppe', 42], ['marsh', 7], ['forest', 42]] as const)(
   expect(m.stuck / m.moving).toBeLessThan(0.03);
   // Cừu và chó ra vào hằng ngày, đều qua cổng.
   if (biome === 'steppe') expect(m.gate).toBeGreaterThan(100);
-}, 60_000);
+});
 
 it('vào sân, ra sân và đi ngang đều có đường vòng tới đích', () => {
   for (const seed of [1, 7, 42, 99, 2024, 31337]) {

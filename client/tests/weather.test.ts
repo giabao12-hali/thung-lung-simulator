@@ -36,7 +36,7 @@ describe('thời tiết', () => {
       seen.add(w.weather.kind);
     });
     expect(seen.size).toBe(5);
-  }, 60_000);
+  });
 
   it('hạn làm khô đất, nhưng ven hồ đỡ hơn đồng cỏ; mưa thì làm ẩm lại', () => {
     const dry = at(42, DAYS_PER_SEASON);
@@ -49,7 +49,7 @@ describe('thời tiết', () => {
     expect(lost[1]).toBeGreaterThan(lost[0] * 1.5);
     expect(dry.weather.lake).toBeLessThan(-0.5);
     expect(moisture(wet, Zone.Meadow)).toBeGreaterThan(before[1]);
-  }, 20_000);
+  });
 
   it('bão thì thú trú; hạn thì tìm về nước', () => {
     const seen = (kind: Sky, days: number, intent: string) => {
@@ -91,7 +91,7 @@ describe('cháy rừng', () => {
       hold(w, 'rain', 3);
       expect(cover()).toBeGreaterThan(after * 1.5);
     }
-  }, 30_000);
+  });
 
   it('mưa dập lửa, và mùa đông không cháy', () => {
     const burnt = (kind: Sky) => {
@@ -104,7 +104,7 @@ describe('cháy rừng', () => {
     };
     expect(burnt('storm')).toBeLessThan(burnt('clear') / 4);
     expect(forceFire(at(42, 3 * DAYS_PER_SEASON + 1))).toBeNull();
-  }, 20_000);
+  });
 
   it('không có lửa trên mặt nước', () => {
     const w = at(1, DAYS_PER_SEASON);

@@ -34,7 +34,7 @@ describe('vòng nước', () => {
     expect(lake[0]).toBeGreaterThan(river[0]);
     expect(lake[1]).toBeLessThan(river[1]);
     expect(w.weather.river).toBeLessThan(0.05);
-  }, 20_000);
+  });
 
   it('nước lớn thì không con nào quyết định sang sông, kể cả khi mưa đã tạnh', () => {
     const crossings = (river: number) => {
@@ -53,7 +53,7 @@ describe('vòng nước', () => {
     expect(crossings(1)).toBe(0);
     expect(crossings(0)).toBeGreaterThan(0);
     expect(RIVER.tooHigh).toBeLessThan(1);
-  }, 20_000);
+  });
 
   it('tuyết đọng cả đông, tan vào xuân và làm sông dâng dù trời không mưa', () => {
     const w = summer();

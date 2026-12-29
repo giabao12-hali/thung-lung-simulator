@@ -45,7 +45,7 @@ describe('bốn bản đồ', () => {
     expect(lands[0]).toEqual(old);
     for (let k = 0; k < TICKS_PER_DAY; k++) for (const w of lands) step(w);
     expect(new Set(lands.map((w) => w.tick)).size).toBe(1);
-  }, 30_000);
+  });
 
   it('các bản đồ không ảnh hưởng nhau khi chạy xen kẽ', () => {
     const alone = createWorld(7, 'marsh');
@@ -55,12 +55,12 @@ describe('bốn bản đồ', () => {
       for (const w of together) step(w);
     }
     expect(together.find((w) => w.biome === 'marsh')).toEqual(alone);
-  }, 30_000);
+  });
 
   it.each(NEW)('%s: các loài sống ở đây trụ được 6 năm', (biome) => {
     const w = createWorld(7, biome);
     while (w.tick < 6 * DAYS_PER_YEAR * TICKS_PER_DAY) step(w);
     for (const x of residents(biome)) expect(w.history.filter((s) => s.counts[x] > 0).length / w.history.length, x).toBeGreaterThan(0.7);
     expect(Math.max(...w.history.map((s) => s.counts.rabbit))).toBeLessThan(2000);
-  }, 60_000);
+  });
 });

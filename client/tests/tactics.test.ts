@@ -65,4 +65,4 @@ it('mỗi loài có chiến thuật riêng và thú săn biết chọn con mồi
   has(intents.fox, 'stalk', 'pounce', 'wait', 'avoid');
   has(intents.deer, 'sentinel', 'herdflee', 'mother', 'guard');
   has(intents.rabbit, 'freeze', 'warn', 'burrow', 'zigzag');
-}, 150_000);
+});

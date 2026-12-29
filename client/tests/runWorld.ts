@@ -33,5 +33,5 @@ export function balanceTest(seed: number) {
     expect(Math.max(...w.history.map((s) => s.counts.rabbit))).toBeLessThan(2000);
     expect(last.trees).toBeGreaterThan(0.03);
     expect(last.trees).toBeLessThan(0.35);
-  }, 120_000);
+  });
 }

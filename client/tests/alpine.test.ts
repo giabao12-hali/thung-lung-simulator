@@ -100,7 +100,7 @@ describe('núi tuyết', () => {
     for (const i of ['perch', 'climb', 'ledge', 'butt', 'backoff', 'yield', 'snowhole', 'snowbed', 'plunge', 'tocarrion', 'scavenge', 'tail'] as const) expect(seen, i).toContain(i);
     expect(leaping).toBe(true);
     expect(perched / goats).toBeGreaterThan(0.25);
-  }, 90_000);
+  });
 
   it('Debug tạo được cảnh săn dê, dê húc nhau và cáo nhảy bổ xuống tuyết', () => {
     const w = createWorld(7, 'snow', 20 * TICKS_PER_DAY);

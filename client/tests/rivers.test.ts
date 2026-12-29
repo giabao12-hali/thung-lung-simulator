@@ -50,7 +50,7 @@ describe('sông', () => {
     }
     expect(crossed.size).toBeGreaterThan(5);
     for (const i of w.terrain.fords) expect(w.tree[i] + w.grass[i]).toBe(0);
-  }, 30_000);
+  });
 
   it('mùa đông sông đóng băng chậm hơn hồ, chỗ cạn vẫn chảy', () => {
     const w = worldAt(42, 3 * DAYS_PER_SEASON * TICKS_PER_DAY);
@@ -62,5 +62,5 @@ describe('sông', () => {
     };
     expect(mean(1)).toBeLessThan(mean(0) * 0.7);
     for (const i of fords) expect(w.ice[i]).toBe(0);
-  }, 30_000);
+  });
 });

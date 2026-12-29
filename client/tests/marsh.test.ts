@@ -97,7 +97,7 @@ describe('đầm lầy', () => {
     expect(mud[3]).toBeLessThan(mud[0] * 0.9);
     expect(flewOverWater).toBe(true);
     for (const s of ['frog', 'heron', 'buffalo'] as const) expect(of(w, s).length).toBeGreaterThan(3);
-  }, 180_000);
+  });
 
   it('Debug: sói vây đàn trâu, và ép được ba loài sinh con', () => {
     const w = createWorld(7, 'marsh');
@@ -125,5 +125,5 @@ describe('đầm lầy', () => {
     expect(of(up, 'buffalo')).toHaveLength(14);
     expect(new Set(up.animals.map((a) => a.id)).size).toBe(up.animals.length);
     for (let k = 0; k < 300; k++) step(up);
-  }, 30_000);
+  });
 });

@@ -12,7 +12,7 @@ describe('tìm đúng nguyên nhân chính trong tình huống dựng sẵn', ()
     expect(x.causes[0].roots[0].kind).toBe('drought');
     expect(x.causes.some((c) => c.death === 'thirst')).toBe(true);
     expect(headline(x, 'steppe')).toBe('Chủ yếu vì chết đói, do hạn hán.');
-  }, 60_000);
+  });
 
   it('cháy', () => {
     const x = staged(7, 'forest', 'deer', 54, 12, (w, k) => {
@@ -22,5 +22,5 @@ describe('tìm đúng nguyên nhân chính trong tình huống dựng sẵn', ()
     });
     expect(x.causes[0]).toMatchObject({ kind: 'died', death: 'hunger' });
     expect(x.causes[0].roots[0].kind).toBe('fire');
-  }, 60_000);
+  });
 });

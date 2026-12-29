@@ -10,4 +10,4 @@ it('không con vật nào kẹt xoay vòng ở mép nước', () => {
   }
   // Cộng cả bốn thế giới, vì vài lần lẻ tẻ rơi vào thế giới nào là tùy may rủi.
   expect(stuck).toBeLessThanOrEqual(8);
-}, 60_000);
+});

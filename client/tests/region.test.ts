@@ -39,7 +39,7 @@ describe('vùng chung', () => {
     expect(count('marsh')).toBeGreaterThan(count('snow'));
     expect(travelled.some(({ storm, at }) => [...at].some(([b, day]) => cameFrom(storm, b, day) !== null))).toBe(true);
     expect(storms.every(({ storm, seed }) => stormNumber(seed, storm) >= 1)).toBe(true);
-  }, 30_000);
+  });
 
   it('gió xoáy ngược chiều kim đồng hồ quanh áp thấp, và áp suất thấp nhất ở tâm', () => {
     let checked = 0;
@@ -75,7 +75,7 @@ describe('vùng chung', () => {
     }
     expect(wet).toBeGreaterThan(100);
     expect(wetInLow / wet).toBeGreaterThan(0.75);
-  }, 30_000);
+  });
 
   it('dự báo mưa đúng với lúc mưa thật', () => {
     const w = createWorld(7);
@@ -93,7 +93,7 @@ describe('vùng chung', () => {
     }
     expect(all).toBeGreaterThan(5);
     expect(good / all).toBeGreaterThan(0.8);
-  }, 60_000);
+  });
 
   it('bản lưu cũ chưa có áp suất vẫn mở được', () => {
     const old = structuredClone(pack(createWorld(3)));

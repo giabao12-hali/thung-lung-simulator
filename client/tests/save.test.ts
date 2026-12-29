@@ -28,7 +28,7 @@ describe('lưu và mở lại', () => {
     run(w, 3 * TICKS_PER_DAY);
     run(again, 3 * TICKS_PER_DAY);
     expect(again).toEqual(w);
-  }, 60_000);
+  });
 
   it('giữ tên đã đặt và biên niên sử', () => {
     const w = fresh(42, TICKS_PER_DAY);

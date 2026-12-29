@@ -32,14 +32,14 @@ describe('mặt hồ mùa đông', () => {
     run(w, 4.5, safe);
     expect(seasonOf(dayOf(w.tick))).toBe(0);
     expect(w.iceShare).toBe(0);
-  }, 30_000);
+  });
 
   it('mạch nước ấm luôn mở và đi bộ tới được', () => {
     const w = worldAt(42, (WINTER + 4) * TICKS_PER_DAY);
     expect(w.springs.length).toBe(ICE.springs);
     const { dist } = flowField(w.blocked, w.springs);
     for (const i of w.terrain.land) expect(dist[i]).toBeLessThan(9999);
-  }, 30_000);
+  });
 
   it('mỗi loài có cách kiếm nước và giữ ấm, hầu như không con nào chết khát', () => {
     const seen = new Map<Intent, Set<string>>();
@@ -61,7 +61,7 @@ describe('mặt hồ mùa đông', () => {
     expect([...seen.get('huddle')!]).toContain('deer');
     expect(seen.has('openwater') && seen.has('crossice')).toBe(true);
     expect(thirst).toBeLessThan(most * 0.05);
-  }, 30_000);
+  });
 });
 
 describe('nguyên nhân thời tiết', () => {
@@ -88,5 +88,5 @@ describe('nguyên nhân thời tiết', () => {
     });
     expect(heat).toBeGreaterThan(2);
     expect(brought).toBeGreaterThan(2);
-  }, 60_000);
+  });
 });

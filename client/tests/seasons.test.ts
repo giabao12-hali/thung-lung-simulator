@@ -35,4 +35,4 @@ it('động vật đổi vùng sống theo mùa', () => {
   expect(share('deer', winter, Zone.Forest)).toBeGreaterThan(share('deer', spring, Zone.Forest) * 2);
   expect(share('rabbit', winter, Zone.Forest)).toBeGreaterThan(share('rabbit', summer, Zone.Forest) * 1.5);
   expect(share('fox', autumn, Zone.Forest)).toBeGreaterThan(share('fox', spring, Zone.Forest) * 2);
-}, 60_000);
+});

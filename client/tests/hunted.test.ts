@@ -105,7 +105,7 @@ it('nấp trong cỏ cao sống sót nhiều hơn đứng giữa chỗ trống',
   const [hidden, open] = [caughtIn(0.9, stay), caughtIn(0.2, stay)];
   console.log(`bị bắt trong 24 lần: nấp ${hidden}, chỗ trống ${open}`);
   expect(hidden).toBeLessThan(open * 0.7);
-}, 60_000);
+});
 
 it('bỏ chạy sớm và rẽ gắt cứu được nhiều hơn đứng yên', () => {
   const flee = caughtIn(0.2, (w, a, [f], k) => {
@@ -117,7 +117,7 @@ it('bỏ chạy sớm và rẽ gắt cứu được nhiều hơn đứng yên', 
   const open = caughtIn(0.2, () => {});
   console.log(`bị bắt trong 24 lần: chạy ${flee}, đứng ${open}`);
   expect(flee).toBeLessThan(open);
-}, 60_000);
+});
 
 it('báo đúng con nào nguy hiểm, và đứng yên thì nghe xa hơn', () => {
   const { w, a, hunters: [f] } = meadow({ grass: 0.2, far: 8 });

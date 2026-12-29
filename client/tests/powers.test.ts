@@ -23,7 +23,7 @@ const use = (w: World, power: Power, aim: Aim) => {
   return cast(w, power, aim, spawn);
 };
 
-describe('quyền năng', { timeout: 60_000 }, () => {
+describe('quyền năng', () => {
   it('Linh Khí đầy dần, không vượt trần, và ít đi khi mất loài', () => {
     const w = createWorld(42);
     const full = spiritPerDay(w);

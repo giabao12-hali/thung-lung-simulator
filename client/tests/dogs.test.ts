@@ -23,4 +23,4 @@ it('có chó thì đàn cừu ít bị bắt hơn hẳn', () => {
   const alone = sum(false);
   expect(alone).toBeGreaterThan(8);
   expect(sum(true)).toBeLessThan(alone / 2);
-}, 180_000);
+});

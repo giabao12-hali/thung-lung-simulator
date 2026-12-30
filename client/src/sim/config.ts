@@ -793,6 +793,53 @@ export const STALK = {
   packRadius: 26,
 };
 
+/** Nằm rình bên lối mòn */
+export const AMBUSH = {
+  /** Đường phải mòn chừng này mới đáng thử; dưới mức `gone` thì coi như đường đã mất */
+  worn: 0.25,
+  gone: 0.1,
+  /** Dò quanh mình bao xa và thử mấy chỗ; chỗ quen thì chịu đi xa hơn */
+  reach: { fox: 13, wolf: 20 },
+  looks: 40,
+  recall: 32,
+  /** Hai chỗ gần hơn chừng này là một */
+  same: 4,
+  /** Nằm cách lối mòn mấy ô */
+  aside: 1.8,
+  walkTicks: 260,
+  /** Mồi tới gần chừng này thì vồ; kiên nhẫn được mấy tick */
+  spring: { fox: 3, wolf: 8 },
+  patience: { fox: 200, wolf: 220 },
+  /** Con mồi thấy được mà điểm thấp hơn chừng này thì khó bắt, thà nằm chờ còn hơn */
+  poor: { fox: -0.1, wolf: 0.2 },
+  /** Đang trên đường tới chỗ rình thì phải gặp con dễ hơn hẳn mức đó mới đổi ý */
+  tempted: 0.2,
+  /** Rình xong thì bao lâu sau mới rình tiếp */
+  weary: 160,
+  /** Quanh đây không có chỗ nào đáng rình thì bao lâu sau mới dò lại */
+  retry: 40,
+  /** Mỗi con mồi ngửi thấy quanh đó, trong bán kính `nose`, cộng thêm bao nhiêu */
+  scent: 0.05,
+  nose: 7,
+  /** Thỏ cách hang gần hơn chừng này ô thì chui xuống kịp, đừng phí sức; lao ra khi đã co sẵn chân thì nhanh hơn thường bao nhiêu */
+  burrowSafe: 2,
+  burst: 1.45,
+  /** Nằm im bên đường thì lộ mình tới mức nào, nhân với tầm nhìn của con mồi */
+  exposure: 0.12,
+  /** Giá trị một chỗ: chưa biết gì thì đoán, thấp hơn `dull` thì bỏ; mỗi lần rình sửa lại bao nhiêu phần */
+  guess: 0.45,
+  dull: 0.3,
+  learning: 0.4,
+  /** Có mồi đi ngang nhưng không tới gần; đã vồ mà trượt */
+  sighted: 0.4,
+  missed: 0.6,
+  /** Mỗi ô đường xa trừ đi bao nhiêu */
+  effort: 0.008,
+  memory: 6,
+  /** Con non tin bao nhiêu phần vào kinh nghiệm của mẹ */
+  taught: 0.6,
+};
+
 /** Canh gác và báo động */
 export const ALARM = {
   /** Cứ chừng này hươu thì một con đứng gác */

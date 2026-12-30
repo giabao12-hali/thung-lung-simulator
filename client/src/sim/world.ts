@@ -61,6 +61,7 @@ export function emptyWorld(seed: number, biome: Biome = 'forest'): World {
     ash: new Float32Array(TILES),
     trail: new Float32Array(TRAIL_CELLS),
     trodden: false,
+    lurked: false,
     blaze: { cause: 'lightning', dryDays: 0, limit: 0, burnt: 0, zones: [] },
     litter: new Float32Array(TILES),
     embers: [],
@@ -207,6 +208,9 @@ export function upgrade(w: World): World {
     a.veer ??= 0;
     a.genes ??= founder(w, a.id);
     a.sire ??= null;
+    a.haunts ??= [];
+    a.weary ??= 0;
+    a.post ??= null;
   }
   for (const s of w.history) s.counts = { ...NO_ONE, ...s.counts };
   w.extinct = { ...NONE_EXTINCT, ...w.extinct };

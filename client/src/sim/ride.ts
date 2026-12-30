@@ -79,6 +79,7 @@ export function mount(w: World, id: number): boolean {
   const a = w.animals.find((b) => b.id === id);
   if (!a || !isRideable(a.species)) return false;
   if (isHunter(a)) a.chase = 0;
+  a.post = null;
   rides.set(w, { id, angle: null, run: false, sneak: false, calm: 0, lunge: 0, ready: 0, calling: 0, aloft: false, last: null, deed: null, wind: 1, spent: false, jinked: -Infinity, court: 0, fancy: null });
   return true;
 }

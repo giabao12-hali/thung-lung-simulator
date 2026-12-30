@@ -80,6 +80,7 @@ client/src/
     biomes.ts       Địa hình, khí hậu, cây cỏ riêng của từng bản đồ
     terrain.ts      Tạo địa hình, hồ, đường đi tới nước
     vegetation.ts   Cỏ, cây, độ ẩm, dinh dưỡng
+    ambush.ts       Cáo và sói nằm rình bên lối mòn, nhớ chỗ nào hay có mồi
     trail.ts        Lối mòn: chân thú giẫm cỏ, đường cũ dẫn con khác đi theo
     weather.ts      Các đợt thời tiết theo mùa, sét
     lineage.ts      Gia phả, tiểu sử, tin về con được yêu thích (chỉ ghi chép)
@@ -216,6 +217,17 @@ Chân thú giẫm cỏ rạp xuống. Chỗ nào nhiều con đi qua thì cỏ t
 - **Mờ đi** nhanh nhất vào xuân và ở đất ẩm, gần như giữ nguyên vào mùa đông.
 
 **Dấu chân trên tuyết** thì khác: con nào bước qua chỗ có tuyết là in dấu ngay, thỏ nhảy để lại cụm bốn chân, thú lớn để lại hai hàng. Dấu mờ hết sau khoảng bốn ngày trong game, tuyết đang rơi thì khoảng một ngày. Đây chỉ là hình vẽ (`src/scene/prints.ts`, `Footprints.tsx`): không ảnh hưởng tới mô phỏng, không nằm trong bản lưu, và sang bản đồ khác thì in lại từ đầu.
+
+### Nằm rình bên lối mòn
+
+Cáo và bầy sói đang đói mà không có con mồi nào dễ bắt thì tìm một đoạn lối mòn còn mùi con mồi, nằm im cách đường gần hai ô và chờ. Nằm im thì khó bị thấy. Cáo chờ thỏ tới sát ba ô mới vồ, bầy sói chờ con mồi vào trong tám ô rồi cùng lao ra. Chờ khoảng một ngày không được thì bỏ đi săn kiểu khác; đói lả thì không rình nữa.
+
+- **Học:** mỗi con nhớ tối đa sáu chỗ và tự chấm điểm. Bắt được mồi thì điểm tăng mạnh, nằm mãi không thấy gì thì giảm, thấp quá thì bỏ. Lối mòn bị cỏ lấn mất thì quên luôn chỗ đó.
+- **Truyền lại:** con non biết sẵn những chỗ mẹ hay rình, nhưng tin ít hơn mẹ. Sói trong bầy cùng rình thì cùng học.
+- **Cáo tránh rình gần hang**, vì thỏ chui xuống kịp.
+- **Xem:** bấm vào con cáo hay con sói, những chỗ nó nhớ hiện thành ô vuông vàng trên mặt đất, chỗ càng tốt càng rõ. Bảng Debug có dòng **Rình bên lối mòn**.
+
+Phần này ở `src/sim/ambush.ts`, các con số nằm ở `AMBUSH` trong `config.ts`.
 
 Lối mòn ở `src/sim/trail.ts`, trên lưới mịn gấp đôi ô đất. Các con số nằm ở `TRAIL` trong `config.ts`.
 

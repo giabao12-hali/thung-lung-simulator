@@ -2,7 +2,7 @@ import { DAYS_PER_YEAR, FOOD, GENES, isRideable } from '../sim/config';
 import { nameIn } from '../sim/calendar';
 import { BIOMES, type Biome } from '../sim/biomes';
 import { ALL_GENES, type Genes } from '../sim/genes';
-import { State, type DeathCause, type Food, type Intent, type Reason, type Species } from '../sim/types';
+import { State, type DeathCause, type Food, type Haunt, type Intent, type Reason, type Species } from '../sim/types';
 import type { Life } from '../sim/lineage';
 import { sim } from '../worker/client';
 import type { AnimalDetail } from '../worker/protocol';
@@ -29,6 +29,8 @@ const PLANS: Record<Intent, string> = {
   cutoff: 'Chạy đón đầu con mồi',
   follow: 'Đi theo con đầu đàn',
   scent: 'Lần theo mùi con mồi',
+  ambush: 'Nằm rình bên lối mòn, chờ mồi đi ngang',
+  toambush: 'Tới chỗ nằm rình bên lối mòn',
   stalk: 'Thấp người rình tới gần',
   pounce: 'Bất ngờ lao ra vồ',
   wait: 'Nằm chờ ở miệng hang thỏ',
@@ -112,6 +114,7 @@ export const REASONS: Record<Reason, string> = {
   mud: 'đang lún trong bùn',
   offcliff: 'ở xa vách đá',
   stark: 'lộ màu lông',
+  passing: 'đi ngang chỗ nằm rình',
 };
 export const EATING: Record<Food, string> = {
   grass: 'Đang gặm cỏ',
@@ -201,6 +204,12 @@ export function doing(d: AnimalDetail) {
   return d.state === State.Eat && d.food ? EATING[d.food] : DOING[d.state];
 }
 
+/** Kinh nghiệm nằm rình, đếm số lần bắt được mồi ở các chỗ còn nhớ */
+function haunting(haunts: Haunt[]) {
+  const kills = haunts.reduce((n, h) => n + h.kills, 0);
+  return `Nhớ ${haunts.length} chỗ rình bên lối mòn${kills ? `, đã bắt được mồi ở đó ${kills} lần` : ''}`;
+}
+
 export function AnimalCard({ detail: d, biome, life, following }: { detail: AnimalDetail; biome: Biome; life: Life | null; following: boolean }) {
   const sex = d.adult ? (d.female ? 'cái' : 'đực') : 'non';
   return (
@@ -217,6 +226,7 @@ export function AnimalCard({ detail: d, biome, life, following }: { detail: Anim
           Nhắm một con {nameIn(d.target.species, biome).toLowerCase()} {d.target.reasons.map((r) => REASONS[r]).join(', ')}
         </p>
       )}
+      {d.haunts.length > 0 && <p>{haunting(d.haunts)}</p>}
       {!d.died && d.mates.length > 0 && (
         <p>
           {d.leads ? 'Đầu đàn' : 'Thành viên'} của bầy {d.mates.length + 1} con

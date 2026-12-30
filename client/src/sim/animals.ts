@@ -7,6 +7,7 @@ import { decideGrazer } from './grazers';
 import { decideHunter, organisePacks, pursue, updateHunts } from './hunters';
 import { checkIce, drink } from './ice';
 import { chill, founder, inherit, runOf, swelter, upkeep, walkOf } from './genes';
+import { taught } from './ambush';
 import { bury, gaveBirth } from './lineage';
 import { decideGoat, updateAlpine } from './alpine';
 import { catchInsects, decideBuffalo, decideFrog, decideHeron, strike, updateMarsh } from './marsh';
@@ -47,6 +48,9 @@ export function spawn(w: World, species: Species, x: number, y: number, age: num
     intent: null,
     leader: 0,
     reasons: [],
+    haunts: [],
+    weary: 0,
+    post: null,
     since: 0,
     alarmBy: -1,
     alarmUntil: 0,
@@ -173,6 +177,7 @@ function giveBirth(w: World, a: Animal) {
     const child = spawn(w, a.species, a.x, a.y, 0);
     child.genes = inherit(w, child.id, a.genes, a.sire);
     child.energy = 0.6;
+    child.haunts = taught(a);
     child.female = balance < 0 || (balance === 0 && w.rng.chance(0.5));
     balance += child.female ? 1 : -1;
     litter.push(child);

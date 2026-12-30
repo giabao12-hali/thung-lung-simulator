@@ -257,5 +257,8 @@ Xong khi: mỗi chuyện trong báo cáo đều dẫn về một cột mốc có
   - [x] Đường đất hiện trên mặt đất, cỏ và hoa thưa dần rồi mất
   - [x] Biên niên sử ghi lần đầu có lối mòn; bản lưu cũ mở được
   - [x] Dấu chân in trên tuyết, tuyết rơi thì lấp dần
-- [ ] **8.2** Thú săn học cách rình bên lối mòn đông thú qua lại
+- [x] **8.2** Thú săn học cách rình bên lối mòn đông thú qua lại
+  - [x] Cáo và bầy sói nằm im bên đường, mồi tới gần mới lao ra
+  - [x] Mỗi con nhớ chỗ rình tốt, bỏ chỗ vắng; con non học từ mẹ
+  - [x] Chỗ rình hiện trên bản đồ và thẻ con vật; xem được trong Debug
 - [ ] **8.3** Ký ức về cái chết: con mồi tránh nơi đồng loại từng bị săn, cỏ ở đó mọc cao trở lại

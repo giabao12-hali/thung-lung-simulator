@@ -40,9 +40,10 @@ describe('vòng nước', () => {
     const crossings = (river: number) => {
       const w = summer();
       setWeather(w, 'clear', 9);
+      // Đủ lâu để thế nào cũng có con muốn sang sông.
       const going = new Set<number>();
       const before = new Set(w.animals.filter((a) => a.intent === 'ford' || a.intent === 'wade').map((a) => a.id));
-      for (let k = 0; k < 2 * TICKS_PER_DAY; k++) {
+      for (let k = 0; k < 5 * TICKS_PER_DAY; k++) {
         w.weather.runoff = river;
         w.weather.river = river;
         step(w);

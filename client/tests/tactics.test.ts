@@ -44,7 +44,8 @@ it('mỗi loài có chiến thuật riêng và thú săn biết chọn con mồi
       for (const h of w.hunts) {
         if (known.has(h)) continue;
         known.add(h);
-        if (packOf(w, h.leader).length < 2) continue;
+        // Lao ra từ chỗ nằm rình thì không vây trước.
+        if (h.ambush || packOf(w, h.leader).length < 2) continue;
         packHunts++;
         if (h.phase === 'encircle') encircled++;
       }

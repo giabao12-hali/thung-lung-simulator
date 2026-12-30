@@ -110,6 +110,13 @@ export function caught(w: World, prey: Animal, hunter: Animal) {
   if (++k.kills === 1) note(w, k, 'kill', `Hạ được con mồi đầu tiên, một con ${lower(w, prey.species)}`);
 }
 
+/** Nằm rình bên lối mòn mà bắt được mồi; chỉ kể lần đầu */
+export function waylaid(w: World, hunter: Animal) {
+  const text = 'Nằm rình bên lối mòn và bắt được mồi';
+  const k = lifeOf(w, hunter);
+  if (!k.events.some((e) => e.text === text)) note(w, k, 'kill', text);
+}
+
 /** Chó đuổi được sói khỏi đàn cừu */
 export const drove = (w: World, dog: Animal) => note(w, lifeOf(w, dog), 'guard', 'Đuổi được sói khỏi đàn cừu', 0.25);
 

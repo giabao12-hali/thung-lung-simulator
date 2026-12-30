@@ -10,7 +10,7 @@ import type { Aim } from '../sim/powers';
 import type { Chances, Courtship, Deed, Heir, Threat } from '../sim/ride';
 import type { Beast } from '../sim/prowl';
 import type { Power } from '../sim/powerlist';
-import type { ChronicleEntry, DeathCause, FireCause, Food, Intent, Miracle, Reason, GeneSample, Sample, Sky, Species, State, Weather } from '../sim/types';
+import type { ChronicleEntry, DeathCause, FireCause, Food, Haunt, Intent, Miracle, Reason, GeneSample, Sample, Sky, Species, State, Weather } from '../sim/types';
 
 /** Mỗi con vật chiếm ANIMAL_STRIDE số trong `animals`: id, loài (thứ tự trong ALL_SPECIES), x, y, hướng, trạng thái, cỡ, hươu: có gạc, diệc: đang bay (0/1), cáo tuyết: cú nhảy đang tới đâu (0..1), gen chân, gen lông */
 export const ANIMAL_STRIDE = 10;
@@ -85,6 +85,8 @@ export interface AnimalDetail {
   intent: Intent | null;
   /** Con mồi đang nhắm và vì sao chọn nó */
   target: { id: number; species: Species; reasons: Reason[] } | null;
+  /** Thú săn: những chỗ bên lối mòn nó nhớ là đáng rình, chỗ tốt nhất đứng trước */
+  haunts: Haunt[];
   /** Các thành viên khác trong bầy sói */
   mates: number[];
   /** Sói đang dẫn bầy */

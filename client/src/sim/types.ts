@@ -33,6 +33,7 @@ export type Food = 'grass' | 'sapling' | 'fruit' | 'bark' | 'mice' | 'hay' | 'bo
 /** Con vật đang tính làm gì, chi tiết hơn State; giao diện dùng để kể lại */
 export type Intent =
   | 'encircle' | 'flank' | 'chase' | 'cutoff' | 'follow' | 'scent'
+  | 'ambush' | 'toambush'
   | 'stalk' | 'pounce' | 'wait' | 'avoid'
   | 'sentinel' | 'herdflee' | 'guard' | 'mother'
   | 'freeze' | 'warn' | 'zigzag' | 'burrow'
@@ -47,7 +48,31 @@ export type Intent =
   | 'perch' | 'climb' | 'ledge' | 'backoff' | 'butt' | 'yield' | 'won';
 
 /** Vì sao con mồi này bị chọn */
-export type Reason = 'young' | 'old' | 'weak' | 'lone' | 'snow' | 'cornered' | 'exposed' | 'distracted' | 'near' | 'ice' | 'unguarded' | 'mud' | 'offcliff' | 'stark';
+export type Reason = 'young' | 'old' | 'weak' | 'lone' | 'snow' | 'cornered' | 'exposed' | 'distracted' | 'near' | 'ice' | 'unguarded' | 'mud' | 'offcliff' | 'stark' | 'passing';
+
+/** Một chỗ bên lối mòn mà con thú săn từng nằm rình */
+export interface Haunt {
+  x: number;
+  y: number;
+  /** Đáng quay lại tới mức nào, 0..1 */
+  worth: number;
+  tries: number;
+  kills: number;
+}
+
+/** Lần nằm rình đang diễn ra */
+export interface Post {
+  /** Chỗ nằm, và điểm trên lối mòn đang canh */
+  x: number;
+  y: number;
+  px: number;
+  py: number;
+  /** Bắt đầu đi hoặc bắt đầu nằm từ tick nào */
+  since: number;
+  lying: boolean;
+  /** Đã lao ra vồ */
+  sprung: boolean;
+}
 
 /** Kế hoạch săn chung của một bầy sói */
 export interface Hunt {
@@ -56,6 +81,8 @@ export interface Hunt {
   phase: 'encircle' | 'chase';
   since: number;
   reasons: Reason[];
+  /** Lao ra từ chỗ nằm rình nên không vây trước */
+  ambush?: boolean;
   /** Con sói lộ mình để dụ chó đi chỗ khác */
   decoy?: number;
 }
@@ -143,6 +170,11 @@ export interface Animal {
   /** Sói: id con đầu đàn; 0 = chưa có bầy */
   leader: number;
   reasons: Reason[];
+  /** Thú săn: những chỗ rình đã biết, và lần rình đang diễn ra */
+  haunts: Haunt[];
+  /** Tới tick này mới chịu nằm rình tiếp */
+  weary: number;
+  post: Post | null;
   /** Tick bắt đầu rình */
   since: number;
   /** Thú săn mà đồng loại vừa báo động, và báo động còn hiệu lực tới tick nào */
@@ -332,6 +364,8 @@ export interface World {
   trail: Float32Array;
   /** Biên niên sử đã kể chuyện lối mòn đầu tiên */
   trodden: boolean;
+  /** Biên niên sử đã kể lần đầu thú săn rình bên lối mòn mà bắt được mồi */
+  lurked: boolean;
   /** Lá khô và cỏ úa trên mặt đất */
   litter: Float32Array;
   embers: { tile: number; until: number }[];

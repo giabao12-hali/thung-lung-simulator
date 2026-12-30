@@ -1,11 +1,13 @@
 import type { Activity, SkipTo } from './activities';
 import { Index, distance, isAdult, landBetween, setTarget, type HunterAnimal } from './body';
 import { dayOf, hourFraction, seasonOf } from './calendar';
-import { DAYS_PER_YEAR, SIZE, TICKS_PER_DAY } from './config';
+import { AMBUSH, DAYS_PER_YEAR, SIZE, TICKS_PER_DAY } from './config';
 import { onIce } from './ice';
 import { mudAt } from './marsh';
 import { buried, canBury, digIn, leap, startDuel } from './alpine';
-import { judgeBuffalo, judgeDeer, judgeGoat, judgeRabbit, judgeSheep, organisePacks, packOf, pickDecoy } from './hunters';
+import { judgeBuffalo, judgeDeer, judgeGoat, judgeRabbit, judgeSheep, organisePacks, packOf, pickDecoy, smellOf } from './hunters';
+import { layAmbush, lieBeside, lurking } from './ambush';
+import { wornTile } from './trail';
 import { tileAt } from './terrain';
 import { State, type Animal, type Hunt, type Species, type World } from './types';
 
@@ -15,8 +17,9 @@ const BIRTH_IN = 0.3;
 const expecting = (species: Species) => (_: World, a: Animal) => a.species === species && a.pregnant > 0;
 const DOING: Record<Activity, (w: World, a: Animal) => boolean> = {
   packHunt: (w, a) => a.species === 'wolf' && w.hunts.some((h) => h.leader === a.id),
-  foxHunt: (_, a) => a.species === 'fox' && (a.state === State.Stalk || a.state === State.Hunt),
+  foxHunt: (_, a) => a.species === 'fox' && !lurking(a) && (a.state === State.Stalk || a.state === State.Hunt),
   foxWait: (_, a) => a.intent === 'wait',
+  ambush: (_, a) => lurking(a),
   sentinel: (_, a) => a.intent === 'sentinel',
   herdFlee: (_, a) => a.intent === 'herdflee',
   guard: (_, a) => a.intent === 'guard',
@@ -67,7 +70,7 @@ const DOING: Record<Activity, (w: World, a: Animal) => boolean> = {
   onIce,
   warm: (_, a) => a.intent === 'warm' || a.intent === 'huddle',
   waterhole: (_, a) => a.intent === 'waterhole',
-  travel: (_, a) => a.state === State.Travel && a.intent !== 'follow',
+  travel: (_, a) => a.state === State.Travel && a.intent !== 'follow' && a.intent !== 'toambush',
 };
 
 export const countActivity = (w: World, activity: Activity) => w.animals.filter((a) => DOING[activity](w, a)).length;
@@ -106,6 +109,7 @@ export function forceActivity(w: World, activity: Activity): number | null {
   if (activity === 'sheepBirth') return forceBirth(w, 'sheep');
   if (activity === 'dogBirth') return forceBirth(w, 'dog');
   if (activity === 'foxHunt') return forceFox(w, index, false)?.fox ?? null;
+  if (activity === 'ambush') return forceAmbush(w, index);
   if (activity === 'burrow') return forceFox(w, index, true)?.rabbit ?? null;
   if (activity === 'rabbitBirth') return forceBirth(w, 'rabbit');
   if (activity === 'foxBirth') return forceBirth(w, 'fox');
@@ -207,6 +211,33 @@ function forceFox(w: World, index: Index, spooked: boolean) {
     fox.chase = 1;
   } else setTarget(fox, State.Stalk, rabbit.x, rabbit.y, 'stalk');
   return { fox: fox.id, rabbit: rabbit.id };
+}
+
+/** Một con cáo tới nằm bên lối mòn; quanh nó không có chỗ nào thì đưa nó tới gần đoạn đường nhiều thỏ nhất. */
+function forceAmbush(w: World, index: Index): number | null {
+  const foxes = w.animals.filter((a): a is HunterAnimal => a.species === 'fox' && isAdult(a)).sort((a, b) => b.energy - a.energy || a.id - b.id);
+  const lay = (fox: HunterAnimal, x: number, y: number) => {
+    wake(fox, x, y);
+    fox.weary = 0;
+    fox.post = null;
+    return layAmbush(w, fox, smellOf(w, fox, index));
+  };
+  if (!foxes.length) return null;
+  const [fox] = foxes;
+  if (lay(fox, fox.x, fox.y)) return fox.id;
+  const smell = smellOf(w, fox, index);
+  const paths = w.terrain.land
+    .filter((i) => wornTile(w, i) >= AMBUSH.worn && w.burrowDist[i] >= AMBUSH.burrowSafe)
+    .map((i) => ({ x: (i % SIZE) + 0.5, y: Math.floor(i / SIZE) + 0.5 }))
+    .map((at) => ({ at, scent: smell(at) }))
+    .sort((a, b) => b.scent - a.scent)
+    .slice(0, 40);
+  for (const { at } of paths) {
+    if (w.blocked[tileAt(at.x, at.y)]) continue;
+    wake(fox, at.x, at.y);
+    if (lieBeside(w, fox, at)) return fox.id;
+  }
+  return null;
 }
 
 /** Một con thỏ vùi mình trong tuyết và một con cáo đang nghe ngóng cách đó vài bước. */

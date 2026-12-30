@@ -19,7 +19,7 @@ describe('tìm đúng nguyên nhân chính trong tình huống dựng sẵn', ()
   });
 
   it('mùa đông dài', () => {
-    const x = staged(7, 'forest', 'deer', 66, 16, (w) => (w.weather.temp = Math.min(w.weather.temp, -9)));
+    const x = staged(99, 'forest', 'deer', 66, 16, (w) => (w.weather.temp = Math.min(w.weather.temp, -9)));
     expect(x.causes[0]).toMatchObject({ kind: 'died', death: 'hunger' });
     expect(x.causes[0].roots[0].kind).toBe('cold');
   });

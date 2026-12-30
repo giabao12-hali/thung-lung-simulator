@@ -1,4 +1,4 @@
-import { ALARM, FOOD, RIDE, SIZE, STALK } from './config';
+import { ALARM, AMBUSH, FOOD, RIDE, SIZE, STALK } from './config';
 import { visionOf } from './genes';
 import { preySight } from './water';
 import { cellAt, arrived, distance, followField, isAdult, landBetween, openWay, setTarget, type Index } from './body';
@@ -15,6 +15,7 @@ import { State, type Animal, type World } from './types';
 export function exposure(h: Animal): number {
   const e = STALK.exposure;
   if (h.state === State.Hunt) return e.hunt;
+  if (h.intent === 'ambush') return AMBUSH.exposure;
   if (h.state === State.Stalk) return h.species === 'fox' ? e.foxStalk : e.wolfStalk;
   return h.state === State.Rest ? 0 : e.walking;
 }

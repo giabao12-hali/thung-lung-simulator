@@ -2,12 +2,16 @@ import * as THREE from 'three';
 import { SIZE, TICKS_PER_DAY, DAYS_PER_SEASON } from '../sim/config';
 import { BIOMES, type Biome } from '../sim/biomes';
 import { daylight, hourFraction, snowCover } from '../sim/calendar';
+import { TRAIL_SIZE } from '../sim/trail';
 
 const fieldTexture = new THREE.DataTexture(new Uint8Array(SIZE * SIZE * 4), SIZE, SIZE);
 fieldTexture.magFilter = fieldTexture.minFilter = THREE.LinearFilter;
 
 const scarTexture = new THREE.DataTexture(new Uint8Array(SIZE * SIZE * 4), SIZE, SIZE);
 scarTexture.magFilter = scarTexture.minFilter = THREE.LinearFilter;
+
+const trailTexture = new THREE.DataTexture(new Uint8Array(TRAIL_SIZE * TRAIL_SIZE), TRAIL_SIZE, TRAIL_SIZE, THREE.RedFormat);
+trailTexture.magFilter = trailTexture.minFilter = THREE.LinearFilter;
 
 export const background = new THREE.Color();
 
@@ -56,6 +60,10 @@ export const shared = {
   uDepthOnly: { value: 0 },
   /** Mỗi ô: lửa đang cháy, tro còn lại, độ dày băng */
   uScars: { value: scarTexture },
+  /** Lối mòn, 0 = cỏ nguyên, 1 = đất trần */
+  uTrails: { value: trailTexture },
+  /** Dấu chân trên tuyết, 1 = vừa in */
+  uPrints: { value: null as THREE.Texture | null },
   uRain: { value: 0 },
   uSnowfall: { value: 0 },
   uWind: { value: 0.25 },

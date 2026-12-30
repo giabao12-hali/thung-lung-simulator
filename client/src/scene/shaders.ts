@@ -110,6 +110,8 @@ export const terrainFragment = /* glsl */ `
   uniform float uSnowline;
   uniform float uAlpine;
   uniform sampler2D uScars;
+  uniform sampler2D uTrails;
+  uniform sampler2D uPrints;
   uniform float uRain;
   uniform float uTime;
   varying float vRiver;
@@ -138,6 +140,12 @@ export const terrainFragment = /* glsl */ `
     float high = smoothstep(9.5, 13.0, vPos.y + grain * 3.0);
     color = mix(color, rock, max(steep, high));
     color = mix(sand * (0.85 + 0.3 * grain), color, smoothstep(0.05, 0.75, vPos.y + grain * 0.4));
+
+    // Lối mòn: đất nện sáng hơn đất thường, mép lởm chởm vì cỏ còn sót. Lệch chỗ đọc một chút cho đường bớt thẳng.
+    vec2 bend = vec2(noise(vPos.xz * 1.3 + 7.0), noise(vPos.xz * 1.3 + 53.0)) - 0.5;
+    float worn = texture2D(uTrails, (vPos.xz + bend * 0.5) / uSize).r;
+    float path = smoothstep(0.1, 0.32, worn + (grain - 0.5) * 0.1);
+    color = mix(color, mix(vec3(0.41, 0.29, 0.18), vec3(0.29, 0.195, 0.11), field.b) * (0.8 + 0.4 * grain), path * 0.85);
 
     // Lòng và bờ sông: sỏi cuội ướt.
     float pebble = noise(vPos.xz * 9.0);
@@ -169,8 +177,19 @@ export const terrainFragment = /* glsl */ `
 
     // Tuyết đọng quanh năm trên đỉnh núi, phủ khắp thung lũng vào mùa đông.
     float cap = smoothstep(uSnowline, uSnowline + 3.0, vPos.y + grain * 2.5);
-    float snow = max(cap, uSnow * smoothstep(0.25, 0.6, 0.35 + grain * 0.6)) * smoothstep(0.55, 0.8, n.y) * (1.0 - cliff * (0.95 - 0.45 * smoothstep(0.55, 0.85, grain)));
-    color = mix(color, vec3(0.60, 0.67, 0.76), snow * step(0.0, vPos.y) * 0.92);
+    float snow = max(cap, uSnow * smoothstep(0.25, 0.6, 0.35 + grain * 0.6)) * smoothstep(0.55, 0.8, n.y) * (1.0 - cliff * (0.95 - 0.45 * smoothstep(0.55, 0.85, grain))) * (1.0 - 0.5 * path);
+    vec3 white = vec3(0.60, 0.67, 0.76);
+    if (snow > 0.02 && vPos.y > 0.0) {
+      // Dấu chân lõm xuống: đáy ngả xanh vì khuất nắng, thành lõm bắt sáng một bên.
+      vec2 at = vPos.xz / uSize;
+      float e = 0.045 / uSize;
+      float deep = texture2D(uPrints, at).r;
+      vec2 lean = vec2(texture2D(uPrints, at + vec2(e, 0.0)).r - texture2D(uPrints, at - vec2(e, 0.0)).r,
+                       texture2D(uPrints, at + vec2(0.0, e)).r - texture2D(uPrints, at - vec2(0.0, e)).r);
+      white = mix(white, vec3(0.17, 0.235, 0.36), min(1.0, deep * 1.05));
+      n = normalize(n + vec3(lean.x, 0.0, lean.y) * 1.5 * snow);
+    }
+    color = mix(color, white, snow * step(0.0, vPos.y) * 0.92);
 
     // Phủ màu nhạt theo vùng sống và kẻ đậm ở ranh giới.
     vec2 zuv = vPos.xz / uSize;
@@ -498,6 +517,9 @@ export const grassVertex = /* glsl */ `
   attribute vec3 aOffset;
   attribute vec3 aRandom;
   uniform sampler2D uFields;
+  uniform sampler2D uTrails;
+  uniform sampler2D uPrints;
+  uniform float uSnow;
   uniform float uTime;
   uniform float uSize;
   uniform float uWind;
@@ -512,6 +534,9 @@ export const grassVertex = /* glsl */ `
   void main() {
     vec4 field = texture2D(uFields, aOffset.xz / uSize);
     float grow = smoothstep(0.12 + aRandom.y * 0.3, 0.75, field.r) * (1.0 - smoothstep(0.35, 0.8, field.g));
+    // Bị giẫm nhiều thì cỏ rạp rồi mất hẳn.
+    grow *= 1.0 - smoothstep(0.08, 0.26, texture2D(uTrails, aOffset.xz / uSize).r);
+    if (uSnow > 0.05) grow *= 1.0 - 0.9 * smoothstep(0.05, 0.3, texture2D(uPrints, aOffset.xz / uSize).r);
     // Cỏ quanh gốc thấp hơn, để thấy được mầm cây.
     float height = grow * (0.45 + aRandom.y * 0.4) * uBlade * (1.0 - 0.6 * smoothstep(0.015, 0.05, field.g)) * standing(aOffset.xz);
     float a = aRandom.x * 6.2831;
@@ -664,6 +689,7 @@ export const detailVertex = /* glsl */ `
   attribute vec4 aTile;
   uniform sampler2D uFields;
   uniform sampler2D uScars;
+  uniform sampler2D uTrails;
   uniform float uYear;
   uniform float uFoliage;
   uniform float uTime;
@@ -689,6 +715,8 @@ export const detailVertex = /* glsl */ `
     float size = smoothstep(uBloom.x, uBloom.x + 0.2, year) * (1.0 - smoothstep(uBloom.y - 0.2, uBloom.y, year));
     float place = mix(1.0 - smoothstep(0.03, 0.2, field.g), smoothstep(0.3, 0.6, field.g), uInShade);
     place *= uNeedsGrass > 0.0 ? smoothstep(uNeedsGrass, uNeedsGrass + 0.15, field.r) : 1.0;
+    // Hoa và lau sậy không mọc giữa lối mòn.
+    if (uSway > 0.0 && aLook.z < 0.5) place *= 1.0 - smoothstep(0.1, 0.3, texture2D(uTrails, aTile.xy).r);
     // Cháy tới thì mất, tro phai rồi mọc lại; miệng hang thỏ thì để trống.
     float gone = max(smoothstep(0.0, 0.05, scar.r), max(smoothstep(0.1, 0.4, scar.g), step(0.5, field.a)));
     size *= mix(place * (uSway > 0.0 || uInShade > 0.5 ? 1.0 - gone : 1.0), 1.0, uFree);
@@ -963,5 +991,46 @@ export const smokeFragment = /* glsl */ `
     float soft = smoothstep(0.5, 0.12, length(vUv - 0.5) + (noise(vUv * 4.0 + vSeed * 50.0) - 0.5) * 0.22);
     gl_FragColor = vec4((uSkyColor + uSunColor * 0.35) * 0.16, soft * vAlpha);
     ${OUTPUT}
+  }
+`;
+
+/** Mỗi dấu chân là một tấm vuông nằm trên ảnh phủ cả thung lũng */
+export const printVertex = /* glsl */ `
+  attribute vec3 aSpot;
+  attribute vec2 aSize;
+  uniform float uSize;
+  varying vec2 vAt;
+  varying vec2 vHalf;
+  void main() {
+    // Chừa chỗ cho phần tuyết xốp bị xô ra quanh dấu.
+    vHalf = aSize;
+    vAt = position.xy * (aSize.x + 0.12);
+    float c = cos(aSpot.z), s = sin(aSpot.z);
+    vec2 p = aSpot.xy + mat2(c, s, -s, c) * vAt;
+    gl_Position = vec4(p / uSize * 2.0 - 1.0, 0.0, 1.0);
+  }
+`;
+
+export const printFragment = /* glsl */ `
+  varying vec2 vAt;
+  varying vec2 vHalf;
+  void main() {
+    float d = length(vAt / vHalf);
+    float hole = 1.0 - smoothstep(0.7, 1.15, d);
+    float loose = 0.36 * (1.0 - smoothstep(0.0, 1.0, length(vAt / (vHalf + 0.11))));
+    gl_FragColor = vec4(max(hole, loose), 0.0, 0.0, 1.0);
+  }
+`;
+
+export const fadeVertex = /* glsl */ `
+  void main() {
+    gl_Position = vec4(position.xy, 0.0, 1.0);
+  }
+`;
+
+export const fadeFragment = /* glsl */ `
+  uniform float uFade;
+  void main() {
+    gl_FragColor = vec4(uFade, 0.0, 0.0, 0.0);
   }
 `;

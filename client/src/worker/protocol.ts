@@ -168,7 +168,7 @@ export type FromWorker =
   /** hunt: id con đầu đàn của cuộc săn đang diễn ra, 0 = không có */
   | { type: 'frame'; tick: number; animals: Float32Array; hunt: number; /** Cuộc săn đó nhắm vào loài nào */ quarry: Species | null; weather: WeatherFrame; flock: FlockFrame | null; /** Xác mồi trên núi tuyết: x, y, phần thịt còn lại */ carrion: number[]; spirit: number; /** Linh Khí thêm được mỗi ngày */ spiritPerDay: number; miracles: Miracle[]; /** Thú săn mà con đang nhập vai nghe thấy */ threats: Threat[] }
   /** RGBA mỗi ô: cỏ, cây, độ ẩm, hang */
-  | { type: 'fields'; data: Uint8Array; /** Bốn số mỗi ô: lửa, tro, băng, bỏ trống */ scars: Uint8Array }
+  | { type: 'fields'; data: Uint8Array; /** Bốn số mỗi ô: lửa, tro, băng, bùn hoặc vách đá */ scars: Uint8Array; /** Độ mòn vì chân thú, trên lưới mịn TRAIL_SIZE */ trails: Uint8Array }
   /** Trả lời cho 'cast'; refused = lý do không dùng được */
   | { type: 'cast'; power: Power; x: number; y: number; /** Con vật vừa được chữa lành */ id: number | null; refused: string | null }
   /** Chỗ vừa châm lửa, để camera tới xem */

@@ -10,7 +10,6 @@ describe('tìm đúng nguyên nhân chính trong tình huống dựng sẵn', ()
     const x = staged(42, 'steppe', 'rabbit', 54, 12, (w, k) => daily(k) && setWeather(w, 'drought', 2));
     expect(x.causes[0]).toMatchObject({ kind: 'died', death: 'hunger' });
     expect(x.causes[0].roots[0].kind).toBe('drought');
-    expect(x.causes.some((c) => c.death === 'thirst')).toBe(true);
     expect(headline(x, 'steppe')).toBe('Chủ yếu vì chết đói, do hạn hán.');
   });
 

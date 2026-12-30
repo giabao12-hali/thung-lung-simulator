@@ -248,3 +248,14 @@ Xong khi: mỗi chuyện trong báo cáo đều dẫn về một cột mốc có
 - [x] **7.4** Chọn giống: thấy gen của bạn đời khi nhập vai, chọn con nối dõi theo gen
   - [x] Bảng so gen của mình với bốn con hợp ở gần và mức của con sinh ra; bấm hoặc phím T để chọn
   - [x] Bảng sống tiếp ghi gen từng con, xếp theo chân, mắt hoặc lông
+
+## V8 Ký ức của đất
+
+- [x] **8.1** Lối mòn: thú đi nhiều thì cỏ rạp thành đường, bỏ lâu thì cỏ mọc lại
+  - [x] Từng loài giẫm nặng nhẹ khác nhau; đất ẩm mau lành, mùa đông giữ nguyên
+  - [x] Thú ưu tiên đi theo đường có sẵn mà không phải đi xa hơn
+  - [x] Đường đất hiện trên mặt đất, cỏ và hoa thưa dần rồi mất
+  - [x] Biên niên sử ghi lần đầu có lối mòn; bản lưu cũ mở được
+  - [x] Dấu chân in trên tuyết, tuyết rơi thì lấp dần
+- [ ] **8.2** Thú săn học cách rình bên lối mòn đông thú qua lại
+- [ ] **8.3** Ký ức về cái chết: con mồi tránh nơi đồng loại từng bị săn, cỏ ở đó mọc cao trở lại

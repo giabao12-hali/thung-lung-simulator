@@ -133,6 +133,7 @@ class SimClient {
     receivedAt: 0,
     fields: null as Uint8Array | null,
     scars: null as Uint8Array | null,
+    trails: null as Uint8Array | null,
     fieldsVersion: 0,
     weather: CALM,
     flock: null as FlockFrame | null,
@@ -431,6 +432,7 @@ class SimClient {
     } else if (msg.type === 'fields') {
       live.fields = msg.data;
       live.scars = msg.scars;
+      live.trails = msg.trails;
       live.fieldsVersion++;
     } else if (msg.type === 'world') {
       live.previous = live.current = new Float32Array(0);

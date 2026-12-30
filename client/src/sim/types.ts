@@ -328,6 +328,10 @@ export interface World {
   fire: Float32Array;
   burning: number[];
   ash: Float32Array;
+  /** Độ mòn vì chân thú, trên lưới mịn của trail.ts */
+  trail: Float32Array;
+  /** Biên niên sử đã kể chuyện lối mòn đầu tiên */
+  trodden: boolean;
   /** Lá khô và cỏ úa trên mặt đất */
   litter: Float32Array;
   embers: { tile: number; until: number }[];

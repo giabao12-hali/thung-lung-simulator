@@ -113,7 +113,8 @@ function sendFields(w: World) {
     scars[i * 4 + 2] = ice * 255;
     scars[i * 4 + 3] = (w.marsh?.mud[i] ?? w.alpine?.cliff[i] ?? 0) * 255;
   }
-  send({ type: 'fields', data, scars }, [data.buffer, scars.buffer]);
+  const trails = Uint8Array.from(w.trail, (t) => t * 255);
+  send({ type: 'fields', data, scars, trails }, [data.buffer, scars.buffer, trails.buffer]);
 }
 
 function sendDetail(w: World, a: Animal, died: DeathCause | null) {

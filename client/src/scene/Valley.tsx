@@ -10,6 +10,7 @@ import { Animals } from './Animals';
 import { background, easeWeather, shared, updateAtmosphere } from './atmosphere';
 import { Carrion } from './Carrion';
 import { Fold } from './Fold';
+import { Footprints } from './Footprints';
 import { Overview } from './Overview';
 import { Details } from './Details';
 import { Plants } from './Plants';
@@ -30,8 +31,8 @@ function Environment({ biome }: { biome: Biome }) {
     easeWeather(sim.live.weather, dt);
     updateAtmosphere(biome, previousTick + (tick - previousTick) * sim.progress(), shared.uTime.value + dt * sim.motionRate());
     scene.background = background;
-    const { fields, scars, fieldsVersion } = sim.live;
-    if (fields && scars && fieldsVersion !== version.current) {
+    const { fields, scars, trails, fieldsVersion } = sim.live;
+    if (fields && scars && trails && fieldsVersion !== version.current) {
       version.current = fieldsVersion;
       const texture = shared.uFields.value;
       (texture.image.data as Uint8Array).set(fields);
@@ -39,6 +40,9 @@ function Environment({ biome }: { biome: Biome }) {
       const scar = shared.uScars.value;
       (scar.image.data as Uint8Array).set(scars);
       scar.needsUpdate = true;
+      const trail = shared.uTrails.value;
+      (trail.image.data as Uint8Array).set(trails);
+      trail.needsUpdate = true;
     }
   });
   return null;
@@ -84,6 +88,7 @@ export function Valley({ world, overview, riding, species }: { world: WorldInfo;
             <Plants world={world} />
             <Details world={world} />
             <Animals world={world} />
+            <Footprints world={world} />
             {world.biome === 'snow' && <Carrion world={world} />}
             {world.fold !== null && <Fold world={world} fold={world.fold} />}
             <Selection />

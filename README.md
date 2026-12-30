@@ -80,6 +80,7 @@ client/src/
     biomes.ts       Địa hình, khí hậu, cây cỏ riêng của từng bản đồ
     terrain.ts      Tạo địa hình, hồ, đường đi tới nước
     vegetation.ts   Cỏ, cây, độ ẩm, dinh dưỡng
+    trail.ts        Lối mòn: chân thú giẫm cỏ, đường cũ dẫn con khác đi theo
     weather.ts      Các đợt thời tiết theo mùa, sét
     lineage.ts      Gia phả, tiểu sử, tin về con được yêu thích (chỉ ghi chép)
     genes.ts        Gen, di truyền, đột biến và cái giá của từng gen
@@ -109,7 +110,7 @@ client/scripts/   sweep.ts: dò nhiều bộ tham số cùng lúc; flock.ts: đo
 ```
 
 Luồng dữ liệu: worker gửi vị trí động vật 10 lần/giây và một texture 96×96 (cỏ, cây, độ ẩm, hang)
-tối đa 5 lần/giây, kèm một texture lửa và tro. Shader đọc thẳng các texture đó để vẽ.
+tối đa 5 lần/giây, kèm một texture lửa và tro, một texture lối mòn 192×192. Shader đọc thẳng các texture đó để vẽ.
 
 ## Vùng sống và mùa
 
@@ -204,6 +205,19 @@ Mặt nước đọc gió, mưa, mây và băng từ mô phỏng, nhưng chỉ l
 ## Cây lớn lên
 
 Mầm mọc quanh cây lớn hoặc trên tro sau cháy, và cần khoảng một năm rưỡi trong game để trưởng thành. Cây lớn nhanh vào xuân và hạ, chậm lại vào thu, ngừng hẳn vào đông; đất khô hoặc cằn thì chậm hơn. Hươu có thể ăn trụi cây non, còn cây già thì đổ và nhường chỗ cho cỏ. Tốc độ lớn nằm ở `treeGrowth` và `treeSeason` trong `VEG` (`config.ts`).
+
+## Lối mòn
+
+Chân thú giẫm cỏ rạp xuống. Chỗ nào nhiều con đi qua thì cỏ thưa dần rồi thành đường đất, bỏ lâu thì cỏ mọc lại. Vì vậy mỗi thung lũng có một mạng đường riêng, và mạng đó đổi theo nơi đàn thú đang sống.
+
+- **Để lại dấu:** hươu, dê, trâu giẫm mạnh nhất, rồi tới sói, cừu, chó, cáo; thỏ rất nhẹ. Ếch và diệc không để lại dấu. Đi trên nước hay trên băng cũng không.
+- **Đi theo đường cũ:** khi đi tới nước hoặc sang vùng khác, thú chọn bước nằm trên lối mòn trong số các bước đưa tới đích nhanh như nhau, nên không phải đi xa hơn. Lúc đi loanh quanh thì ghé sang đường ở gần. Chạy trốn hoặc săn mồi thì bỏ qua.
+- **Ảnh hưởng:** cỏ trên đường mọc thấp nên thú tìm chỗ khác để ăn, và nhập vai thì khó nấp ở đó. Trên núi tuyết, tuyết ở lối mòn đã bị nén nên đỡ lún.
+- **Mờ đi** nhanh nhất vào xuân và ở đất ẩm, gần như giữ nguyên vào mùa đông.
+
+**Dấu chân trên tuyết** thì khác: con nào bước qua chỗ có tuyết là in dấu ngay, thỏ nhảy để lại cụm bốn chân, thú lớn để lại hai hàng. Dấu mờ hết sau khoảng bốn ngày trong game, tuyết đang rơi thì khoảng một ngày. Đây chỉ là hình vẽ (`src/scene/prints.ts`, `Footprints.tsx`): không ảnh hưởng tới mô phỏng, không nằm trong bản lưu, và sang bản đồ khác thì in lại từ đầu.
+
+Lối mòn ở `src/sim/trail.ts`, trên lưới mịn gấp đôi ô đất. Các con số nằm ở `TRAIL` trong `config.ts`.
 
 ## Nhập vai
 

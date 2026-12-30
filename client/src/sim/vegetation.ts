@@ -1,8 +1,9 @@
 import { BIOMES } from './biomes';
-import { FIRE, FOOD, SIZE, TICKS_PER_DAY, TILES, VEG, VEG_SLICES, WEATHER, ZONES } from './config';
+import { FIRE, FOOD, SIZE, TICKS_PER_DAY, TILES, TRAIL, VEG, VEG_SLICES, WEATHER, ZONES } from './config';
 import { dayOf, seasonOf } from './calendar';
 import { Zone } from './habits';
 import { forNeighbours } from './terrain';
+import { wornTile } from './trail';
 import type { World } from './types';
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -36,7 +37,8 @@ export function updateVegetation(w: World) {
     const damp = clamp01((m - 0.1) / 0.32);
     const food = 0.35 + 0.65 * w.nutrients[i];
     let g = w.grass[i];
-    const cap = fertile * (1 - 0.6 * w.tree[i]);
+    const worn = wornTile(w, i);
+    const cap = fertile * (1 - 0.6 * w.tree[i]) * (1 - TRAIL.bare * worn);
     const growth =
       VEG.grassGrowth * grass * ZONES.grass[zone[i]] * VEG.grassSeason[season] * damp * food * (g + 0.03) * Math.max(0, cap - g);
     const ash = w.ash[i];
@@ -44,7 +46,7 @@ export function updateVegetation(w: World) {
     g += (growth + VEG.grassSeed * (1 + VEG.ashGrass * ash) * VEG.grassSeason[season] * cap) * dt;
     // Hạn nặng làm cỏ héo; phần héo trả lại dinh dưỡng cho đất.
     const wilt = m < 0.1 ? 0.18 * g * dt : 0;
-    w.grass[i] = clamp01(g - wilt);
+    w.grass[i] = clamp01(g - wilt - g * worn * worn * TRAIL.trample * dt);
     // Lá rụng và cỏ úa chất lại thành mồi lửa, rồi mục dần khi ẩm và ấm.
     const litter = w.litter[i];
     w.litter[i] = clamp01(litter + w.tree[i] * FIRE.leafFall[season] * dt + wilt * 0.7 - litter * FIRE.litterDecay * warm * m * dt);

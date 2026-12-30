@@ -10,6 +10,7 @@ import { coatOf, daylight } from '../sim/calendar';
 import { SIZE, TICKS_PER_DAY } from '../sim/config';
 import { groundY, riverY } from './ground';
 import { drawn } from './drawn';
+import { prints } from './Footprints';
 import { furOf, hipOf, legsOf } from './figure';
 import { pose, predict } from './Rider';
 import { SIGHTS } from './sight';
@@ -162,6 +163,8 @@ export function Animals({ world }: { world: WorldInfo }) {
         lift.set(id, aloft);
         y += aloft * FLIGHT;
       }
+      const snowy = shared.uSnow.value > 0.12 || ground > shared.uSnowline.value + 1;
+      prints.walk(id, ALL_SPECIES[kind], x, z, size, snowy && !onRiver && !aloft && ground > shared.uLake.value);
       // Hươu đực có gạc và diệc đang bay dùng model riêng.
       const shape = kind === DEER && current[o + 7] ? STAG : aloft > 0.06 ? STORK : kind;
       const away = Math.hypot(x - half - camera.position.x, y - camera.position.y, z - half - camera.position.z);

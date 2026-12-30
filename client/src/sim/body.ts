@@ -1,7 +1,8 @@
-import { ALPINE, ICE, MARSH, RIVER, SIZE, SPECIES } from './config';
+import { ALPINE, ICE, MARSH, RIVER, SIZE, SPECIES, TRAIL } from './config';
 import { runOf } from './genes';
 import { beyondYard, bumps, routeTo, spreadOut, swerve } from './obstacles';
 import { tileAt } from './terrain';
+import { lean, trailAt, tread, wornStep } from './trail';
 import { ALL_SPECIES, State, type Animal, type Hunter, type Intent, type Species, type World } from './types';
 import { Zone } from './habits';
 import { BIOMES } from './biomes';
@@ -81,6 +82,8 @@ export function followField(w: World, a: Animal, state: State, next: Int32Array,
   const here = tileAt(a.x, a.y);
   let n = next[here] < 0 && w.terrain.water[here] ? (w.offIce[here] < 0 ? w.terrain.toLand[here] : w.offIce[here]) : next[here];
   if (n < 0) return false;
+  // Đường tới bạn đời chỉ kẻ một lần rồi bỏ, không đáng tính thêm.
+  if (n === next[here] && n !== here && state !== State.Mate) n = wornStep(w, next, here);
   if (n !== here) n = beyondYard(w, next, n);
   setTarget(a, state, (n % SIZE) + 0.5, Math.floor(n / SIZE) + 0.5, intent);
   return true;
@@ -133,7 +136,7 @@ export function footing(w: World, a: Animal) {
   if (w.terrain.water[here]) return ICE.slip[a.species];
   if (w.terrain.river[here]) return RIVER.wade[a.species] * (1 - Math.max(0, w.weather.river) * RIVER.flood);
   if (!w.alpine) return 1;
-  const deep = w.terrain.zone[here] === Zone.Forest ? 0 : snowCover(BIOMES[w.biome].cover, dayOf(w.tick)) * ALPINE.sink[a.species];
+  const deep = w.terrain.zone[here] === Zone.Forest ? 0 : snowCover(BIOMES[w.biome].cover, dayOf(w.tick)) * ALPINE.sink[a.species] * (1 - TRAIL.packed * trailAt(w, a.x, a.y));
   return 1 - w.alpine.cliff[here] * ALPINE.slow[a.species] - deep;
 }
 
@@ -148,6 +151,7 @@ export function move(w: World, a: Animal, speed: number) {
   const flying = a.species === 'heron' && speed === runOf(a);
   const via = routeTo(w, a, a.tx, a.ty);
   let want = Math.atan2(via.y - a.y, via.x - a.x);
+  if (dist > TRAIL.farther && via.x === a.tx && via.y === a.ty && (a.state === State.Wander || a.state === State.Mate) && TRAIL.weight[a.species]) want += lean(w, a, want);
   if (!flying) want += swerve(w, a, want, step, Math.hypot(via.x - a.x, via.y - a.y));
   let wet = false;
   for (const turn of TURNS) {
@@ -160,6 +164,7 @@ export function move(w: World, a: Animal, speed: number) {
     if (!flying && bumps(w, a, x, y)) continue;
     a.x = x;
     a.y = y;
+    if (!flying) tread(w, a, step);
     // Xoay người dần chứ không lật tức thì.
     const off = want + turn - a.heading;
     const swing = Math.atan2(Math.sin(off), Math.cos(off));
@@ -192,6 +197,7 @@ export function stride(w: World, a: Animal, angle: number, speed: number, flying
     if (x < 1 || y < 1 || x > SIZE - 1 || y > SIZE - 1 || shut(w, a, tileAt(x, y)) || (!flying && bumps(w, a, x, y))) continue;
     a.x = x;
     a.y = y;
+    if (!flying) tread(w, a, step);
     break;
   }
   const off = angle - a.heading;

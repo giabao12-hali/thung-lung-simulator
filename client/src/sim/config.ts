@@ -32,6 +32,33 @@ export const VEG = {
   ashFade: 0.12,
 };
 
+/** Lối mòn. Độ mòn chạy từ 0 (cỏ nguyên) tới 1 (đất trần). */
+export const TRAIL = {
+  /** Mỗi ô đường đi qua làm mòn bao nhiêu, hai bên bao nhiêu phần, và từng loài giẫm mạnh chừng nào */
+  press: 0.27,
+  beside: 0.35,
+  weight: { rabbit: 0.05, fox: 0.2, deer: 0.6, wolf: 0.45, sheep: 0.4, dog: 0.3, frog: 0, heron: 0, buffalo: 0.7, goat: 0.6 },
+  /** Phần mờ đi mỗi ngày theo mùa; mùa đông cỏ không mọc nên đường gần như giữ nguyên */
+  fade: [0.09, 0.08, 0.05, 0.03],
+  /** Đất khô hẳn thì mờ chậm còn chừng này, ẩm hết cỡ thì cộng thêm */
+  dry: 0.4,
+  moist: 1.8,
+  /** Lối mòn làm giảm mức cỏ cao nhất của ô, và giẫm bớt cỏ đang có mỗi ngày */
+  bare: 0.85,
+  trample: 0.9,
+  /** Hơn hướng cũ chừng này mới đáng rẽ theo; lệch một radian thì coi như kém đi bao nhiêu; nhìn trước mấy ô */
+  notice: 0.06,
+  stray: 0.35,
+  ahead: 1.6,
+  /** Còn xa đích hơn chừng này mới ghé theo lối mòn */
+  farther: 2.5,
+  /** Tuyết trên lối mòn đã bị nén, đỡ lún bao nhiêu phần */
+  packed: 0.6,
+  /** Từ mức nào thì coi là đường rõ, và bao nhiêu phần đất như thế thì ghi vào biên niên sử */
+  clear: 0.3,
+  firstAt: 0.004,
+};
+
 export const WEATHER = {
   /** Đợt gọi từ bảng Debug và giông nhiệt kéo dài bao nhiêu ngày */
   days: { clear: [0.5, 1.5], rain: [0.3, 0.8], storm: [0.25, 0.5], drought: [2.5, 4.5], snow: [0.4, 1] },
@@ -562,7 +589,7 @@ export const MARSH = {
   dry: 0.45,
   soaked: 0.75,
   /** Phần tốc độ mất đi ở chỗ lầy nhất */
-  slow: { rabbit: 0.35, fox: 0.4, deer: 0.45, wolf: 0.45, sheep: 0.5, dog: 0.4, frog: 0, heron: 0, buffalo: 0.1, goat: 0.45 },
+  slow: { rabbit: 0.35, fox: 0.4, deer: 0.45, wolf: 0.45, sheep: 0.5, dog: 0.4, frog: 0, heron: 0, buffalo: 0.1, goat: 0.6 },
   swim: 0.6,
   /** Ếch: lạnh hơn mức này thì ngủ đông; chỉ tốn chừng này sức khi ngủ; ăn côn trùng */
   sleepBelow: 5,

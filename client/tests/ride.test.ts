@@ -105,7 +105,8 @@ it('hang ở ngay cạnh thì tự bước nốt vào', () => {
   const { w, a } = ridden((w) => w.burrow.indexOf(1));
   const home = tileAt(a.x, a.y);
   const side = [1, -1, SIZE, -SIZE].map((d) => home + d).find((t) => !w.blocked[t] && !w.burrow[t] && !w.tree[t])!;
-  Object.assign(a, centre(side));
+  // Con được chọn có thể đang nấp sẵn từ trước.
+  Object.assign(a, centre(side), { state: State.Alert });
   expect(chances(w, a).hide).toBe(true);
   rideOf(w)!.deed = 'hide';
   for (let k = 0; k < 40 && a.state !== State.Hide; k++) step(w);

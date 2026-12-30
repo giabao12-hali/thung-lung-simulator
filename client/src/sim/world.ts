@@ -24,6 +24,7 @@ import { treeSpots } from './obstacles';
 import { Rng } from './rng';
 import { createTerrain } from './terrain';
 import { ALL_SPECIES, type DeathCause, type Sample, type Species, type World } from './types';
+import { fadeTrails, tellTrails, TRAIL_CELLS } from './trail';
 import { updateVegetation } from './vegetation';
 import { updateFire } from './fire';
 import { findSprings, updateIce } from './ice';
@@ -58,6 +59,8 @@ export function emptyWorld(seed: number, biome: Biome = 'forest'): World {
     fire: new Float32Array(TILES),
     burning: [],
     ash: new Float32Array(TILES),
+    trail: new Float32Array(TRAIL_CELLS),
+    trodden: false,
     blaze: { cause: 'lightning', dryDays: 0, limit: 0, burnt: 0, zones: [] },
     litter: new Float32Array(TILES),
     embers: [],
@@ -257,6 +260,7 @@ export function step(w: World) {
   updateFire(w);
   updateIce(w);
   updateVegetation(w);
+  fadeTrails(w);
   updateAnimals(w);
   updateLives(w);
   noteWeather(w);
@@ -326,6 +330,7 @@ function endOfDay(w: World) {
   const day = Math.round(dayOf(w.tick));
   closeDay(w, day);
   logGenes(w, day);
+  tellTrails(w);
   // Đầu xuân và đầu thu là lúc thú trẻ rời đàn đi tìm đất mới.
   if (day % (DAYS_PER_YEAR / 2) === 0) {
     for (const species of residents(w.biome)) migrate(w, species, s.counts[species]);

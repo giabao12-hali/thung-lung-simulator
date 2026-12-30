@@ -4,7 +4,7 @@ import { YARD } from '../sim/obstacles';
 
 type Vec = [number, number, number];
 
-function piece(g: THREE.BufferGeometry, color: string, at: Vec, scale: Vec = [1, 1, 1], tilt = 0) {
+export function piece(g: THREE.BufferGeometry, color: string, at: Vec, scale: Vec = [1, 1, 1], tilt = 0) {
   const out = g.index ? g.toNonIndexed() : g;
   out.scale(...scale);
   out.rotateZ(tilt);

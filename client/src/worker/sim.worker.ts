@@ -1,6 +1,6 @@
 import { goodHaunts } from '../sim/ambush';
 import { shunned } from '../sim/dread';
-import { DAYS_PER_YEAR, SIZE, SPECIES, TICKS_PER_DAY, TICKS_PER_SECOND, TILES } from '../sim/config';
+import { DAYS_PER_YEAR, SHEPHERD, SIZE, SPECIES, TICKS_PER_DAY, TICKS_PER_SECOND, TILES } from '../sim/config';
 import { forNeighbours, tileAt } from '../sim/terrain';
 import { ALL_ACTIVITIES } from '../sim/activities';
 import { countActivity, findActivity, forceActivity, ticksUntil } from '../sim/debug';
@@ -96,7 +96,10 @@ function sendFrame(w: World) {
   const hunt = w.hunts[0];
   const quarry = hunt ? (w.kin.get(hunt.prey)?.species ?? null) : null;
   const flock = w.flock && { out: w.flock.out, hay: w.flock.hay };
-  send({ type: 'frame', tick: w.tick, animals: out, hunt: hunt?.leader ?? 0, quarry, weather: weatherOf(w), flock, carrion: w.alpine?.carrion.flatMap((c) => [c.x, c.y, c.meat]) ?? [], spirit: w.spirit, spiritPerDay: spiritPerDay(w), miracles: w.miracles, threats: threats(w) }, [out.buffer]);
+  const count = (s: Animal['species']) => w.animals.reduce((n, a) => n + (a.species === s ? 1 : 0), 0);
+  const p = w.shepherd;
+  const shepherd = p && { name: p.name, x: p.body.x, y: p.body.y, heading: p.body.heading, task: p.task, inside: p.inside, driving: p.driving, van: { ...p.van }, cutting: p.load > 0 && !p.driving, load: p.load, most: SHEPHERD.most, loads: p.loads, sheep: count('sheep'), dogs: count('dog') };
+  send({ type: 'frame', tick: w.tick, animals: out, hunt: hunt?.leader ?? 0, quarry, weather: weatherOf(w), flock, shepherd, carrion: w.alpine?.carrion.flatMap((c) => [c.x, c.y, c.meat]) ?? [], spirit: w.spirit, spiritPerDay: spiritPerDay(w), miracles: w.miracles, threats: threats(w) }, [out.buffer]);
 }
 
 function sendFields(w: World) {
@@ -249,7 +252,7 @@ function show(w: World, fresh = false) {
   watched = null;
   const { seed } = w;
   const { height, waterLevel, land, zone, river, riverTop, downstream } = world.terrain;
-  send({ type: 'world', fresh, biome: w.biome, seed, height, waterLevel, land: Int32Array.from(land), zone, river, riverTop, downstream, fold: w.flock?.fold ?? null });
+  send({ type: 'world', fresh, biome: w.biome, seed, height, waterLevel, land: Int32Array.from(land), zone, river, riverTop, downstream, fold: w.flock?.fold ?? null, house: w.shepherd?.house ?? null });
   sendFields(world);
   sendFrame(world);
   sendDay(world);

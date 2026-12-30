@@ -1,9 +1,10 @@
 import { SPECIES_NAMES } from '../sim/calendar';
-import { SIZE } from '../sim/config';
+import { SHEPHERD_ID, SIZE } from '../sim/config';
 import { BIOMES, residents } from '../sim/biomes';
 import { ALL_ZONES, HABITS, SNOW_TEXT } from '../sim/habits';
 import { ALL_SPECIES } from '../sim/types';
 import { sim, type WorldInfo } from '../worker/client';
+import { TASKS } from './ShepherdCard';
 import { ANIMAL_STRIDE } from '../worker/protocol';
 
 /** Đếm mỗi loài đang ở vùng nào, từ vị trí mới nhất worker gửi về. */
@@ -20,7 +21,7 @@ function countByZone(world: WorldInfo) {
 export function ZonePanel({ world }: { world: WorldInfo }) {
   const counts = countByZone(world);
   const here = residents(world.biome);
-  const { flock } = sim.live;
+  const { flock, shepherd } = sim.live;
   return (
     <>
       <table>
@@ -56,6 +57,14 @@ export function ZonePanel({ world }: { world: WorldInfo }) {
       {flock && (
         <p className="flock">
           Đàn cừu {flock.out ? 'đang ở ngoài đồng' : 'đang ở lán'}, cỏ khô còn {Math.round(flock.hay * 100)}%
+        </p>
+      )}
+      {shepherd && (
+        <p className="flock">
+          {shepherd.name}, người chăn cừu: {TASKS[shepherd.task].toLowerCase()}.{' '}
+          <button className="seek" onClick={() => sim.select(SHEPHERD_ID)}>
+            Xem
+          </button>
         </p>
       )}
     </>

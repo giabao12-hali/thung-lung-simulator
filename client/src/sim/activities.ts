@@ -9,6 +9,7 @@ export type Activity =
   | 'ford'
   | 'openWater' | 'breakIce' | 'eatSnow' | 'onIce' | 'warm'
   | 'sheepHunt' | 'bunch' | 'bark' | 'herd' | 'lure' | 'atFold' | 'sheepBirth' | 'dogBirth'
+  | 'shepherdOut' | 'shepherdMow' | 'shepherdCount'
   | 'buffaloHunt' | 'charge' | 'ring' | 'wallow' | 'heronFish' | 'heronFly' | 'dive' | 'croak' | 'hibernate' | 'mired'
   | 'frogBirth' | 'heronBirth' | 'buffaloBirth'
   | 'goatHunt' | 'climb' | 'perch' | 'duel' | 'snowhole' | 'plunge' | 'scavenge' | 'tail' | 'goatBirth'
@@ -32,6 +33,9 @@ export const ACTIVITY_GROUPS: { title: string; only?: Biome; items: Entry[] }[] 
       { key: 'bunch', label: 'Cừu dồn cụm', forced: false },
       { key: 'herd', label: 'Chó lùa cừu lạc', forced: false },
       { key: 'atFold', label: 'Nghỉ, ăn trong lán', forced: false },
+      { key: 'shepherdOut', label: 'Người dắt, trông cừu', forced: false },
+      { key: 'shepherdMow', label: 'Người cắt, gánh cỏ', forced: false },
+      { key: 'shepherdCount', label: 'Người đếm cừu ở cổng', forced: false },
       { key: 'sheepBirth', label: 'Cừu sắp sinh con', forced: true },
       { key: 'dogBirth', label: 'Chó sắp sinh con', forced: true },
     ],

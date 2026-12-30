@@ -1,4 +1,4 @@
-import { DREAD, FLOCK, FOOD, SIZE, TICKS_PER_DAY } from './config';
+import { DREAD, FLOCK, FOOD, SIZE, TICKS_PER_DAY, SHEPHERD } from './config';
 import { visionOf } from './genes';
 import { arrived, distance, followField, isAdult, landBetween, openWay, setTarget, type Index } from './body';
 import { dayOf, daylight, seasonOf } from './calendar';
@@ -10,6 +10,7 @@ import { goDrink, leaveIce } from './ice';
 import { drove } from './lineage';
 import { HAY, TROUGH, YARD, besideYardThing, inYard, restingSpot } from './obstacles';
 import { bestFood, habitOf, seekMate, thirsty, wander } from './needs';
+import { gateOpen, shepherdYear } from './shepherd';
 import { flowField, tileAt } from './terrain';
 import { hunterSight } from './water';
 import { State, type Animal, type Flock, type World } from './types';
@@ -67,9 +68,8 @@ export function updateFlock(w: World) {
     f.y = core.reduce((n, a) => n + a.y, 0) / core.length;
   } else [f.x, f.y] = [home.x, home.y];
 
-  f.hay = Math.min(1, f.hay + (FLOCK.hayPerDay[season] * FLOCK.every) / TICKS_PER_DAY);
   const wasOut = f.out;
-  const fair = season < 3 && daylight(day) > FLOCK.outFrom && w.weather.rain < 0.6;
+  const fair = season < 3 && daylight(day) > FLOCK.outFrom && w.weather.rain < 0.6 && gateOpen(w);
   // Sáng ra chọn bãi mới; trong ngày chỉ thỉnh thoảng mới đổi, và phải đổi được bãi tốt hơn hẳn.
   const settled = wasOut && (w.tick % FLOCK.rethink !== 0 || pastureLeft(w, f.px, f.py) > FLOCK.moveOn);
   if (fair && !settled) choosePasture(w, f, home, wasOut);
@@ -78,6 +78,7 @@ export function updateFlock(w: World) {
   if (w.tick % TICKS_PER_DAY) return;
   // Quanh lán luôn quang đãng.
   clearYard(w, f.fold);
+  shepherdYear(w, day);
   if (day % 24 === 0 && f.repelled + f.lost > 0) {
     record(w, 'life', `Đàn cừu năm qua: chó đuổi được sói ${f.repelled} lần, mất ${f.lost} con vào tay sói.`);
     f.repelled = f.lost = 0;
@@ -109,6 +110,7 @@ function choosePasture(w: World, f: Flock, home: { x: number; y: number }, keep:
     if (x < 5 || y < 5 || x > SIZE - 5 || y > SIZE - 5) continue;
     const zone = w.terrain.zone[tileAt(x, y)];
     if (zone === Zone.Forest || zone === Zone.Highland || !landBetween(w, from, { x, y })) continue;
+    if (w.shepherd && between(w.shepherd.house, { x, y }) < 6) continue;
     const score = worth(x, y);
     if (score > best) {
       best = score;
@@ -162,8 +164,8 @@ export function decideSheep(w: World, a: Animal, index: Index, season: number, l
       const at = besideYardThing(w, a, TROUGH);
       return setTarget(a, State.Drink, at.x, at.y, 'trough');
     }
-    // Cỏ khô để dành cho mùa đông; mùa khác chỉ con đói mới được ăn.
-    const ration = season === 3 || light > 0.5 ? 0.6 : 0.45;
+    // Cỏ khô để dành cho mùa đông; mùa khác chỉ con đói mới được ăn, trừ khi người chăn cừu cắt được nhiều.
+    const ration = season === 3 || light > 0.5 || (w.shepherd && f.hay > SHEPHERD.spare && a.water > 0.7) ? 0.6 : 0.45;
     if (f.hay > 0 && (a.energy < ration || (a.intent === 'hay' && a.energy < ration + 0.3))) return eatHay();
     if (seekMate(w, a, index, season)) return;
     if (light > 0.3 && a.energy < 0.6 && bestFood(w, a, tileAt(a.x, a.y), habitOf(w, a, season)).food) return setTarget(a, State.Eat, a.x, a.y);

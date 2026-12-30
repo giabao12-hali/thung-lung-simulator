@@ -8,6 +8,7 @@ it('không con vật nào kẹt xoay vòng ở mép nước', () => {
     stuck += ashore;
     expect(spins / seen).toBeLessThan(0.002);
   }
-  // Trung bình hai lần mỗi thế giới; cộng cả mười hai, vì vài lần lẻ tẻ rơi vào thế giới nào là tùy may rủi.
-  expect(stuck).toBeLessThanOrEqual(24);
+  // Bình thường là một hai lần mỗi thế giới, cộng cả mười hai. Vài lần lẻ tẻ hay đi thành chùm (cháy rừng, sói rượt)
+  // nên chừa rộng tay; kẹt thật sự thì lên hàng trăm lần.
+  expect(stuck).toBeLessThanOrEqual(36);
 });

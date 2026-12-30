@@ -119,6 +119,35 @@ export interface Flock {
   lost: number;
 }
 
+/** Người chăn cừu; đi lại bằng `body` nhưng không phải một con vật */
+export interface Shepherd {
+  name: string;
+  /** Tâm nhà và hướng cửa */
+  house: { x: number; y: number; dir: number };
+  body: Animal;
+  task: ShepherdTask;
+  inside: boolean;
+  /** Sáng nay đã mở cổng cho đàn ra */
+  opened: boolean;
+  /** Cỏ đang gánh, tính theo phần của lán đầy */
+  load: number;
+  /** Xe nông trại: chỗ đỗ và hướng mũi; lúc đang lái thì đi cùng người */
+  van: { x: number; y: number; dir: number };
+  driving: boolean;
+  /** Xe không nhích được đã mấy tick */
+  stuck: number;
+  /** Tâm đám cỏ đang cắt */
+  patch: { x: number; y: number } | null;
+  since: number;
+  /** Ngày gần nhất đã dắt đàn tới bãi, đã đi cắt cỏ, đã chăm đàn trong lán */
+  led: number;
+  mown: number;
+  tended: number;
+  /** Số gánh cỏ năm nay */
+  loads: number;
+}
+export type ShepherdTask = 'sleep' | 'indoors' | 'gate' | 'lead' | 'watch' | 'mow' | 'carry' | 'count' | 'home' | 'shelter' | 'tend' | 'fire';
+
 /** Riêng của đầm lầy */
 export interface Marsh {
   /** Độ lầy của từng ô, 0..1 */
@@ -409,6 +438,7 @@ export interface World {
   animals: Animal[];
   hunts: Hunt[];
   flock: Flock | null;
+  shepherd: Shepherd | null;
   marsh: Marsh | null;
   alpine: Alpine | null;
   /** Ký ức về nơi đồng loại bị săn, theo ô đất; phai dần mỗi ngày */

@@ -1,6 +1,6 @@
 import { BIOMES, NEVER, type Biome } from './biomes';
-import { CLIMATE, DAYS_PER_SEASON, FIRE, SIZE, TICKS_PER_DAY, WEATHER } from './config';
-import { dayOf, hourFraction, seasonOf } from './calendar';
+import { CLIMATE, DAYS_PER_SEASON, FIRE, SIZE, SUN_DAYS, TICKS_PER_DAY, WEATHER } from './config';
+import { dayOf, hourFraction, inDays, seasonOf } from './calendar';
 import { record } from './chronicle';
 import { flammable, ignite } from './fire';
 import { airAt, cameFrom, stormNumber, type Air, type AirMass } from './region';
@@ -63,7 +63,7 @@ export const possible = (kind: Sky, season: number, biome: Biome = 'forest') => 
 export function setWeather(w: World, kind: Sky, atLeast = 0, cause: SkyCause = 'forced') {
   const now = w.weather;
   if (now.kind === 'drought' && kind !== 'drought') {
-    const days = Math.max(1, Math.round((w.tick - now.since) / TICKS_PER_DAY));
+    const days = Math.max(1, Math.round(inDays((w.tick - now.since) / TICKS_PER_DAY)));
     const wet = kind === 'rain' || kind === 'storm';
     record(w, 'weather', wet ? `Mưa về, chấm dứt ${days} ngày hạn hán.` : `Hạn hán qua đi sau ${days} ngày.`);
   }
@@ -120,10 +120,10 @@ function announce(w: World, storm: AirMass) {
 function brew(w: World, air: Air) {
   const now = w.weather;
   if (now.kind !== 'clear' || now.cause === 'forced' || now.brewing || now.temp < 14 || now.humid < 0.4) return;
-  if (air.ridge > 4 || !w.sky.chance(BIOMES[w.biome].heatStorm * (0.5 + now.humid * 0.7))) return;
+  if (air.ridge > 4 || !w.sky.chance(BIOMES[w.biome].heatStorm * SUN_DAYS * (0.5 + now.humid * 0.7))) return;
   now.cause = 'brewing';
   now.brewing = true;
-  now.until = w.tick + Math.round((5 / 24) * TICKS_PER_DAY);
+  now.until = w.tick + Math.round((5 / 24) * SUN_DAYS * TICKS_PER_DAY);
 }
 
 /** Nhiệt độ trung bình của mùa, chuyển dần quanh ngày giao mùa. */
@@ -146,7 +146,7 @@ export function updateWeather(w: World) {
   now.pressure = air.pressure;
   now.lift = Math.max(0, air.wet) / BIOMES[w.biome].rainAt[season];
   // 9 giờ sáng
-  if (season === 1 && w.tick % TICKS_PER_DAY === TICKS_PER_DAY / 8) brew(w, air);
+  if (season === 1 && w.tick % (SUN_DAYS * TICKS_PER_DAY) === (SUN_DAYS * TICKS_PER_DAY) / 8) brew(w, air);
   if (w.tick >= now.until || !possible(now.kind, season, w.biome)) choose(w, air, season);
 
   const goal = now.brewing ? BREWING : GOAL[now.kind];

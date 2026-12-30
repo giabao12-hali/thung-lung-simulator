@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { BIOMES } from '../sim/biomes';
-import { DAYS_PER_YEAR, TICKS_PER_DAY, TICKS_PER_SECOND } from '../sim/config';
+import { DAYS_PER_YEAR, SHEPHERD_ID, SUN_DAYS, TICKS_PER_DAY, TICKS_PER_SECOND } from '../sim/config';
 import { narrow, sim, type UiState } from '../worker/client';
 import { AnimalCard } from './AnimalCard';
 import { DebugPanel } from './DebugPanel';
@@ -8,6 +8,7 @@ import { Guide, HowTo, guideSeen } from './Guide';
 import { AimHint, PowerPanel } from './PowerPanel';
 import { RegionMap } from './RegionMap';
 import { MenuBar, Sidebar } from './Sidebar';
+import { ShepherdCard } from './ShepherdCard';
 import { fireCause } from './SkyPanel';
 import { StatsPanel } from './StatsPanel';
 import { SAVE_TROUBLE, ValleyPanel } from './ValleyPanel';
@@ -22,9 +23,9 @@ const SPEEDS = [
 
 /** Ở tốc độ này một ngày và một năm trong game dài bao lâu ngoài đời */
 function pace(speed: number) {
-  const day = TICKS_PER_DAY / TICKS_PER_SECOND / speed;
+  const day = (SUN_DAYS * TICKS_PER_DAY) / TICKS_PER_SECOND / speed;
   const vn = (v: number) => v.toLocaleString('vi', { maximumFractionDigits: 1 });
-  const year = day * DAYS_PER_YEAR;
+  const year = (day * DAYS_PER_YEAR) / SUN_DAYS;
   return `Một ngày ${vn(day)} giây, một năm ${year < 60 ? `${vn(year)} giây` : `${vn(year / 60)} phút`}`;
 }
 
@@ -33,14 +34,14 @@ export function Hud({ state }: { state: UiState }) {
   const [side, setSide] = useState<'region' | 'howto' | null>(null);
   const [guiding, setGuiding] = useState(() => !guideSeen());
   // Thẻ con vật và các bảng này dùng chung một chỗ: cái nào mở sau thì hiện.
-  const region = side === 'region' && !state.selected;
-  const howto = side === 'howto' && !state.selected;
+  const region = side === 'region' && !state.selected && !state.person;
+  const howto = side === 'howto' && !state.selected && !state.person;
   const show = (panel: 'region' | 'howto', open: boolean) => {
     if (open) sim.select(null);
     setSide(open ? panel : null);
     if (narrow()) sim.setMenu(false);
   };
-  const chosen = state.selected?.id;
+  const chosen = state.person ? SHEPHERD_ID : state.selected?.id;
   useEffect(() => {
     if (chosen !== undefined && narrow()) sim.setMenu(false);
   }, [chosen]);
@@ -66,6 +67,7 @@ export function Hud({ state }: { state: UiState }) {
         {region && world && <RegionMap state={state} small={overview} />}
 
         {state.selected && <AnimalCard detail={state.selected} biome={world!.biome} life={life} following={state.following} />}
+        {state.person && sim.live.shepherd && <ShepherdCard person={sim.live.shepherd} hay={sim.live.flock?.hay ?? 0} following={state.following} />}
       </div>
 
       {state.debug && !overview && <DebugPanel state={state} />}

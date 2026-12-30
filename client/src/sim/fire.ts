@@ -1,5 +1,5 @@
 import { FIRE, SIZE } from './config';
-import { dayOf, seasonOf } from './calendar';
+import { dayOf, inDays, seasonOf } from './calendar';
 import { openWay, followField, setTarget } from './body';
 import { record } from './chronicle';
 import { BIOMES } from './biomes';
@@ -80,7 +80,7 @@ function origin(w: World) {
   if (cause === 'called') return 'Sét bạn gọi xuống làm bùng lửa';
   if (cause === 'meteor') return 'Sao băng bạn gọi xuống làm bùng lửa';
   if (cause === 'ember') return 'Than âm ỉ trong thân cây bị sét đánh bùng lên';
-  const days = Math.floor(dryDays);
+  const days = Math.floor(inDays(dryDays));
   return days >= 1 ? `Sét đánh vào cây cỏ khô sau ${days} ngày không mưa` : 'Sét đánh vào chỗ đất khô';
 }
 

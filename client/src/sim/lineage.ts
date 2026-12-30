@@ -1,5 +1,5 @@
 import { DAYS_PER_YEAR, SPECIES, TICKS_PER_DAY } from './config';
-import { dayOf, nameIn } from './calendar';
+import { dayOf, inDays, nameIn } from './calendar';
 import { record } from './chronicle';
 import { noteArrival, noteDeath } from './ledger';
 import { freshName } from './names';
@@ -33,7 +33,7 @@ const upperFirst = (s: string) => s[0].toUpperCase() + s.slice(1);
 const lowerFirst = (s: string) => s[0].toLowerCase() + s.slice(1);
 
 export const nameOf = (k: Kin) => k.name ?? k.given;
-export const years = (days: number) => (days < DAYS_PER_YEAR ? `${Math.floor(days)} ngày` : `${(days / DAYS_PER_YEAR).toFixed(1).replace('.', ',')} năm`);
+export const years = (days: number) => (days < DAYS_PER_YEAR ? `${Math.floor(inDays(days))} ngày` : `${(days / DAYS_PER_YEAR).toFixed(1).replace('.', ',')} năm`);
 
 export function enroll(w: World, a: Animal, origin: Kin['origin'], mother?: Kin, father?: Kin, called = false): Kin {
   noteArrival(w, a.species, origin, called);
@@ -173,7 +173,7 @@ export function bury(w: World, a: Animal, cause: DeathCause, winter: boolean) {
     tell(w, k, `${nameOf(k)} đã ${how}, thọ ${age}`);
     record(w, 'life', `${nameOf(k)}, con ${lower(w, k.species)} bạn yêu thích, ${how}, thọ ${age}.`, k.id);
   } else if (k.alpha && a.leader === a.id) {
-    record(w, 'life', `Sói đầu đàn ${nameOf(k)} ${how} sau ${Math.round(k.ledTicks / TICKS_PER_DAY)} ngày dẫn bầy.`, k.id);
+    record(w, 'life', `Sói đầu đàn ${nameOf(k)} ${how} sau ${Math.max(1, Math.round(inDays(k.ledTicks / TICKS_PER_DAY)))} ngày dẫn bầy.`, k.id);
   } else if (k.children.length >= 8) {
     // Chỉ kể những con để lại dòng dõi đông hơn mọi con cùng loài trước đó.
     const alive = descendants(w, k);

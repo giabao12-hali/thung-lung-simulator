@@ -16,6 +16,7 @@ import { eat } from './needs';
 import { updatePowers } from './powers';
 import { control } from './prowl';
 import { rideOf } from './ride';
+import { updateShepherd } from './shepherd';
 import { flowField, tileAt } from './terrain';
 import { State, type Animal, type DeathCause, type Species, type World } from './types';
 
@@ -83,6 +84,7 @@ export function updateAnimals(w: World) {
   if (w.tick % 30 === 1) organisePacks(w, index);
   updateHunts(w, index);
   updateFlock(w);
+  updateShepherd(w);
   updateMarsh(w);
   updateAlpine(w);
   updatePowers(w, dead);

@@ -265,3 +265,16 @@ Xong khi: mỗi chuyện trong báo cáo đều dẫn về một cột mốc có
   - [x] Càng nhiều con chứng kiến thì nhớ càng rõ, rồi phai dần; đói lả thì đành liều
   - [x] Chỗ ăn, đường đi và bãi thả cừu đều né nơi đó
   - [x] Nơi bị tránh hiện trên bản đồ, thẻ con vật và Debug; biên niên sử ghi lần đầu cỏ mọc lại
+
+## V9 Con người
+
+- [x] **9.1** Người chăn cừu ở thảo nguyên
+  - [x] Nhà lớn cách xa lán, có xe nông trại để đi mở cổng, dẫn đàn và chở cỏ
+  - [x] Một ngày đêm dài gấp đôi (40 giây ở 1×), một năm vẫn 8 phút, để đàn cừu có trọn buổi ngoài đồng
+  - [x] Nếp sống: sáng mở cổng dắt đàn ra, chiều đếm cừu về, tối ngủ
+  - [x] Cắt cỏ ngoài đồng gánh về làm cỏ khô cho mùa đông, thay cho cỏ khô tự đầy
+  - [x] Mưa to thì về trú, mùa đông ghé chăm đàn, cháy thì chạy
+  - [x] Người, nhà, đèn cửa sổ và khói bếp; thẻ thông tin, Debug, biên niên sử; bản lưu cũ mở được
+- [ ] **9.2** Người và sói: đuổi sói, đèn canh ban đêm, nhớ số cừu đã mất, thú sợ hoặc quen dần với người
+- [ ] **9.3** Thái độ và điềm báo
+- [ ] **9.4** Tiều phu ở rừng, người đánh cá ở đầm lầy, kiểm lâm ở núi tuyết

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { hourFraction, dayOf } from '../src/sim/calendar';
-import { DAYS_PER_SEASON, RIVER, TICKS_PER_DAY } from '../src/sim/config';
+import { DAYS_PER_SEASON, RIVER, SUN_DAYS, TICKS_PER_DAY } from '../src/sim/config';
 import { pack, unpack } from '../src/sim/save';
 import { hunterSight, preySight } from '../src/sim/water';
 import { setWeather } from '../src/sim/weather';
@@ -72,7 +72,7 @@ describe('sương mù', () => {
       const w = summer();
       setWeather(w, 'clear', 9);
       const seen = new Map<number, number>();
-      for (let k = 0; k < TICKS_PER_DAY; k++) {
+      for (let k = 0; k < SUN_DAYS * TICKS_PER_DAY; k++) {
         Object.assign(w.weather, { humid: 1, dryDays: 0, temp: 12, wind, cloud: 0.1 });
         step(w);
         seen.set(Math.floor(hourFraction(dayOf(w.tick)) * 24), w.weather.fog);

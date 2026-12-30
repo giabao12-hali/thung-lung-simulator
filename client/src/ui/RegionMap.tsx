@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { ALL_BIOMES, BIOMES, type Biome } from '../sim/biomes';
-import { seasonOf } from '../sim/calendar';
+import { inDays, seasonOf } from '../sim/calendar';
 import { REGION, TICKS_PER_DAY } from '../sim/config';
 import { airAt, forecast, massesAt, pressureAt, stormNumber, type Active } from '../sim/region';
 import type { Sky } from '../sim/types';
@@ -49,12 +49,12 @@ const COASTLINE = (() => {
   return `${d}L${W} ${H}Z`;
 })();
 
-const hours = (days: number) => Math.max(1, Math.round(days * 24));
+const hours = (days: number) => Math.max(1, Math.round(inDays(days) * 24));
 
 /** Câu dự báo cho một bản đồ */
 export function outlook(seed: number, day: number, biome: Biome, sky: Sky): string {
   const f = forecast(seed, day, biome, sky === 'drought' ? 'drought' : sky === 'clear' ? 'dry' : 'wet');
-  if (!f) return sky === 'clear' ? 'Một ngày tới không có mưa lớn kéo đến.' : 'Trời còn như thế này hơn một ngày nữa.';
+  if (!f) return sky === 'clear' ? 'Từ giờ tới mai không có mưa lớn kéo đến.' : 'Trời còn như thế này tới mai.';
   const when = `Khoảng ${hours(f.after)} giờ nữa`;
   if (f.kind === 'clear') return `${when} thì tạnh.`;
   if (f.kind === 'drought') return `${when} áp cao nóng khô đè xuống, hạn bắt đầu.`;

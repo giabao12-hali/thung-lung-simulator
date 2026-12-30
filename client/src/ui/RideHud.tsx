@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { look, pose, stick, strikes } from '../scene/Rider';
 import { SIGHTS } from '../scene/sight';
-import { SEASON_NAMES, nameIn, seasonOf, yearOf } from '../sim/calendar';
+import { SEASON_NAMES, inDays, nameIn, seasonOf, yearOf } from '../sim/calendar';
 import type { Biome } from '../sim/biomes';
 import type { Chances, Courtship, Heir, Peril } from '../sim/ride';
 import type { Beast } from '../sim/prowl';
@@ -19,7 +19,7 @@ const BY_HAND: Partial<Record<State, string>> = { [State.Wander]: 'Đang đi', [
 
 const SORTS: Record<keyof Genes, string> = { speed: 'Chân nhanh', sight: 'Mắt tinh', coat: 'Lông dày' };
 const BONDS: Record<Heir['bond'], string> = { child: 'Con', grandchild: 'Cháu', mate: 'Bạn đời đang mang con của nó' };
-const wait = (days: number) => `${Math.max(0.1, days).toFixed(1).replace('.', ',')} ngày`;
+const wait = (days: number) => `${Math.max(0.1, inDays(days)).toFixed(1).replace('.', ',')} ngày`;
 
 /** Chuyện con cái đang tới đâu, nói bằng một câu */
 function family(love: Courtship, female: boolean) {

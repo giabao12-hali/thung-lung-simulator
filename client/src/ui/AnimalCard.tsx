@@ -1,5 +1,5 @@
 import { DAYS_PER_YEAR, FOOD, GENES, isRideable } from '../sim/config';
-import { nameIn } from '../sim/calendar';
+import { inDays, nameIn } from '../sim/calendar';
 import { BIOMES, type Biome } from '../sim/biomes';
 import { ALL_GENES, type Genes } from '../sim/genes';
 import { State, type DeathCause, type Food, type Haunt, type Intent, type Reason, type Species } from '../sim/types';
@@ -142,8 +142,8 @@ const DIED: Record<DeathCause, string> = {
 };
 
 export function age(days: number) {
-  if (days < 1) return 'mới sinh';
-  if (days < DAYS_PER_YEAR) return `${Math.floor(days)} ngày tuổi`;
+  if (inDays(days) < 1) return 'mới sinh';
+  if (days < DAYS_PER_YEAR) return `${Math.max(1, Math.floor(inDays(days)))} ngày tuổi`;
   return `${(days / DAYS_PER_YEAR).toFixed(1).replace('.', ',')} năm tuổi`;
 }
 

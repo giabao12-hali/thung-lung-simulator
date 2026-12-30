@@ -1,4 +1,4 @@
-import { SEASON_NAMES, SKY_NAMES } from '../sim/calendar';
+import { SEASON_NAMES, SKY_NAMES, inDays } from '../sim/calendar';
 import { TICKS_PER_DAY } from '../sim/config';
 import { airAt } from '../sim/region';
 import type { FireCause, SkyCause } from '../sim/types';
@@ -73,7 +73,7 @@ export function SkyPanel({ state, season }: { state: UiState; season: number }) 
         <dt>Độ ẩm không khí</dt>
         <dd>{Math.round(w.humid * 100)}%</dd>
         <dt>Số ngày không mưa</dt>
-        <dd>{Math.floor(w.dryDays)}</dd>
+        <dd>{Math.floor(inDays(w.dryDays))}</dd>
         <dt>Mực sông</dt>
         <dd className={w.flood ? 'high' : undefined}>{levelName(w.river)}</dd>
         <dt>Mực hồ</dt>

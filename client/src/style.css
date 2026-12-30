@@ -144,6 +144,7 @@ h1 { font-size: 13px; font-weight: 400; color: var(--muted); }
 .habits dt { color: var(--muted); }
 .habits dd { margin: 0; }
 .zones .flock { margin-top: 8px; }
+.zones .seek { min-height: 0; padding: 0 2px; text-decoration: underline; text-underline-offset: 3px; }
 .zones .zone-0 { background: var(--zone-0); }
 .zones .zone-1 { background: var(--zone-1); }
 .zones .zone-2 { background: var(--zone-2); }

@@ -1,5 +1,6 @@
 import { residents } from '../sim/biomes';
 import { nameIn } from '../sim/calendar';
+import { SUN_DAYS } from '../sim/config';
 import { POWERS } from '../sim/powerlist';
 import { sim, type UiState } from '../worker/client';
 
@@ -11,7 +12,7 @@ export function PowerPanel({ state }: { state: UiState }) {
   return (
     <section className="powers" aria-label="Quyền năng">
       <h2>
-        Linh Khí <span>{spirit >= MAX ? 'đã đầy' : `mỗi ngày thêm ${spiritPerDay.toLocaleString('vi', { maximumFractionDigits: 1 })}`}</span>
+        Linh Khí <span>{spirit >= MAX ? 'đã đầy' : `mỗi ngày thêm ${(spiritPerDay * SUN_DAYS).toLocaleString('vi', { maximumFractionDigits: 1 })}`}</span>
       </h2>
       <div className="pool" role="meter" aria-label="Linh Khí" aria-valuenow={spirit} aria-valuemin={0} aria-valuemax={MAX}>
         <i style={{ width: `${(spirit / MAX) * 100}%` }} />

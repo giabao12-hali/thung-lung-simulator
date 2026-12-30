@@ -10,7 +10,7 @@ import type { Aim } from '../sim/powers';
 import type { Chances, Courtship, Deed, Heir, Threat } from '../sim/ride';
 import type { Beast } from '../sim/prowl';
 import type { Power } from '../sim/powerlist';
-import type { ChronicleEntry, DeathCause, FireCause, Food, Haunt, Intent, Miracle, Reason, GeneSample, Sample, Sky, Species, State, Weather } from '../sim/types';
+import type { ChronicleEntry, DeathCause, FireCause, Food, Haunt, Intent, Miracle, Reason, GeneSample, Sample, Sky, ShepherdTask, Species, State, Weather } from '../sim/types';
 
 /** Mỗi con vật chiếm ANIMAL_STRIDE số trong `animals`: id, loài (thứ tự trong ALL_SPECIES), x, y, hướng, trạng thái, cỡ, hươu: có gạc, diệc: đang bay (0/1), cáo tuyết: cú nhảy đang tới đâu (0..1), gen chân, gen lông */
 export const ANIMAL_STRIDE = 10;
@@ -128,6 +128,27 @@ export interface FlockFrame {
   hay: number;
 }
 
+/** Người chăn cừu của bản đồ đang xem */
+export interface ShepherdFrame {
+  name: string;
+  x: number;
+  y: number;
+  heading: number;
+  task: ShepherdTask;
+  inside: boolean;
+  driving: boolean;
+  /** Xe nông trại: chỗ đang đứng và hướng mũi */
+  van: { x: number; y: number; dir: number };
+  /** Đã tới đám cỏ và đang vung liềm */
+  cutting: boolean;
+  /** Cỏ đang gánh và gánh nặng nhất, tính theo phần của lán đầy */
+  load: number;
+  most: number;
+  loads: number;
+  sheep: number;
+  dogs: number;
+}
+
 /** Tình hình một bản đồ cho màn hình toàn cảnh */
 export interface LandPulse {
   biome: Biome;
@@ -168,9 +189,9 @@ export type FromWorker =
   | { type: 'exported'; id: string; pack: { info: ValleyInfo; data: Uint8Array<ArrayBuffer> } | null }
   | { type: 'imported'; id: string; trouble: 'busy' | 'broken' | null }
   /** fresh: thế giới vừa tạo */
-  | { type: 'world'; fresh: boolean; biome: Biome; seed: number; height: Float32Array; waterLevel: number; land: Int32Array; zone: Uint8Array; river: Uint8Array; riverTop: Float32Array; downstream: Int32Array; fold: number | null }
+  | { type: 'world'; fresh: boolean; biome: Biome; seed: number; height: Float32Array; waterLevel: number; land: Int32Array; zone: Uint8Array; river: Uint8Array; riverTop: Float32Array; downstream: Int32Array; fold: number | null; /** Nhà người chăn cừu: tâm và hướng cửa */ house: { x: number; y: number; dir: number } | null }
   /** hunt: id con đầu đàn của cuộc săn đang diễn ra, 0 = không có */
-  | { type: 'frame'; tick: number; animals: Float32Array; hunt: number; /** Cuộc săn đó nhắm vào loài nào */ quarry: Species | null; weather: WeatherFrame; flock: FlockFrame | null; /** Xác mồi trên núi tuyết: x, y, phần thịt còn lại */ carrion: number[]; spirit: number; /** Linh Khí thêm được mỗi ngày */ spiritPerDay: number; miracles: Miracle[]; /** Thú săn mà con đang nhập vai nghe thấy */ threats: Threat[] }
+  | { type: 'frame'; tick: number; animals: Float32Array; hunt: number; /** Cuộc săn đó nhắm vào loài nào */ quarry: Species | null; weather: WeatherFrame; flock: FlockFrame | null; shepherd: ShepherdFrame | null; /** Xác mồi trên núi tuyết: x, y, phần thịt còn lại */ carrion: number[]; spirit: number; /** Linh Khí thêm được mỗi ngày */ spiritPerDay: number; miracles: Miracle[]; /** Thú săn mà con đang nhập vai nghe thấy */ threats: Threat[] }
   /** RGBA mỗi ô: cỏ, cây, độ ẩm, hang */
   | { type: 'fields'; data: Uint8Array; /** Bốn số mỗi ô: lửa, tro, băng, bùn hoặc vách đá */ scars: Uint8Array; /** Độ mòn vì chân thú, trên lưới mịn TRAIL_SIZE */ trails: Uint8Array }
   /** Trả lời cho 'cast'; refused = lý do không dùng được */

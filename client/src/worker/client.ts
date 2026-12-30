@@ -1,11 +1,11 @@
-import { TICKS_PER_SECOND, isRideable, ridePace, type Rideable } from '../sim/config';
+import { SHEPHERD_ID, TICKS_PER_SECOND, isRideable, ridePace, type Rideable } from '../sim/config';
 import type { Biome } from '../sim/biomes';
 import type { Life } from '../sim/lineage';
 import type { Activity, SkipTo } from '../sim/activities';
 import type { Deed, Threat } from '../sim/ride';
 import type { Power } from '../sim/powerlist';
 import type { ChronicleEntry, Miracle, Sample, Sky, Species } from '../sim/types';
-import type { FlockFrame, AnimalDetail, FromWorker, LandPulse, LandShape, LovedOne, Saving, Stats, ToWorker, WeatherFrame } from './protocol';
+import type { FlockFrame, ShepherdFrame, AnimalDetail, FromWorker, LandPulse, LandShape, LovedOne, Saving, Stats, ToWorker, WeatherFrame } from './protocol';
 import type { ValleyInfo } from './storage';
 
 export interface WorldInfo {
@@ -21,6 +21,8 @@ export interface WorldInfo {
   downstream: Int32Array;
   /** Ô đặt lán chăn cừu, nếu có */
   fold: number | null;
+  /** Nhà người chăn cừu, nếu có */
+  house: { x: number; y: number; dir: number } | null;
 }
 
 export interface News {
@@ -66,6 +68,8 @@ export interface UiState {
   speed: number;
   /** Con vật đang được chọn */
   selected: AnimalDetail | null;
+  /** Đang chọn người chăn cừu */
+  person: boolean;
   /** Gia phả của con đang chọn; tới sau `selected` một chút */
   life: Life | null;
   loved: LovedOne[];
@@ -137,6 +141,8 @@ class SimClient {
     fieldsVersion: 0,
     weather: CALM,
     flock: null as FlockFrame | null,
+    shepherd: null as ShepherdFrame | null,
+    shepherdBefore: null as ShepherdFrame | null,
     carrion: [] as number[],
     miracles: [] as Miracle[],
     /** Thú săn mà con đang nhập vai nghe thấy, nguy hiểm nhất đứng trước */
@@ -148,7 +154,7 @@ class SimClient {
     /** Hướng người chơi đang giữ khi nhập vai, bước dài bao nhiêu, và lúc đổi gần nhất */
     steering: { angle: null as number | null, run: false, sneak: false, pace: 0, at: 0 },
   };
-  private state: UiState = { world: null, lands: [], pulse: [], overview: false, clock: 0, history: [], chronicle: [], speed: 1, selected: null, life: null, loved: [], news: [], riding: null, lives: 1, view: 'behind', following: false, showZones: true, menu: menuWasOpen(), hunt: 0, quarry: null, sky: 'clear', weather: CALM, burning: false, valleys: [], valley: '', saving: 'ok', showValleys: false, showStats: false, stats: null, spirit: 0, spiritPerDay: 0, showPowers: false, aiming: null, calling: null, refused: null, casts: 0, debug: false, activities: {}, missing: null };
+  private state: UiState = { world: null, lands: [], pulse: [], overview: false, clock: 0, history: [], chronicle: [], speed: 1, selected: null, person: false, life: null, loved: [], news: [], riding: null, lives: 1, view: 'behind', following: false, showZones: true, menu: menuWasOpen(), hunt: 0, quarry: null, sky: 'clear', weather: CALM, burning: false, valleys: [], valley: '', saving: 'ok', showValleys: false, showStats: false, stats: null, spirit: 0, spiritPerDay: 0, showPowers: false, aiming: null, calling: null, refused: null, casts: 0, debug: false, activities: {}, missing: null };
   private selectedId: number | null = null;
   /** Con cần chọn ngay khi bản đồ của nó mở ra */
   private waiting: number | null = null;
@@ -259,8 +265,8 @@ class SimClient {
     this.selectedId = id;
     this.live.goTo = null;
     this.post({ type: 'watch', id });
-    if (id === null) this.set({ selected: null, life: null, following: false });
-    else this.set({ following: true });
+    if (id === null || id === SHEPHERD_ID) this.set({ selected: null, life: null, person: id !== null, following: id !== null });
+    else this.set({ person: false, following: true });
   }
 
   /** Nhập vai một con vật, null = trở lại nhìn từ trên cao. `heir`: sống tiếp bằng con cháu của con vừa chết */
@@ -416,6 +422,8 @@ class SimClient {
       const clock = Math.floor(msg.tick / 8) * 8;
       live.weather = msg.weather;
       live.flock = msg.flock;
+      live.shepherdBefore = live.shepherd;
+      live.shepherd = msg.shepherd;
       live.carrion = msg.carrion;
       live.miracles = msg.miracles;
       live.threats = msg.threats;
@@ -437,12 +445,13 @@ class SimClient {
     } else if (msg.type === 'world') {
       live.previous = live.current = new Float32Array(0);
       live.tick = live.previousTick = 0;
-      const { biome, fresh, seed, height, waterLevel, land, zone, river, riverTop, downstream, fold } = msg;
+      const { biome, fresh, seed, height, waterLevel, land, zone, river, riverTop, downstream, fold, house } = msg;
       this.selectedId = null;
       live.goTo = null;
       live.miracles = [];
+      live.shepherd = live.shepherdBefore = null;
       live.casts = [];
-      this.set({ world: { biome, seed, height, waterLevel, land, zone, river, riverTop, downstream, fold }, aiming: null, calling: null, refused: null, selected: null, life: null, following: false, riding: null });
+      this.set({ world: { biome, seed, height, waterLevel, land, zone, river, riverTop, downstream, fold, house }, aiming: null, calling: null, refused: null, selected: null, person: false, life: null, following: false, riding: null });
       if (fresh) this.setOverview(true);
       if (this.waiting !== null) this.select(this.waiting);
       this.waiting = null;

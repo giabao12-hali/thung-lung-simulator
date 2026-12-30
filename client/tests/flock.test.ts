@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createWorld, step } from '../src/sim/world';
 import { DAYS_PER_YEAR, TICKS_PER_DAY } from '../src/sim/config';
-import { dayOf, seasonOf } from '../src/sim/calendar';
+import { dayOf, hourFraction, seasonOf } from '../src/sim/calendar';
 import { countActivity, forceActivity } from '../src/sim/debug';
 import { pack, unpack } from '../src/sim/save';
 import { tileAt } from '../src/sim/terrain';
@@ -41,7 +41,7 @@ describe('thảo nguyên', () => {
         last = f.repelled;
         if (w.tick % 20) continue;
         for (const a of w.animals) if ((a.species === 'sheep' || a.species === 'dog' || a.species === 'wolf') && a.intent) intents.add(a.intent);
-        const hour = dayOf(w.tick) % 1;
+        const hour = hourFraction(dayOf(w.tick));
         const sheep = of(w, 'sheep');
         const mean = sheep.reduce((n, a) => n + f.toFold.dist[tileAt(a.x, a.y)], 0) / sheep.length;
         if (seasonOf(dayOf(w.tick)) === 3) away.winter.push(mean);

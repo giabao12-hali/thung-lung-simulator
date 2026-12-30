@@ -1,5 +1,5 @@
 import type { Biome } from './biomes';
-import { nameIn } from './calendar';
+import { inDays, nameIn } from './calendar';
 import type { WorldEvent } from './events';
 import { CLEAR, type Cause, type Explanation, type Root } from './explain';
 import type { DeathCause, Species } from './types';
@@ -103,7 +103,7 @@ export function tellRoot(r: Root, biome: Biome, days: number): string {
   const usual = (v: string) => `, cùng mùa lúc khác ${v}`;
   switch (r.kind) {
     case 'drought':
-      return `Hạn hán ${vn(r.now * days, 1)} ngày trong ${vn(days)} ngày${usual(`${vn(r.usual * days, 1)} ngày`)}`;
+      return `Hạn hán ${vn(r.now * inDays(days), 1)} ngày trong ${vn(inDays(days), 1)} ngày${usual(`${vn(r.usual * inDays(days), 1)} ngày`)}`;
     case 'fire':
       return `Lửa thiêu ${pc(r.now)} diện tích bản đồ`;
     case 'cold':

@@ -100,6 +100,7 @@ client/src/
     grazers.ts      Bộ não hươu và thỏ: canh gác, báo động, chạy trốn, tìm chỗ ăn
     needs.ts        Nhu cầu chung: ăn, uống, chuyển vùng, tìm bạn đời
     body.ts         Di chuyển, tránh nước, tìm con vật ở gần
+    shepherd.ts     Người chăn cừu: nếp sống trong ngày, cắt cỏ, trú mưa
     world.ts        Vòng lặp, thống kê, di cư, biên niên sử
   worker/   Web Worker chạy mô phỏng và cầu nối với giao diện
   scene/    React Three Fiber và GLSL: địa hình, nước, cỏ, cây, động vật, ánh sáng, bóng đổ
@@ -113,6 +114,12 @@ client/scripts/   sweep.ts: dò nhiều bộ tham số cùng lúc; flock.ts: đo
 
 Luồng dữ liệu: worker gửi vị trí động vật 10 lần/giây và một texture 96×96 (cỏ, cây, độ ẩm, hang)
 tối đa 5 lần/giây, kèm một texture lửa và tro, một texture lối mòn 192×192. Shader đọc thẳng các texture đó để vẽ.
+
+## Thời gian
+
+Ở tốc độ 1×, một ngày đêm dài 40 giây và một năm dài 8 phút, tức 12 ngày đêm.
+
+Trong code có hai đơn vị. `TICKS_PER_DAY` là một **nhịp** của hệ sinh thái: tuổi, ăn uống, sinh sản, mùa màng đều tính theo nhịp, một năm có 24 nhịp. `SUN_DAYS` là số nhịp trong một ngày đêm, hiện là 2. Nhờ vậy ngày dài ra mà năm và cân bằng các loài không đổi. Chữ hiện cho người chơi thì đổi từ nhịp sang ngày bằng `inDays` trong `calendar.ts`; giờ trong ngày lấy từ `hourFraction`.
 
 ## Vùng sống và mùa
 
@@ -171,7 +178,7 @@ Vì sao trời đổi (bấm **Vì sao?** trên màn hình để xem số đo l�
 
 - **Bão:** hoặc nắng nung không khí ẩm cả ngày rồi trút xuống buổi chiều (giông nhiệt), hoặc một vùng áp thấp hay bão biển đi ngang qua.
 - **Mưa, tuyết:** áp thấp hút không khí ẩm lên cao rồi trút xuống. **Hạn** thì do áp cao nằm lì một chỗ.
-- **Cháy:** cần mồi (lá rụng mùa thu, cỏ úa, cây), đất khô và nguồn lửa. Nguồn lửa là sét, hoặc thân cây bị sét đánh âm ỉ 1–4 ngày rồi bùng lên.
+- **Cháy:** cần mồi (lá rụng mùa thu, cỏ úa, cây), đất khô và nguồn lửa. Nguồn lửa là sét, hoặc thân cây bị sét đánh âm ỉ từ nửa ngày tới hai ngày rồi bùng lên.
 
 Hồ mùa đông: băng dày dần từ bờ ra giữa. Hươu và sói phá được băng mỏng, con khác tìm mạch nước ấm hoặc ăn tuyết (tốn sức). Đi được trên băng dày, nhưng hươu trượt nhiều nhất và băng mỏng có thể sụt.
 
@@ -181,7 +188,7 @@ Chỉnh ở `config.ts`: `RIVER` (sông), `CLIMATE` (nhiệt độ), `ICE` (băn
 
 ## Áp suất và bản đồ vùng
 
-Bốn bản đồ nằm chung một vùng 1000 × 760 km, biển ở phía đông. Áp thấp, áp cao, khối khí lạnh và bão biển trôi qua vùng này, nên một cơn bão tới đầm lầy trước rồi mới tới thung lũng rừng. Bấm **Bản đồ vùng** trong thanh bên để xem, bấm **Vì sao?** để xem áp suất và dự báo một ngày tới.
+Bốn bản đồ nằm chung một vùng 1000 × 760 km, biển ở phía đông. Áp thấp, áp cao, khối khí lạnh và bão biển trôi qua vùng này, nên một cơn bão tới đầm lầy trước rồi mới tới thung lũng rừng. Bấm **Bản đồ vùng** trong thanh bên để xem, bấm **Vì sao?** để xem áp suất và dự báo tới ngày mai.
 
 - Nằm ở `client/src/sim/region.ts`, chỉnh ở `REGION` trong `config.ts`; vị trí từng bản đồ là `geo` trong `biomes.ts`.
 - Mọi thứ tính thẳng từ hạt giống và ngày, nên không cần lưu thêm gì và bốn bản đồ luôn thấy cùng một cơn bão.
@@ -217,11 +224,11 @@ Chân thú giẫm cỏ rạp xuống. Chỗ nào nhiều con đi qua thì cỏ t
 - **Ảnh hưởng:** cỏ trên đường mọc thấp nên thú tìm chỗ khác để ăn, và nhập vai thì khó nấp ở đó. Trên núi tuyết, tuyết ở lối mòn đã bị nén nên đỡ lún.
 - **Mờ đi** nhanh nhất vào xuân và ở đất ẩm, gần như giữ nguyên vào mùa đông.
 
-**Dấu chân trên tuyết** thì khác: con nào bước qua chỗ có tuyết là in dấu ngay, thỏ nhảy để lại cụm bốn chân, thú lớn để lại hai hàng. Dấu mờ hết sau khoảng bốn ngày trong game, tuyết đang rơi thì khoảng một ngày. Đây chỉ là hình vẽ (`src/scene/prints.ts`, `Footprints.tsx`): không ảnh hưởng tới mô phỏng, không nằm trong bản lưu, và sang bản đồ khác thì in lại từ đầu.
+**Dấu chân trên tuyết** thì khác: con nào bước qua chỗ có tuyết là in dấu ngay, thỏ nhảy để lại cụm bốn chân, thú lớn để lại hai hàng. Dấu mờ hết sau khoảng hai ngày trong game, tuyết đang rơi thì khoảng nửa ngày. Đây chỉ là hình vẽ (`src/scene/prints.ts`, `Footprints.tsx`): không ảnh hưởng tới mô phỏng, không nằm trong bản lưu, và sang bản đồ khác thì in lại từ đầu.
 
 ### Nằm rình bên lối mòn
 
-Cáo và bầy sói đang đói mà không có con mồi nào dễ bắt thì tìm một đoạn lối mòn còn mùi con mồi, nằm im cách đường gần hai ô và chờ. Nằm im thì khó bị thấy. Cáo chờ thỏ tới sát ba ô mới vồ, bầy sói chờ con mồi vào trong tám ô rồi cùng lao ra. Chờ khoảng một ngày không được thì bỏ đi săn kiểu khác; đói lả thì không rình nữa.
+Cáo và bầy sói đang đói mà không có con mồi nào dễ bắt thì tìm một đoạn lối mòn còn mùi con mồi, nằm im cách đường gần hai ô và chờ. Nằm im thì khó bị thấy. Cáo chờ thỏ tới sát ba ô mới vồ, bầy sói chờ con mồi vào trong tám ô rồi cùng lao ra. Chờ khoảng nửa ngày không được thì bỏ đi săn kiểu khác; đói lả thì không rình nữa.
 
 - **Học:** mỗi con nhớ tối đa sáu chỗ và tự chấm điểm. Bắt được mồi thì điểm tăng mạnh, nằm mãi không thấy gì thì giảm, thấp quá thì bỏ. Lối mòn bị cỏ lấn mất thì quên luôn chỗ đó.
 - **Truyền lại:** con non biết sẵn những chỗ mẹ hay rình, nhưng tin ít hơn mẹ. Sói trong bầy cùng rình thì cùng học.
@@ -241,6 +248,21 @@ Nơi có con bị săn thì đồng loại tránh, trong vòng năm ô quanh đ�
 Phần này ở `src/sim/dread.ts`, các con số nằm ở `DREAD` trong `config.ts`.
 
 Lối mòn ở `src/sim/trail.ts`, trên lưới mịn gấp đôi ô đất. Các con số nằm ở `TRAIL` trong `config.ts`.
+
+## Người chăn cừu
+
+Thảo nguyên có một người chăn cừu, ở ngôi nhà cách lán chừng 16 tới 19 ô, có một chiếc xe nông trại nhỏ. Người này không giao nhiệm vụ, chỉ sống theo nếp của mình:
+
+- **Sáng:** lái xe tới mở cổng, chạy chậm dẫn đàn ra bãi cỏ rồi đứng trông tới chiều.
+- **Cuối xuân tới hết thu:** những ngày lán chưa đầy thì đi cắt cỏ, chở hoặc gánh về lán. Cỏ ở đó ngắn đi thật. Cỏ khô không còn tự đầy như trước.
+- **Chiều:** đứng ở cổng đếm cừu về, rồi về nhà ngủ. Trong nhà có người thì cửa sổ sáng đèn, bếp có khói.
+- **Mưa to:** cất gánh cỏ rồi về nhà trú. **Mùa đông:** ghé lán xới cỏ khô, xem từng con rồi về. **Cháy:** chạy tránh lửa.
+- **Xe:** đường xa mới lái, gần thì đi bộ. Có con vật trước mũi xe thì chạy chậm lại; kẹt lâu thì xuống đi bộ. Trời tối thì bật đèn.
+- Lán còn nhiều cỏ khô thì tối nào đàn cũng được ăn thêm.
+
+Bấm vào người hoặc ngôi nhà để xem đang làm gì, lán còn bao nhiêu cỏ khô. Con vật đi vòng qua nhà nhưng chưa phản ứng với người; người cũng chưa đuổi sói.
+
+Chỉnh ở `config.ts`: `SHEPHERD`. Cỡ nhà và xe để tính va chạm là `HOUSE`, `VAN` trong `obstacles.ts`; đổi cỡ nhà thì sửa cả `HOUSE_SCALE` trong `shepherdModel.ts`.
 
 ## Nhập vai
 
@@ -291,10 +313,10 @@ Khi bị săn (thỏ và hươu):
 
 Sống trọn một đời:
 
-- **Lớn lên**: thỏ sau 4 ngày thì trưởng thành, cáo 9, hươu và diệc 10, sói 12.
-- **Kết đôi**: vào xuân và hè, mũi tên **Bạn đời** chỉ tới con hợp gần nhất. Đứng cạnh nó, bấm F và đợi 2 giây; bỏ đi giữa chừng thì thôi. Con cái cần trên 60% sức lực và đã nghỉ đủ 5 ngày sau lứa trước. Chỗ quá đông hoặc họ hàng gần thì không kết đôi được.
+- **Lớn lên**: thỏ sau 2 ngày thì trưởng thành, cáo 4,5, hươu và diệc 5, sói 6.
+- **Kết đôi**: vào xuân và hè, mũi tên **Bạn đời** chỉ tới con hợp gần nhất. Đứng cạnh nó, bấm F và đợi 2 giây; bỏ đi giữa chừng thì thôi. Con cái cần trên 60% sức lực và đã nghỉ đủ 2,5 ngày sau lứa trước. Chỗ quá đông hoặc họ hàng gần thì không kết đôi được.
 - **Chọn giống**: bảng **Chọn bạn đời** để gen của bạn cạnh gen của tối đa bốn con hợp ở gần, kèm mức mà con sinh ra sẽ xoay quanh. Bấm vào một con hoặc phím T để chọn; mũi tên chỉ tới con đó và chỉ kết đôi với nó. Nó mang thai với con khác hoặc chết thì bảng báo để bạn chọn lại.
-- **Sinh con**: sau 1,5 ngày. Mũi tên **Con** chỉ tới đứa gần nhất. Chúng tự sống như con hoang.
+- **Sinh con**: sau chừng ba phần tư ngày. Mũi tên **Con** chỉ tới đứa gần nhất. Chúng tự sống như con hoang.
 - **Chết**: thế giới dừng lại để bạn chọn sống tiếp bằng con, cháu, hoặc bạn đời đang mang con của nó. Mỗi con có ghi gen, và xếp được theo chân nhanh, mắt tinh hay lông dày. Mỗi lần nối tiếp là thêm một đời của dòng họ.
 
 Các luật này chỉ áp dụng cho con đang nhập vai, những con khác sống như cũ. Bụi cây chỉ là hình vẽ, chưa che được.
@@ -307,21 +329,21 @@ Nút **Linh Khí** mở bảng quyền năng. Chọn một cái rồi bấm vào
 
 | | Giá | Tác động |
 |---|---|---|
-| **Mưa lành** | 15 | Mưa nửa ngày tại một chỗ, đất ẩm lại, lửa tắt; trời dưới 0 độ thì không dùng được |
+| **Mưa lành** | 15 | Mưa một buổi tại một chỗ, đất ẩm lại, lửa tắt; trời dưới 0 độ thì không dùng được |
 | **Gieo mầm** | 20 | Cỏ dày lên ngay, thêm vài cây non |
 | **Chữa lành** | 8 | Một con vật no và hết khát |
-| **Kết giới** | 25 | Hai ngày không con mồi nào trong vòng bị săn |
+| **Kết giới** | 25 | Một ngày đêm không con mồi nào trong vòng bị săn |
 | **Gọi đàn** | 35 | Một đàn nhỏ của loài đã chọn; loài đang đông thì không gọi thêm được |
 | **Gọi sét** | 12 | Chỗ khô có cây cỏ thì bốc cháy, trừ mùa đông |
 | **Sao băng** | 50 | San phẳng tâm, đốt vành ngoài, để lại tro màu mỡ |
 
-Mỗi bản đồ có Linh Khí riêng, tối đa 100, mỗi ngày thêm từ 2 tới 8 tùy số loài còn sống và độ phủ cỏ. Giá và tầm ở `powerlist.ts`, các số còn lại ở `SPIRIT` trong `config.ts`.
+Mỗi bản đồ có Linh Khí riêng, tối đa 100, mỗi ngày thêm từ 4 tới 16 tùy số loài còn sống và độ phủ cỏ. Giá và tầm ở `powerlist.ts`, các số còn lại ở `SPIRIT` trong `config.ts`.
 
 ## Bảng Thống kê
 
 Nút **Thống kê** trong thanh bên mở số liệu của bản đồ đang xem, trong một mùa, một năm, ba năm hoặc từ đầu: mỗi loài sinh, chết và tới thêm bao nhiêu, chết vì đâu, bị loài nào săn, thú săn so với con mồi, thời tiết, và những biến động đáng chú ý.
 
-- `src/sim/ledger.ts` ghi sổ mỗi ngày. Với mọi loài, số đầu ngày + sinh + tới thêm - chết = số cuối ngày. Sổ chỉ đọc thế giới, không dùng số ngẫu nhiên, nên cùng hạt giống vẫn diễn ra y như khi không có sổ.
+- `src/sim/ledger.ts` ghi sổ mỗi nhịp (nửa ngày đêm). Với mọi loài, số đầu ngày + sinh + tới thêm - chết = số cuối ngày. Sổ chỉ đọc thế giới, không dùng số ngẫu nhiên, nên cùng hạt giống vẫn diễn ra y như khi không có sổ.
 - Ba năm gần nhất giữ từng ngày, sau đó gộp theo mùa, quá 20 năm thì gộp theo năm. Bản lưu từ trước khi có sổ bắt đầu ghi từ lúc mở.
 - `src/sim/events.ts` tìm bùng nổ, sụt giảm, tuyệt chủng, trở lại, phục hồi và mất cân bằng bằng cách so với cùng ngày năm trước, nên nhịp lên xuống theo mùa không bị báo. Các ngưỡng nằm ở `EVENT`. Đổi ngưỡng thì chạy `scripts/stats.ts` để lấy dữ liệu nhiều năm mà thử.
 

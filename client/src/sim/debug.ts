@@ -1,7 +1,7 @@
 import type { Activity, SkipTo } from './activities';
 import { Index, distance, isAdult, landBetween, setTarget, type HunterAnimal } from './body';
 import { dayOf, hourFraction, seasonOf } from './calendar';
-import { AMBUSH, DAYS_PER_YEAR, SIZE, TICKS_PER_DAY } from './config';
+import { AMBUSH, DAYS_PER_YEAR, SHEPHERD_ID, SUN_DAYS, SIZE, TICKS_PER_DAY } from './config';
 import { onIce } from './ice';
 import { mudAt } from './marsh';
 import { buried, canBury, digIn, leap, startDuel } from './alpine';
@@ -9,13 +9,16 @@ import { judgeBuffalo, judgeDeer, judgeGoat, judgeRabbit, judgeSheep, organisePa
 import { layAmbush, lieBeside, lurking } from './ambush';
 import { wornTile } from './trail';
 import { tileAt } from './terrain';
-import { State, type Animal, type Hunt, type Species, type World } from './types';
+import { State, type Animal, type Hunt, type ShepherdTask, type Species, type World } from './types';
 
 /** Thời gian mang thai còn lại khi bấm "Tạo", đủ để camera kịp tới nơi */
 const BIRTH_IN = 0.3;
 
 const expecting = (species: Species) => (_: World, a: Animal) => a.species === species && a.pregnant > 0;
-const DOING: Record<Activity, (w: World, a: Animal) => boolean> = {
+/** Việc của người chăn cừu, không phải của con vật */
+const CHORES: Partial<Record<Activity, ShepherdTask[]>> = { shepherdOut: ['gate', 'lead', 'watch'], shepherdMow: ['mow', 'carry'], shepherdCount: ['count'] };
+const atWork = (w: World, activity: Activity) => !!w.shepherd && !!CHORES[activity]?.includes(w.shepherd.task);
+const DOING: Partial<Record<Activity, (w: World, a: Animal) => boolean>> = {
   packHunt: (w, a) => a.species === 'wolf' && w.hunts.some((h) => h.leader === a.id),
   foxHunt: (_, a) => a.species === 'fox' && !lurking(a) && (a.state === State.Stalk || a.state === State.Hunt),
   foxWait: (_, a) => a.intent === 'wait',
@@ -74,11 +77,12 @@ const DOING: Record<Activity, (w: World, a: Animal) => boolean> = {
   travel: (_, a) => a.state === State.Travel && a.intent !== 'follow' && a.intent !== 'toambush',
 };
 
-export const countActivity = (w: World, activity: Activity) => w.animals.filter((a) => DOING[activity](w, a)).length;
+export const countActivity = (w: World, activity: Activity) => (atWork(w, activity) ? 1 : w.animals.filter((a) => DOING[activity]?.(w, a)).length);
 
 /** Con kế tiếp đang làm việc này; bấm nhiều lần thì lần lượt qua từng con. */
 export function findActivity(w: World, activity: Activity, after: number): number | null {
-  const ids = w.animals.filter((a) => DOING[activity](w, a)).map((a) => a.id).sort((a, b) => a - b);
+  if (atWork(w, activity)) return SHEPHERD_ID;
+  const ids = w.animals.filter((a) => DOING[activity]?.(w, a)).map((a) => a.id).sort((a, b) => a - b);
   // Sắp sinh thì con gần ngày nhất đáng xem nhất.
   if (activity.endsWith('Birth')) {
     const due = new Map(w.animals.map((a) => [a.id, a.pregnant]));
@@ -296,7 +300,7 @@ export function ticksUntil(w: World, to: SkipTo): number {
   if (typeof to === 'string') {
     const hour = to === 'morning' ? 8 / 24 : 21 / 24;
     const wait = (((hour - hourFraction(day)) % 1) + 1) % 1;
-    return Math.max(1, Math.round(wait * TICKS_PER_DAY));
+    return Math.max(1, Math.round(wait * SUN_DAYS * TICKS_PER_DAY));
   }
   const start = (to * DAYS_PER_YEAR) / 4;
   const wait = (((start - (day % DAYS_PER_YEAR)) % DAYS_PER_YEAR) + DAYS_PER_YEAR) % DAYS_PER_YEAR;

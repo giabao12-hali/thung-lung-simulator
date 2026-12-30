@@ -72,7 +72,7 @@ function scatter(world: WorldInfo): Places {
     for (let ty = Math.max(0, y - 1); ty <= Math.min(SIZE - 1, y + 1); ty++) for (let tx = Math.max(0, x - 1); tx <= Math.min(SIZE - 1, x + 1); tx++) if (wanted(ty * SIZE + tx)) return true;
     return false;
   };
-  const inFold = (x: number, z: number) => world.fold !== null && Math.hypot(x - (world.fold % SIZE) - 0.5, z - Math.floor(world.fold / SIZE) - 0.5) < YARD.rail + 0.8;
+  const inFold = (x: number, z: number) => world.fold !== null && Math.hypot(x - (world.fold % SIZE) - 0.5, z - Math.floor(world.fold / SIZE) - 0.5) < YARD.rail + 0.8 || (!!world.house && Math.hypot(x - world.house.x, z - world.house.y) < 3);
   const put = (kind: Detail, x: number, z: number, size: number, sink = 0.03) => {
     if (x < 0.5 || z < 0.5 || x > SIZE - 0.5 || z > SIZE - 0.5 || inFold(x, z)) return;
     places[kind].push(x, groundY(world, x, z) - sink, z, size, (Math.floor(x) + 0.5) / SIZE, (Math.floor(z) + 0.5) / SIZE, rng.range(0, Math.PI * 2), rng.next());

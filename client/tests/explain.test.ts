@@ -42,7 +42,7 @@ describe('xếp hạng nguyên nhân', () => {
     expect(x.causes.reduce((n, c) => n + c.share, 0)).toBeLessThanOrEqual(1.0001);
     expect(x.causes.map((c) => c.death ?? c.kind)).toEqual(['hunger', 'thirst', 'fewBirths']);
     expect(tellCause(x.causes[0], 'forest')).toBe('Chết đói: 96 con, thường lệ khoảng 12');
-    expect(tellRoot(x.causes[0].roots[0], 'forest', 12)).toBe('Hạn hán 12 ngày trong 12 ngày, cùng mùa lúc khác 0 ngày');
+    expect(tellRoot(x.causes[0].roots[0], 'forest', 12)).toBe('Hạn hán 6 ngày trong 6 ngày, cùng mùa lúc khác 0 ngày');
   });
 
   it('lệch chút ít thì không nêu thành lý do', () => {

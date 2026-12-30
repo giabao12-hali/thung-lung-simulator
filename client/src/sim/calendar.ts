@@ -1,4 +1,4 @@
-import { DAYS_PER_SEASON, DAYS_PER_YEAR, TICKS_PER_DAY } from './config';
+import { DAYS_PER_SEASON, DAYS_PER_YEAR, SUN_DAYS, TICKS_PER_DAY } from './config';
 import type { Biome } from './biomes';
 import type { Species } from './types';
 
@@ -14,7 +14,11 @@ export const dayOf = (tick: number) => tick / TICKS_PER_DAY;
 export const seasonOf = (day: number) => Math.floor(day / DAYS_PER_SEASON) % 4;
 export const yearOf = (day: number) => Math.floor(day / DAYS_PER_YEAR) + 1;
 /** 0 = nửa đêm, 0.5 = giữa trưa. Ngày 0 bắt đầu lúc 6 giờ sáng. */
-export const hourFraction = (day: number) => (day + 0.25) % 1;
+export const hourFraction = (day: number) => (day / SUN_DAYS + 0.25) % 1;
+/** Đã qua bao nhiêu lần nửa đêm */
+export const nightsOf = (day: number) => Math.floor(day / SUN_DAYS + 0.25);
+/** Đổi số nhịp sinh thái ra số ngày đêm để kể cho người chơi */
+export const inDays = (beats: number) => beats / SUN_DAYS;
 /** Độ sáng 0..1 */
 export function daylight(day: number): number {
   const s = -Math.cos(hourFraction(day) * Math.PI * 2);

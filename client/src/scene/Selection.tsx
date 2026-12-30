@@ -1,7 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
-import { SIZE } from '../sim/config';
+import { SHEPHERD_ID, SIZE } from '../sim/config';
 import { powerOf } from '../sim/powerlist';
 import { sim } from '../worker/client';
 import { drawn } from './drawn';
@@ -26,11 +26,12 @@ interface Controls {
 }
 
 /** Con vật nhỏ và chạy liên tục nên chọn con gần con trỏ nhất trên màn hình, không cần bấm trúng thân. */
-function pick(x: number, y: number, camera: THREE.Camera, width: number, height: number) {
+function pick(x: number, y: number, camera: THREE.Camera, width: number, height: number, onlyAnimals = false) {
   let best: number | null = null;
   let bestD = PICK_RADIUS;
   for (let k = 0; k < drawn.count; k++) {
     const o = k * 4;
+    if (onlyAnimals && drawn.data[o] < 0) continue;
     point.set(drawn.data[o + 1] - half, drawn.data[o + 2] + 0.5, drawn.data[o + 3] - half).project(camera);
     if (point.z > 1) continue;
     const d = Math.hypot(((point.x + 1) / 2) * width - x, ((1 - point.y) / 2) * height - y);
@@ -72,7 +73,7 @@ export function Selection() {
         if (!aiming || !world) sim.select(pick(x, y, camera, r.width, r.height));
         else {
           const at = groundUnder(world, camera, (x / r.width) * 2 - 1, 1 - (y / r.height) * 2);
-          if (powerOf(aiming).aim === 'animal') sim.cast(at?.x ?? -1, at?.y ?? -1, pick(x, y, camera, r.width, r.height) ?? undefined);
+          if (powerOf(aiming).aim === 'animal') sim.cast(at?.x ?? -1, at?.y ?? -1, pick(x, y, camera, r.width, r.height, true) ?? undefined);
           else if (at) sim.cast(at.x, at.y);
         }
       }
@@ -96,7 +97,7 @@ export function Selection() {
   }, [gl, camera]);
 
   useFrame((_, dt) => {
-    const { selected, following, riding } = sim.getState();
+    const { selected, person, following, riding } = sim.getState();
     const mesh = ring.current;
     if (!mesh) return;
     mesh.visible = false;
@@ -114,10 +115,12 @@ export function Selection() {
       if (far > LOOK_DISTANCE) camera.position.lerp(controls.target, (1 - LOOK_DISTANCE / far) * ease);
       if (delta.length() < 0.01 && far < LOOK_DISTANCE + 0.5) sim.live.goTo = null;
     }
-    if (!selected || selected.died) return;
-    const { target, mates } = selected;
+    if (!person && (!selected || selected.died)) return;
+    const chosen = person ? SHEPHERD_ID : selected!.id;
+    const target = selected?.target ?? null;
+    const mates = selected?.mates ?? [];
     const { world } = sim.getState();
-    if (world) {
+    if (world && selected) {
       const fears = selected.shunned.length > 0;
       const list = fears ? selected.shunned : selected.haunts;
       list.slice(0, MAX_PLACES).forEach((p, k) => {
@@ -142,7 +145,7 @@ export function Selection() {
     }
     for (let k = 0; k < drawn.count; k++) {
       const o = k * 4;
-      if (drawn.data[o] !== selected.id) continue;
+      if (drawn.data[o] !== chosen) continue;
       const [x, y, z] = drawn.data.subarray(o + 1, o + 4);
       mesh.visible = true;
       mesh.position.set(x, y + 0.12, z);

@@ -1,4 +1,4 @@
-import { SIZE, TILES } from './config';
+import { SHEPHERD_ID, SIZE, TILES } from './config';
 import { Rng } from './rng';
 import { State, type Animal, type Species, type World } from './types';
 
@@ -59,7 +59,18 @@ function trunkGap(w: World, x: number, y: number): number {
       if (g < gap) gap = g;
     }
   }
-  return gap;
+  return Math.min(gap, houseGap(w, x, y));
+}
+
+/** Nhà người chăn cừu: coi như khối tròn cho con vật dễ lách; cửa cách tâm nhà chừng `door` */
+export const HOUSE = { r: 1.95, door: 2.5 };
+/** Xe nông trại đang đỗ; lúc đang chạy thì xe tự né, xem shepherd.ts */
+export const VAN = { r: 0.8 };
+function houseGap(w: World, x: number, y: number) {
+  const s = w.shepherd;
+  if (!s) return 9;
+  const house = Math.hypot(x - s.house.x, y - s.house.y) - HOUSE.r;
+  return s.driving ? house : Math.min(house, Math.hypot(x - s.van.x, y - s.van.y) - VAN.r);
 }
 
 // ───────────── Lán ─────────────
@@ -113,13 +124,17 @@ function foldGap(w: World, x: number, y: number): number {
 /** Chỗ này có đứng được không, tính cả bề ngang của con vật? */
 export const roomAt = (w: World, x: number, y: number, wide: number) => foldGap(w, x, y) >= wide && trunkGap(w, x, y) >= 0.05;
 
+/** Người đang lái xe thì to bằng cái xe */
+const widthOf = (w: World, a: Animal) => (a.id === SHEPHERD_ID && w.shepherd?.driving ? 0.5 : BODY[a.species].wide);
+
 /** Bước từ chỗ đang đứng tới (x, y) có đâm vào vật cản không? Đang lỡ đứng trong vật cản thì được bước ra. */
 export function bumps(w: World, a: Animal, x: number, y: number): boolean {
+  const wide = widthOf(w, a);
   const trunk = trunkGap(w, x, y);
   if (trunk < 0.05 && trunk <= trunkGap(w, a.x, a.y)) return true;
   if (!w.flock) return false;
   const fold = foldGap(w, x, y);
-  return fold < BODY[a.species].wide && fold <= foldGap(w, a.x, a.y);
+  return fold < wide && fold <= foldGap(w, a.x, a.y);
 }
 
 const inBarn = (x: number, y: number) => Math.abs(x) < BARN.half && y > BARN.back && y < BARN.front;
@@ -172,7 +187,8 @@ export function routeTo(w: World, a: { x: number; y: number }, x: number, y: num
 export function beyondYard(w: World, next: Int32Array, tile: number): number {
   if (!w.flock) return tile;
   for (let k = 0; k < 16; k++) {
-    if (!inYard(w, { x: (tile % SIZE) + 0.5, y: Math.floor(tile / SIZE) + 0.5 }, YARD.rail + 0.5)) break;
+    const at = { x: (tile % SIZE) + 0.5, y: Math.floor(tile / SIZE) + 0.5 };
+    if (!inYard(w, at, YARD.rail + 0.5) && houseGap(w, at.x, at.y) > 0.5) break;
     if (next[tile] < 0 || next[tile] === tile) break;
     tile = next[tile];
   }
@@ -195,7 +211,8 @@ export function restingSpot(w: World, id: number) {
 export function besideYardThing(w: World, a: Animal, thing: { x: number; y: number }) {
   const c = yardAt(w);
   const far = Math.hypot(a.x - c.x - thing.x, a.y - c.y - thing.y);
-  if (far < 1.75) return { x: a.x, y: a.y };
+  // Máng nước hay đông, con đứng hàng sau vươn cổ qua vẫn uống được.
+  if (far < (thing === TROUGH ? 2 : 1.75)) return { x: a.x, y: a.y };
   // Đứng phía trong sân, mỗi con lệch một chút.
   return { x: c.x + thing.x - Math.sign(thing.x) * 1.15, y: c.y + thing.y + ((a.id % 5) - 2) * 0.25 };
 }
@@ -208,7 +225,7 @@ const BACK = 1.5;
 
 /** Hướng này có thoáng không, tính tới tận mõm con vật? squeeze: rừng rậm thì chỉ cần lọt người qua khe giữa hai gốc cây. */
 function open(w: World, a: Animal, angle: number, reach: number, squeeze: number): boolean {
-  const wide = BODY[a.species].wide;
+  const wide = widthOf(w, a);
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
   for (let s = Math.min(squeeze || 0.3, reach); ; s = Math.min(reach, s + 0.35)) {

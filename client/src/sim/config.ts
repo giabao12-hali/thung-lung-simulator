@@ -4,9 +4,15 @@ import type { Species } from './types';
 export const SIZE = 96;
 export const TILES = SIZE * SIZE;
 
-/** Nhịp thời gian ở 1×: chỉ đổi tốc độ trôi trên màn hình, không đụng tới cân bằng. 10 bước/giây thì một ngày dài 20 giây. */
+/** Nhịp thời gian ở 1×: chỉ đổi tốc độ trôi trên màn hình, không đụng tới cân bằng. 10 bước/giây thì một nhịp dài 20 giây, một ngày đêm dài 40 giây. */
 export const TICKS_PER_SECOND = 10;
+/** Nhịp sinh thái: mọi con số "mỗi ngày" (đói, khát, tuổi, cỏ mọc, mưa) tính theo nhịp này. */
 export const TICKS_PER_DAY = 200;
+/**
+ * Một vòng mặt trời mọc rồi lặn dài bằng mấy nhịp sinh thái. Tăng lên thì con vật và người làm được nhiều việc hơn
+ * trước khi trời tối, mà ăn uống, sinh nở và độ dài một năm vẫn như cũ. Mùa phải chia hết cho số này.
+ */
+export const SUN_DAYS = 2;
 export const DAYS_PER_SEASON = 6;
 export const DAYS_PER_YEAR = DAYS_PER_SEASON * 4;
 
@@ -629,8 +635,7 @@ export const FLOCK = {
   roamerOneIn: 6,
   strayFrom: 7,
   alarm: 8,
-  /** Phần cỏ khô chứa thêm mỗi ngày theo mùa; cả lán nuôi được bao nhiêu đơn vị sức lực */
-  hayPerDay: [0, 0.1, 0.12, 0],
+  /** Cả lán cỏ khô nuôi được bao nhiêu đơn vị sức lực */
   hayStore: 60,
   hayBite: 0.012,
   bowl: 0.02,
@@ -651,6 +656,48 @@ export const FLOCK = {
   nightSight: 0.45,
   /** Sói bị đuổi thì không dám lại gần trong chừng này tick */
   scaredFor: 300,
+};
+
+/** Số hiệu của người chăn cừu khi chọn hay dõi theo; con vật luôn mang số dương */
+export const SHEPHERD_ID = -1;
+
+/** Người chăn cừu. Giờ là phần của một ngày, 0 = nửa đêm. */
+export const SHEPHERD = {
+  every: 4,
+  /** Nhà cách tâm lán bao xa; chỗ đứng ở cổng cách tâm lán */
+  houseAt: [16, 17.5, 19],
+  gate: 4.3,
+  /** Dậy từ tờ mờ để kịp mở cổng lúc trời sáng; mùa đông dậy muộn; giờ lùa cừu về; giờ đi ngủ dù cừu chưa về hết */
+  wake: 0.11,
+  wakeWinter: 0.3,
+  dusk: 0.76,
+  bed: 0.81,
+  /** Đi bộ và lái xe; `herd`: chạy chậm dẫn đầu đàn cừu */
+  pace: { walk: 0.13, lead: 0.1, laden: 0.11, mow: 0.07, run: 0.18, drive: 0.32, herd: 0.12 },
+  /** Quãng đường xa hơn chừng này mới đáng lên xe */
+  worthDriving: 4.5,
+  /** Đứng cách đàn cừu chừng này; ngày ở lán thì chăm đàn bao nhiêu tick */
+  beside: 3,
+  tending: 40,
+  /** Đám cỏ cắt cách lán bao xa, cao từ mức nào mới đáng cắt, rộng chừng nào */
+  patchAt: [6, 9],
+  tall: 0.3,
+  swath: 3.2,
+  /** Mỗi tick cắt được bao nhiêu ở mỗi ô trong tầm liềm, và chừa lại gốc cao chừng nào */
+  reach: 1.1,
+  cut: 0.08,
+  stub: 0.14,
+  /** Một đơn vị cỏ thành bao nhiêu phần lán cỏ khô; gánh nặng nhất; lán đầy tới mức này thì thôi cắt */
+  hayPerGrass: 0.07,
+  most: 0.45,
+  enough: 0.97,
+  /** Lán còn dưới mức này thì ngày nào cũng cắt, trên thì cách ngày; gánh cỏ phải về tới lán trước giờ này */
+  ample: 0.8,
+  /** Cắt cỏ từ ngày thứ mấy trong năm */
+  mowFrom: 4,
+  late: 0.88,
+  /** Lán còn trên mức này thì tối nào cũng rải thêm cỏ khô cho đàn */
+  spare: 0.7,
 };
 
 /** Năng lượng thu được từ mỗi đơn vị cỏ; hươu to xác nên cần nhiều cỏ hơn hẳn thỏ. */

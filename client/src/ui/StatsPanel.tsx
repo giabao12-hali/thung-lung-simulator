@@ -1,6 +1,6 @@
 import { useMemo, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { BIOMES, residents, type Biome } from '../sim/biomes';
-import { SEASON_NAMES, nameIn, seasonOf, yearOf } from '../sim/calendar';
+import { SEASON_NAMES, inDays, nameIn, seasonOf, yearOf } from '../sim/calendar';
 import { DAYS_PER_SEASON, DAYS_PER_YEAR } from '../sim/config';
 import { mainPrey, type WorldEvent } from '../sim/events';
 import { deathsOf, sumUp, type Row, type Tally } from '../sim/ledger';
@@ -27,7 +27,7 @@ const lower = (s: Species, biome: Biome) => nameIn(s, biome).toLowerCase();
 /** `day` là lúc hết ngày, nên lùi lại một chút để ra đúng ngày vừa qua */
 function when(day: number) {
   const d = Math.max(0, day - 0.01);
-  return `ngày ${(Math.floor(d) % DAYS_PER_SEASON) + 1} ${SEASON_NAMES[seasonOf(d)].toLowerCase()}, năm ${yearOf(d)}`;
+  return `ngày ${Math.floor(inDays(d % DAYS_PER_SEASON)) + 1} ${SEASON_NAMES[seasonOf(d)].toLowerCase()}, năm ${yearOf(d)}`;
 }
 const spell = (r: { from: number; to: number }) => (r.to - r.from <= 1 ? when(r.to) : `${when(r.from + 0.02)} tới ${when(r.to)}`);
 
@@ -299,7 +299,7 @@ export function StatsPanel({ state }: { state: UiState }) {
 
   const prey = ready && mainPrey(ready.rows, species);
   const body = () => {
-    if (!ready || !view) return <p className="empty">Thế giới này còn mới. Qua ngày thứ hai sẽ có số liệu.</p>;
+    if (!ready || !view) return <p className="empty">Thế giới này còn mới. Qua ngày đầu tiên sẽ có số liệu.</p>;
     const { from, to, rows, history, total, events } = view;
     const span: Span = { from, to, at, onAt };
     const t = total?.species[species];
@@ -307,7 +307,7 @@ export function StatsPanel({ state }: { state: UiState }) {
     const other = prey ?? hunter;
     const starts = ready.rows[0]?.from ?? to;
     const c = total?.climate;
-    const days = (share: number) => vn(share * (total!.to - total!.from), 1);
+    const days = (share: number) => vn(share * inDays(total!.to - total!.from), 1);
     return (
       <div className="lines">
         {starts > ready.history[0].day && starts > from && <p className="note">Sinh, chết và thời tiết chỉ được ghi từ {when(starts + 0.02)}. Số con thì có từ đầu.</p>}

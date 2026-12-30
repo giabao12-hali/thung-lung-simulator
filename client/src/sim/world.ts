@@ -1,6 +1,7 @@
 import {
   MIGRATION_CHANCE,
   DAYS_PER_YEAR,
+  SHEPHERD_ID,
   SPECIES,
   SIZE,
   SPIRIT,
@@ -24,6 +25,7 @@ import { createTerrain } from './terrain';
 import { ALL_SPECIES, type DeathCause, type Sample, type Species, type World } from './types';
 import { forget } from './dread';
 import { fadeTrails, tellTrails, TRAIL_CELLS } from './trail';
+import { settleIn } from './shepherd';
 import { updateVegetation } from './vegetation';
 import { updateFire } from './fire';
 import { findSprings, updateIce } from './ice';
@@ -85,6 +87,7 @@ export function emptyWorld(seed: number, biome: Biome = 'forest'): World {
     animals: [],
     hunts: [],
     flock: null,
+    shepherd: null,
     marsh: null,
     alpine: null,
     danger: { rabbit: new Float32Array(TILES), deer: new Float32Array(TILES) },
@@ -168,6 +171,15 @@ function settleFlock(w: World) {
     a.female = k % 4 > 0;
   }
   for (let k = 0; k < dog; k++) spawn(w, 'dog', x + k - 1, y, w.rng.range(12, 50)).female = k % 2 === 0;
+  welcomeShepherd(w);
+}
+
+/** Người chăn cừu dọn tới ở cạnh lán. Thân mượn dáng con chó để đi, nhưng không tính là con vật nào. */
+function welcomeShepherd(w: World) {
+  const body = spawn(w, 'dog', 0, 0, 20);
+  w.animals.pop();
+  body.id = SHEPHERD_ID;
+  w.shepherd = settleIn(w, w.flock!, body);
 }
 
 /** Thả ếch, diệc ven nước và đàn trâu trên bãi cỏ gần bờ. */
@@ -223,6 +235,12 @@ export function upgrade(w: World): World {
     settleFlock(w);
     for (const a of w.animals) if (isTame(a.species)) enroll(w, a, 'migrant');
     record(w, 'migration', `Một cái lán được dựng lên giữa ${BIOMES[w.biome].place}, cùng đàn cừu và chó chăn cừu.`);
+  }
+  // Bản lưu từ lúc nhà còn sát lán và chưa có xe: dời nhà ra xa.
+  if (w.flock && w.shepherd && !w.shepherd.van) welcomeShepherd(w);
+  if (w.flock && !w.shepherd) {
+    welcomeShepherd(w);
+    record(w, 'migration', `${w.shepherd!.name}, người chăn cừu, cất nhà cạnh lán. Từ nay cỏ khô do người này cắt về.`);
   }
   if (BIOMES[w.biome].start.frog && !w.marsh) {
     settleMarsh(w);

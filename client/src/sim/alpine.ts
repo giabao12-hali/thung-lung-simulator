@@ -4,6 +4,7 @@ import { BIOMES } from './biomes';
 import { arrived, distance, followField, isAdult, landBetween, openWay, setTarget, zoneOf, type HunterAnimal, type Index } from './body';
 import { coatOf, dayOf, snowCover } from './calendar';
 import { record } from './chronicle';
+import { shun } from './dread';
 import { fleeFire } from './fire';
 import { findFood, raiseAlarm, reported, spotEnemy } from './grazers';
 import { Zone } from './habits';
@@ -265,6 +266,7 @@ export function decideGoat(w: World, a: Animal, index: Index, season: number, li
     if (safe) return setTarget(a, State.Rest, a.x, a.y, 'shelter');
     if (dist[tile] < 14 && followField(w, a, State.Travel, next, 'shelter')) return;
   }
+  if (light >= 0.2 && !safe && shun(w, a)) return;
   if (duel(w, a, index, season, light)) return;
   if ((a.intent === 'yield' || a.intent === 'won') && !arrived(a)) return;
   if (seekMate(w, a, index, season)) return;

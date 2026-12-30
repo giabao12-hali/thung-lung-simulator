@@ -3,6 +3,7 @@ import { walkOf } from './genes';
 import { dayOf, seasonOf } from './calendar';
 import { DROUGHT_ZONES, HABITS, Zone, type Habit } from './habits';
 import { arrived, distance, followField, isHunter, landBetween, openWay, setTarget, zoneOf, type Index } from './body';
+import { dreadAt, uneasy } from './dread';
 import { biteCarrion } from './alpine';
 import { flowField, tileAt } from './terrain';
 import { State, type Animal, type Food, type Species, type World } from './types';
@@ -10,7 +11,9 @@ import { State, type Animal, type Food, type Species, type World } from './types
 export function wander(w: World, a: Animal, reach: number) {
   if (a.state === State.Wander && !arrived(a) && !w.rng.chance(0.03)) return;
   if (seekFord(w, a)) return;
-  const to = openWay(w, a, a.heading + w.rng.range(-1.3, 1.3), w.rng.range(reach * 0.4, reach));
+  let to = openWay(w, a, a.heading + w.rng.range(-1.3, 1.3), w.rng.range(reach * 0.4, reach));
+  // Đừng đi lạc vào nơi đồng loại vừa bị săn.
+  for (let k = 0; k < 3 && uneasy(a, dreadAt(w, a, to.x, to.y)); k++) to = openWay(w, a, a.heading + w.rng.range(-3, 3), w.rng.range(reach * 0.4, reach));
   setTarget(a, State.Wander, to.x, to.y);
 }
 

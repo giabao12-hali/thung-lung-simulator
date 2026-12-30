@@ -2,6 +2,7 @@ import { ALPINE, ICE, MARSH, RIVER, SIZE, SPECIES, TRAIL } from './config';
 import { runOf } from './genes';
 import { beyondYard, bumps, routeTo, spreadOut, swerve } from './obstacles';
 import { tileAt } from './terrain';
+import { dreadOf } from './dread';
 import { lean, trailAt, tread, wornStep } from './trail';
 import { ALL_SPECIES, State, type Animal, type Hunter, type Intent, type Species, type World } from './types';
 import { Zone } from './habits';
@@ -83,7 +84,7 @@ export function followField(w: World, a: Animal, state: State, next: Int32Array,
   let n = next[here] < 0 && w.terrain.water[here] ? (w.offIce[here] < 0 ? w.terrain.toLand[here] : w.offIce[here]) : next[here];
   if (n < 0) return false;
   // Đường tới bạn đời chỉ kẻ một lần rồi bỏ, không đáng tính thêm.
-  if (n === next[here] && n !== here && state !== State.Mate) n = wornStep(w, next, here);
+  if (n === next[here] && n !== here && state !== State.Mate) n = wornStep(w, next, here, state === State.Flee ? null : dreadOf(w, a.species));
   if (n !== here) n = beyondYard(w, next, n);
   setTarget(a, state, (n % SIZE) + 0.5, Math.floor(n / SIZE) + 0.5, intent);
   return true;

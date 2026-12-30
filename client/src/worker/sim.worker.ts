@@ -1,4 +1,5 @@
 import { goodHaunts } from '../sim/ambush';
+import { shunned } from '../sim/dread';
 import { DAYS_PER_YEAR, SIZE, SPECIES, TICKS_PER_DAY, TICKS_PER_SECOND, TILES } from '../sim/config';
 import { forNeighbours, tileAt } from '../sim/terrain';
 import { ALL_ACTIVITIES } from '../sim/activities';
@@ -128,7 +129,7 @@ function sendDetail(w: World, a: Animal, died: DeathCause | null) {
   const ridden = rideOf(w)?.id === id;
   send({
     type: 'detail',
-    detail: { id, species, female, age, adult, energy, water, pregnant: a.pregnant > 0, offspring, state, reserve, food, zone, mired: a.species !== 'frog' && a.species !== 'heron' && mudAt(w, a) > 0.35, intent, target, haunts: goodHaunts(a), mates, leads: a.leader === id, can: !died && ridden ? chances(w, a) : null, love: !died && ridden ? courtship(w, a) : null, beast: !died && ridden ? beastOf(w, a, around.rebuild(w.animals)) : null, heirs: died && ridden ? heirsOf(w, id) : [], genes: a.genes, died },
+    detail: { id, species, female, age, adult, energy, water, pregnant: a.pregnant > 0, offspring, state, reserve, food, zone, mired: a.species !== 'frog' && a.species !== 'heron' && mudAt(w, a) > 0.35, intent, target, haunts: goodHaunts(a), shunned: shunned(w, species), mates, leads: a.leader === id, can: !died && ridden ? chances(w, a) : null, love: !died && ridden ? courtship(w, a) : null, beast: !died && ridden ? beastOf(w, a, around.rebuild(w.animals)) : null, heirs: died && ridden ? heirsOf(w, id) : [], genes: a.genes, died },
   });
 }
 
@@ -146,7 +147,7 @@ function sendMemory(w: World, id: number) {
     type: 'detail',
     detail: {
       id, species: k.species, female: k.female, age, adult: age >= SPECIES[k.species].adultAge, energy: 0, water: 0, pregnant: false,
-      offspring: k.children.length, state: State.Rest, reserve: 0, food: null, zone: k.zone, mired: false, intent: null, target: null, haunts: [], mates: [], leads: false, can: null, love: null, beast: null, heirs: [], genes: k.genes ?? null, died: k.cause,
+      offspring: k.children.length, state: State.Rest, reserve: 0, food: null, zone: k.zone, mired: false, intent: null, target: null, haunts: [], shunned: [], mates: [], leads: false, can: null, love: null, beast: null, heirs: [], genes: k.genes ?? null, died: k.cause,
     },
   });
 }

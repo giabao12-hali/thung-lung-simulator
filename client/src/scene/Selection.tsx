@@ -16,8 +16,8 @@ const LOOK_DISTANCE = 44;
 const half = SIZE / 2;
 /** Vòng phụ: vòng đầu cho con mồi bị nhắm, các vòng sau cho đồng bọn trong bầy */
 const MAX_MARKS = 9;
-/** Những chỗ thú săn nhớ là đáng rình */
-const MAX_HAUNTS = 6;
+/** Thú săn: những chỗ đáng rình; thú ăn cỏ: những nơi đang tránh. Mỗi con chỉ có một trong hai. */
+const MAX_PLACES = 12;
 const point = new THREE.Vector3();
 const delta = new THREE.Vector3();
 
@@ -47,7 +47,7 @@ export function Selection() {
   const controls = useThree((s) => s.controls) as unknown as Controls | null;
   const ring = useRef<THREE.Mesh>(null);
   const marks = useRef<(THREE.Mesh | null)[]>([]);
-  const haunts = useRef<(THREE.Mesh | null)[]>([]);
+  const places = useRef<(THREE.Mesh | null)[]>([]);
 
   useEffect(() => {
     const el = gl.domElement;
@@ -101,7 +101,7 @@ export function Selection() {
     if (!mesh) return;
     mesh.visible = false;
     for (const m of marks.current) if (m) m.visible = false;
-    for (const m of haunts.current) if (m) m.visible = false;
+    for (const m of places.current) if (m) m.visible = false;
     shared.uFocus.value.w = 0;
     if (riding !== null) return;
     const { goTo } = sim.live;
@@ -118,12 +118,17 @@ export function Selection() {
     const { target, mates } = selected;
     const { world } = sim.getState();
     if (world) {
-      selected.haunts.slice(0, MAX_HAUNTS).forEach((h, k) => {
-        const mark = haunts.current[k];
+      const fears = selected.shunned.length > 0;
+      const list = fears ? selected.shunned : selected.haunts;
+      list.slice(0, MAX_PLACES).forEach((p, k) => {
+        const mark = places.current[k];
         if (!mark) return;
+        const paint = mark.material as THREE.MeshBasicMaterial;
         mark.visible = true;
-        mark.position.set(h.x, groundY(world, h.x, h.y) + 0.15, h.y);
-        (mark.material as THREE.MeshBasicMaterial).opacity = 0.35 + h.worth * 0.6;
+        mark.position.set(p.x, groundY(world, p.x, p.y) + 0.15, p.y);
+        mark.scale.setScalar(fears ? 1.6 : 1);
+        paint.color.set(fears ? '#ff4d3d' : '#ffd23f');
+        paint.opacity = 0.35 + p.worth * 0.6;
       });
     }
     for (let k = 0; k < drawn.count; k++) {
@@ -163,11 +168,11 @@ export function Selection() {
         <ringGeometry args={[0.95, 1.12, 40]} />
         <meshBasicMaterial color="#fff6d8" transparent opacity={0.9} depthTest={false} />
       </mesh>
-      {Array.from({ length: MAX_HAUNTS }, (_, k) => (
+      {Array.from({ length: MAX_PLACES }, (_, k) => (
         <mesh
-          key={`haunt-${k}`}
+          key={`place-${k}`}
           ref={(m) => {
-            haunts.current[k] = m;
+            places.current[k] = m;
           }}
           rotation-x={-Math.PI / 2}
           visible={false}

@@ -1,6 +1,6 @@
-import { FLOCK, FOOD, SIZE, TICKS_PER_DAY } from './config';
+import { DREAD, FLOCK, FOOD, SIZE, TICKS_PER_DAY } from './config';
 import { visionOf } from './genes';
-import { arrived, cellAt, distance, followField, isAdult, landBetween, openWay, setTarget, type Index } from './body';
+import { arrived, distance, followField, isAdult, landBetween, openWay, setTarget, type Index } from './body';
 import { dayOf, daylight, seasonOf } from './calendar';
 import { record } from './chronicle';
 import { fleeFire } from './fire';
@@ -93,7 +93,7 @@ function pastureLeft(w: World, x: number, y: number) {
 /** Bãi nhiều cỏ, không quá xa lán, và không phải nơi vừa có con bị bắt. */
 function choosePasture(w: World, f: Flock, home: { x: number; y: number }, keep: boolean) {
   const worth = (x: number, y: number) =>
-    pastureLeft(w, x, y) - walk(x, y) * 0.02 - Math.min(1.5, w.danger.deer[cellAt(x, y)]) * 0.15;
+    pastureLeft(w, x, y) - walk(x, y) * 0.02 - w.danger.deer[tileAt(x, y)] * DREAD.fear;
   // Ra vào chỉ có một cổng, nên bãi ở phía cổng gần hơn hẳn bãi ở sau lưng lán.
   const walk = (x: number, y: number) => {
     const off = Math.atan2(y - home.y, x - home.x) - YARD.gate;

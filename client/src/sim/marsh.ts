@@ -3,6 +3,7 @@ import { visionOf } from './genes';
 import { arrived, distance, followField, isAdult, landBetween, openWay, setTarget, warded, zoneOf, type Index } from './body';
 import { dayOf, hourFraction, seasonOf } from './calendar';
 import { record } from './chronicle';
+import { shun } from './dread';
 import { fleeFire } from './fire';
 import { findFood } from './grazers';
 import { Zone } from './habits';
@@ -323,6 +324,7 @@ export function decideBuffalo(w: World, a: Animal, index: Index, season: number,
   if (thirsty(w, a) && goDrink(w, a)) return;
   if (shelter(w, a) || fording(w, a)) return;
   const habit = habitOf(w, a, season);
+  if (light >= 0.2 && shun(w, a)) return;
   if (seekMate(w, a, index, season)) return;
   // Lạc khỏi đàn thì đi tìm đàn.
   if (herd.size < 3) {

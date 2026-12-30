@@ -29,6 +29,7 @@ const PLANS: Record<Intent, string> = {
   cutoff: 'Chạy đón đầu con mồi',
   follow: 'Đi theo con đầu đàn',
   scent: 'Lần theo mùi con mồi',
+  dread: 'Bỏ đi khỏi nơi đồng loại từng bị săn',
   ambush: 'Nằm rình bên lối mòn, chờ mồi đi ngang',
   toambush: 'Tới chỗ nằm rình bên lối mòn',
   stalk: 'Thấp người rình tới gần',
@@ -226,6 +227,7 @@ export function AnimalCard({ detail: d, biome, life, following }: { detail: Anim
           Nhắm một con {nameIn(d.target.species, biome).toLowerCase()} {d.target.reasons.map((r) => REASONS[r]).join(', ')}
         </p>
       )}
+      {!d.died && d.shunned.length > 0 && <p>Loài này đang tránh {d.shunned.length} nơi có con bị săn</p>}
       {d.haunts.length > 0 && <p>{haunting(d.haunts)}</p>}
       {!d.died && d.mates.length > 0 && (
         <p>

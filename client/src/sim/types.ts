@@ -33,7 +33,7 @@ export type Food = 'grass' | 'sapling' | 'fruit' | 'bark' | 'mice' | 'hay' | 'bo
 /** Con vật đang tính làm gì, chi tiết hơn State; giao diện dùng để kể lại */
 export type Intent =
   | 'encircle' | 'flank' | 'chase' | 'cutoff' | 'follow' | 'scent'
-  | 'ambush' | 'toambush'
+  | 'ambush' | 'toambush' | 'dread'
   | 'stalk' | 'pounce' | 'wait' | 'avoid'
   | 'sentinel' | 'herdflee' | 'guard' | 'mother'
   | 'freeze' | 'warn' | 'zigzag' | 'burrow'
@@ -58,6 +58,16 @@ export interface Haunt {
   worth: number;
   tries: number;
   kills: number;
+}
+
+/** Nơi có con bị săn */
+export interface Grave {
+  x: number;
+  y: number;
+  day: number;
+  species: Species;
+  /** Cỏ quanh đó cao bao nhiêu vào hôm ấy */
+  grass: number;
 }
 
 /** Lần nằm rình đang diễn ra */
@@ -401,8 +411,12 @@ export interface World {
   flock: Flock | null;
   marsh: Marsh | null;
   alpine: Alpine | null;
-  /** Ký ức về nơi đồng loại bị bắt, theo ô lớn của lưới hàng xóm; phai dần mỗi ngày */
+  /** Ký ức về nơi đồng loại bị săn, theo ô đất; phai dần mỗi ngày */
   danger: { rabbit: Float32Array; deer: Float32Array };
+  /** Những nơi có con bị săn mà đồng loại còn nhớ */
+  graves: Grave[];
+  /** Biên niên sử đã kể chuyện cỏ mọc lại ở nơi bị tránh */
+  mourned: boolean;
   nextId: number;
   chronicle: ChronicleEntry[];
   /** Gia phả, theo id */

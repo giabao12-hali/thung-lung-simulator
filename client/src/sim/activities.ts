@@ -3,7 +3,7 @@ import type { Biome } from './biomes';
 /** Danh sách hoạt động trong bảng Debug. File này chỉ có dữ liệu để giao diện dùng mà không kéo theo cả mô phỏng. */
 export type Activity =
   | 'packHunt' | 'foxHunt' | 'foxWait' | 'ambush'
-  | 'sentinel' | 'herdFlee' | 'guard' | 'freeze' | 'burrow'
+  | 'sentinel' | 'herdFlee' | 'guard' | 'freeze' | 'burrow' | 'dread'
   | 'rabbitBirth' | 'foxBirth' | 'deerBirth' | 'wolfBirth' | 'mate'
   | 'drink' | 'travel'
   | 'ford'
@@ -87,6 +87,7 @@ export const ACTIVITY_GROUPS: { title: string; only?: Biome; items: Entry[] }[] 
       { key: 'sentinel', label: 'Hươu đứng gác', forced: false },
       { key: 'guard', label: 'Hươu đực chắn con non', forced: false },
       { key: 'freeze', label: 'Thỏ nằm im', forced: false },
+      { key: 'dread', label: 'Tránh nơi có con bị săn', forced: false },
     ],
   },
   {

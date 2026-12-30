@@ -850,10 +850,32 @@ export const ALARM = {
   homeRun: 8,
   deerRadius: 9,
   ticks: 40,
-  /** Phần ký ức về nơi nguy hiểm còn lại sau mỗi ngày */
-  memory: 0.85,
+};
+
+/** Ký ức về nơi đồng loại bị săn */
+export const DREAD = {
+  /** Vùng bị tránh rộng mấy ô quanh chỗ con vật chết */
+  radius: 5,
+  /** Đồng loại ở gần chừng này thì coi như chứng kiến; có con chứng kiến thì nhớ rõ chừng nào, thêm mỗi con, và khi không con nào thấy */
+  witness: 9,
+  seen: 0.6,
+  each: 0.08,
+  blood: 0.4,
+  most: 1.5,
+  /** Phần ký ức còn lại sau mỗi ngày; dưới mức `gone` thì coi như đã quên */
+  memory: 0.92,
+  gone: 0.12,
+  graves: 60,
   /** Nỗi sợ làm chỗ ăn kém hấp dẫn đi bao nhiêu */
-  fear: 0.2,
+  fear: 0.4,
+  /** Từ mức nào thì bỏ đi, và càng đói thì ngưỡng này càng cao */
+  calm: 0.45,
+  hungry: 0.9,
+  leave: 7,
+  /** Chất dinh dưỡng con vật chết để lại cho đất */
+  bones: 0.15,
+  /** Sau mấy ngày mà cỏ cao hơn hôm ấy và hơn cả xung quanh chừng này thì ghi vào biên niên sử */
+  regrown: { days: 4, by: 0.15 },
 };
 
 /** Cơ hội vồ trúng, tùy con mồi */

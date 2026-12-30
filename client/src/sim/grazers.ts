@@ -1,8 +1,9 @@
-import { ALARM, AMBUSH, FOOD, RIDE, SIZE, STALK } from './config';
+import { ALARM, AMBUSH, DREAD, FOOD, RIDE, SIZE, STALK } from './config';
 import { visionOf } from './genes';
 import { preySight } from './water';
-import { cellAt, arrived, distance, followField, isAdult, landBetween, openWay, setTarget, type Index } from './body';
+import { arrived, distance, followField, isAdult, landBetween, openWay, setTarget, type Index } from './body';
 import { bestFood, fording, habitOf, seekMate, shelter, thirsty, travel, wander } from './needs';
+import { dreadAt, shun } from './dread';
 import { fleeFire } from './fire';
 import { goDrink, keepWarm, leaveIce } from './ice';
 import { tileAt } from './terrain';
@@ -169,7 +170,6 @@ function wanderWithHerd(w: World, a: Animal, index: Index, herd: Herd) {
 export function findFood(w: World, a: Animal, season: number) {
   const vision = visionOf(a);
   const habit = habitOf(w, a, season);
-  const danger = w.danger[a.species === 'rabbit' ? 'rabbit' : 'deer'];
   let best = -1;
   let spot: { x: number; y: number } | null = null;
   for (let k = 0; k < 12; k++) {
@@ -182,7 +182,7 @@ export function findFood(w: World, a: Animal, season: number) {
     const { value } = bestFood(w, a, t, habit);
     if (!value) continue;
     const home = habit.zones.includes(w.terrain.zone[t]) ? 0.15 : 0;
-    const fear = Math.min(1.5, danger[cellAt(x, y)]) * ALARM.fear * Math.min(1, a.energy * 1.5);
+    const fear = dreadAt(w, a, x, y) * DREAD.fear * Math.min(1, a.energy * 1.5);
     // Thỏ không muốn đi ăn quá xa hang.
     const stray = a.species === 'rabbit' ? Math.min(12, w.burrowDist[t]) * 0.012 : 0;
     // Dê đi ăn không muốn rời vách quá xa.
@@ -208,6 +208,7 @@ export function decideGrazer(w: World, a: Animal, index: Index, season: number, 
   if (shelter(w, a) || fording(w, a)) return;
   const habit = habitOf(w, a, season);
   if (herd && heed(w, a)) return;
+  if (light >= 0.2 && shun(w, a)) return;
   // Hươu di cư theo mùa: còn sức thì đi tới vùng mới rồi mới ăn.
   if (herd && light > 0.2 && a.energy > 0.55) {
     if (seekMate(w, a, index, season) || travel(w, a, habit)) return;

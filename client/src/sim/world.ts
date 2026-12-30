@@ -1,5 +1,4 @@
 import {
-  ALARM,
   MIGRATION_CHANCE,
   DAYS_PER_YEAR,
   SPECIES,
@@ -9,7 +8,6 @@ import {
   TILES,
 } from './config';
 import { ALL_BIOMES, BIOMES, type Biome, residents } from './biomes';
-import { CELLS } from './body';
 import { refreshBurrows, spawn, updateAnimals } from './animals';
 import { dayOf, nameIn } from './calendar';
 import { record } from './chronicle';
@@ -24,6 +22,7 @@ import { treeSpots } from './obstacles';
 import { Rng } from './rng';
 import { createTerrain } from './terrain';
 import { ALL_SPECIES, type DeathCause, type Sample, type Species, type World } from './types';
+import { forget } from './dread';
 import { fadeTrails, tellTrails, TRAIL_CELLS } from './trail';
 import { updateVegetation } from './vegetation';
 import { updateFire } from './fire';
@@ -88,7 +87,9 @@ export function emptyWorld(seed: number, biome: Biome = 'forest'): World {
     flock: null,
     marsh: null,
     alpine: null,
-    danger: { rabbit: new Float32Array(CELLS * CELLS), deer: new Float32Array(CELLS * CELLS) },
+    danger: { rabbit: new Float32Array(TILES), deer: new Float32Array(TILES) },
+    graves: [],
+    mourned: false,
     nextId: 1,
     chronicle: [],
     kin: new Map(),
@@ -204,6 +205,8 @@ export function upgrade(w: World): World {
   w.terrain.treeSpot ??= treeSpots(w.seed);
   w.books ??= openBooks(w);
   w.weather = { ...clearSky(), ...w.weather };
+  // Bản lưu cũ nhớ nơi nguy hiểm theo ô lớn: bỏ đi, vì vài ngày là thú nhớ lại những nơi mới.
+  if (w.danger.rabbit.length !== TILES) w.danger = { rabbit: new Float32Array(TILES), deer: new Float32Array(TILES) };
   for (const a of w.animals) {
     a.veer ??= 0;
     a.genes ??= founder(w, a.id);
@@ -312,7 +315,7 @@ export const CAUSES: Record<DeathCause, string> = {
 };
 
 function endOfDay(w: World) {
-  for (const map of [w.danger.rabbit, w.danger.deer]) for (let i = 0; i < map.length; i++) map[i] *= ALARM.memory;
+  forget(w);
   const s = sample(w);
   w.history.push(s);
   if (w.history.length > MAX_HISTORY) w.history.shift();

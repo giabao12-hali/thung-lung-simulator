@@ -261,4 +261,7 @@ Xong khi: mỗi chuyện trong báo cáo đều dẫn về một cột mốc có
   - [x] Cáo và bầy sói nằm im bên đường, mồi tới gần mới lao ra
   - [x] Mỗi con nhớ chỗ rình tốt, bỏ chỗ vắng; con non học từ mẹ
   - [x] Chỗ rình hiện trên bản đồ và thẻ con vật; xem được trong Debug
-- [ ] **8.3** Ký ức về cái chết: con mồi tránh nơi đồng loại từng bị săn, cỏ ở đó mọc cao trở lại
+- [x] **8.3** Ký ức về cái chết: con mồi tránh nơi đồng loại từng bị săn, cỏ ở đó mọc cao trở lại
+  - [x] Càng nhiều con chứng kiến thì nhớ càng rõ, rồi phai dần; đói lả thì đành liều
+  - [x] Chỗ ăn, đường đi và bãi thả cừu đều né nơi đó
+  - [x] Nơi bị tránh hiện trên bản đồ, thẻ con vật và Debug; biên niên sử ghi lần đầu cỏ mọc lại

@@ -19,6 +19,7 @@ const DOING: Record<Activity, (w: World, a: Animal) => boolean> = {
   packHunt: (w, a) => a.species === 'wolf' && w.hunts.some((h) => h.leader === a.id),
   foxHunt: (_, a) => a.species === 'fox' && !lurking(a) && (a.state === State.Stalk || a.state === State.Hunt),
   foxWait: (_, a) => a.intent === 'wait',
+  dread: (_, a) => a.intent === 'dread',
   ambush: (_, a) => lurking(a),
   sentinel: (_, a) => a.intent === 'sentinel',
   herdFlee: (_, a) => a.intent === 'herdflee',

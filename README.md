@@ -81,6 +81,7 @@ client/src/
     terrain.ts      Tạo địa hình, hồ, đường đi tới nước
     vegetation.ts   Cỏ, cây, độ ẩm, dinh dưỡng
     ambush.ts       Cáo và sói nằm rình bên lối mòn, nhớ chỗ nào hay có mồi
+    dread.ts        Ký ức về nơi đồng loại bị săn: thú tránh, cỏ mọc lại
     trail.ts        Lối mòn: chân thú giẫm cỏ, đường cũ dẫn con khác đi theo
     weather.ts      Các đợt thời tiết theo mùa, sét
     lineage.ts      Gia phả, tiểu sử, tin về con được yêu thích (chỉ ghi chép)
@@ -138,7 +139,7 @@ Vì sao thú ăn cỏ và thú ăn thịt cùng tồn tại được:
 | **Hươu** | Thú săn đang rượt, đang rình hay đang nghỉ; đàn đông hay ít | Thay phiên đứng gác; một con thấy là cả đàn chạy; hươu đực chắn cho con non nếu chỉ có 1–2 con sói |
 | **Thỏ** | Thú săn còn xa hay gần, hang cách bao xa | Xa thì nằm im; gần thì báo động rồi về hang; quá xa hang thì chạy zíc zắc |
 
-Chỉnh ở `config.ts`: `STALK` (rình, vây), `ALARM` (canh gác, trí nhớ về nơi nguy hiểm), `STRIKE` (cơ hội vồ trúng).
+Chỉnh ở `config.ts`: `STALK` (rình, vây), `ALARM` (canh gác, báo động), `STRIKE` (cơ hội vồ trúng).
 
 ## Di truyền
 
@@ -228,6 +229,16 @@ Cáo và bầy sói đang đói mà không có con mồi nào dễ bắt thì t�
 - **Xem:** bấm vào con cáo hay con sói, những chỗ nó nhớ hiện thành ô vuông vàng trên mặt đất, chỗ càng tốt càng rõ. Bảng Debug có dòng **Rình bên lối mòn**.
 
 Phần này ở `src/sim/ambush.ts`, các con số nằm ở `AMBUSH` trong `config.ts`.
+
+### Ký ức về cái chết
+
+Nơi có con bị săn thì đồng loại tránh, trong vòng năm ô quanh đó. Có con chứng kiến thì cả loài nhớ rõ hơn, không con nào thấy thì chỉ còn mùi máu. Ký ức phai dần, khoảng tám ngày thì còn một nửa. Thỏ nhớ riêng; hươu, cừu, trâu và dê nhớ chung.
+
+- **Tránh thế nào:** đang đứng ở đó thì bỏ đi, tìm chỗ ăn và chọn đường cũng né. Càng đói thì càng liều, đói lả thì vẫn vào ăn.
+- **Cỏ mọc lại:** vắng thỏ nên cỏ cao dần lên, xương thịt còn lại cũng bón cho đất. Với hươu, dê và trâu thì cỏ gần như không đổi, vì chúng vốn thưa, còn thỏ mới là con gặm nhiều.
+- **Xem:** bấm vào một con thú ăn cỏ, những nơi loài đó đang tránh hiện thành ô vuông đỏ, nơi càng đáng sợ càng rõ. Bảng Debug có dòng **Tránh nơi có con bị săn**.
+
+Phần này ở `src/sim/dread.ts`, các con số nằm ở `DREAD` trong `config.ts`.
 
 Lối mòn ở `src/sim/trail.ts`, trên lưới mịn gấp đôi ô đất. Các con số nằm ở `TRAIL` trong `config.ts`.
 

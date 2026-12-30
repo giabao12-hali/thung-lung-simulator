@@ -75,19 +75,20 @@ function lengthsOf(next: Int32Array): Int32Array {
 
 /**
  * Giữa các bước đều đưa tới đích nhanh như nhau, chọn bước nằm trên lối mòn, nhìn trước hai bước.
- * Quãng đường không dài thêm, nên thú không phải trả giá gì khi đi theo đường cũ.
+ * Nơi đồng loại từng bị săn (`dread`) thì né. Quãng đường không dài thêm, nên thú không phải trả giá gì khi đi theo đường cũ.
  */
-export function wornStep(w: World, next: Int32Array, here: number): number {
+export function wornStep(w: World, next: Int32Array, here: number, dread: Float32Array | null = null): number {
   const dist = lengthsOf(next);
   const d = dist[here];
   if (d < 2) return next[here];
   const { water } = w.terrain;
+  const appeal = (i: number) => wornTile(w, i) - (dread ? dread[i] : 0);
   const worth = (i: number) => {
-    let ahead = 0;
+    let ahead = -Infinity;
     forSteps(water, i, (j) => {
-      if (dist[j] === d - 2) ahead = Math.max(ahead, wornTile(w, j));
+      if (dist[j] === d - 2) ahead = Math.max(ahead, appeal(j));
     });
-    return wornTile(w, i) + ahead * 0.7;
+    return appeal(i) + (ahead === -Infinity ? 0 : ahead) * 0.7;
   };
   let best = next[here];
   let most = worth(best) + TRAIL.notice;

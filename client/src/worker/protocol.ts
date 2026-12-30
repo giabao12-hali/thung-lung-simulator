@@ -87,6 +87,8 @@ export interface AnimalDetail {
   target: { id: number; species: Species; reasons: Reason[] } | null;
   /** Thú săn: những chỗ bên lối mòn nó nhớ là đáng rình, chỗ tốt nhất đứng trước */
   haunts: Haunt[];
+  /** Thú ăn cỏ: những nơi có con bị săn mà loài này đang tránh, nơi đáng sợ nhất đứng trước */
+  shunned: { x: number; y: number; worth: number }[];
   /** Các thành viên khác trong bầy sói */
   mates: number[];
   /** Sói đang dẫn bầy */

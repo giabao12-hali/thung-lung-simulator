@@ -20,6 +20,7 @@ import { Rider } from './Rider';
 import { RiverWater } from './RiverWater';
 import { Selection } from './Selection';
 import { Shadows } from './Shadows';
+import { Lantern } from './Lantern';
 import { Shepherd } from './Shepherd';
 import { Terrain } from './Terrain';
 import { Weather } from './Weather';
@@ -93,6 +94,7 @@ export function Valley({ world, overview, riding, species }: { world: WorldInfo;
             {world.biome === 'snow' && <Carrion world={world} />}
             {world.fold !== null && <Fold world={world} fold={world.fold} />}
             {world.house && <Shepherd key={world.seed} world={world} house={world.house} />}
+            {world.house && world.fold !== null && <Lantern world={world} fold={world.fold} />}
             <Selection />
             <Zones world={world} />
             <Weather world={world} />

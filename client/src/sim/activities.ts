@@ -9,7 +9,7 @@ export type Activity =
   | 'ford'
   | 'openWater' | 'breakIce' | 'eatSnow' | 'onIce' | 'warm'
   | 'sheepHunt' | 'bunch' | 'bark' | 'herd' | 'lure' | 'atFold' | 'sheepBirth' | 'dogBirth'
-  | 'shepherdOut' | 'shepherdMow' | 'shepherdCount'
+  | 'shepherdOut' | 'shepherdMow' | 'shepherdCount' | 'shepherdChase' | 'shepherdGuard' | 'shy'
   | 'buffaloHunt' | 'charge' | 'ring' | 'wallow' | 'heronFish' | 'heronFly' | 'dive' | 'croak' | 'hibernate' | 'mired'
   | 'frogBirth' | 'heronBirth' | 'buffaloBirth'
   | 'goatHunt' | 'climb' | 'perch' | 'duel' | 'snowhole' | 'plunge' | 'scavenge' | 'tail' | 'goatBirth'
@@ -36,6 +36,9 @@ export const ACTIVITY_GROUPS: { title: string; only?: Biome; items: Entry[] }[] 
       { key: 'shepherdOut', label: 'Người dắt, trông cừu', forced: false },
       { key: 'shepherdMow', label: 'Người cắt, gánh cỏ', forced: false },
       { key: 'shepherdCount', label: 'Người đếm cừu ở cổng', forced: false },
+      { key: 'shepherdChase', label: 'Người xua sói', forced: false },
+      { key: 'shepherdGuard', label: 'Người thắp đèn, thức canh', forced: false },
+      { key: 'shy', label: 'Thú tránh người, tránh đèn', forced: false },
       { key: 'sheepBirth', label: 'Cừu sắp sinh con', forced: true },
       { key: 'dogBirth', label: 'Chó sắp sinh con', forced: true },
     ],

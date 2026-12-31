@@ -1,4 +1,4 @@
-import { DAYS_PER_YEAR, FOOD, GENES, isRideable } from '../sim/config';
+import { DAYS_PER_YEAR, FOOD, GENES, WARY, isRideable } from '../sim/config';
 import { inDays, nameIn } from '../sim/calendar';
 import { BIOMES, type Biome } from '../sim/biomes';
 import { ALL_GENES, type Genes } from '../sim/genes';
@@ -71,6 +71,7 @@ const PLANS: Record<Intent, string> = {
   bark: 'Giáp mặt, sủa đuổi sói',
   lure: 'Lộ mình để nhử chó đi chỗ khác',
   repelled: 'Vừa bị đuổi, chưa dám quay lại',
+  shy: 'Tránh người',
   dive: 'Lặn trốn xuống nước',
   croak: 'Ngồi kêu gọi bạn',
   hibernate: 'Vùi mình trong bùn ngủ đông',
@@ -211,6 +212,9 @@ function haunting(haunts: Haunt[]) {
   return `Nhớ ${haunts.length} chỗ rình bên lối mòn${kills ? `, đã bắt được mồi ở đó ${kills} lần` : ''}`;
 }
 
+/** Thái độ của con vật với người chăn cừu */
+const trusting = (t: number) => (t >= WARY.tame ? 'Đã quen người, để người tới gần' : t <= WARY.afraid ? 'Từng bị xua đuổi, rất sợ người' : t > 0.15 ? 'Đang quen dần với người' : 'Dè chừng người');
+
 export function AnimalCard({ detail: d, biome, life, following }: { detail: AnimalDetail; biome: Biome; life: Life | null; following: boolean }) {
   const sex = d.adult ? (d.female ? 'cái' : 'đực') : 'non';
   return (
@@ -227,6 +231,7 @@ export function AnimalCard({ detail: d, biome, life, following }: { detail: Anim
           Nhắm một con {nameIn(d.target.species, biome).toLowerCase()} {d.target.reasons.map((r) => REASONS[r]).join(', ')}
         </p>
       )}
+      {!d.died && d.trust !== null && <p>{trusting(d.trust)}</p>}
       {!d.died && d.shunned.length > 0 && <p>Loài này đang tránh {d.shunned.length} nơi có con bị săn</p>}
       {d.haunts.length > 0 && <p>{haunting(d.haunts)}</p>}
       {!d.died && d.mates.length > 0 && (

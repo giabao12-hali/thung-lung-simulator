@@ -111,5 +111,16 @@ export const heapGeometry = mergeGeometries([
 ]);
 export const lampGeometry = mergeGeometries([-1, 1].map((s) => box(0.03, 0.1, 0.12).translate(0.985, 0.62, s * 0.3)));
 
+/** Cọc đèn canh ở cổng lán, gốc ở chân cọc */
+export const lanternGeometry = mergeGeometries([
+  piece(rod(0.05, 0.065, 1.9), '#6f5539', [0, 0.95, 0]),
+  piece(box(0.42, 0.05, 0.05), '#6f5539', [0.17, 1.84, 0]),
+  piece(rod(0.012, 0.012, 0.12, 4), '#3b3f42', [0.34, 1.77, 0]),
+  piece(new THREE.ConeGeometry(0.12, 0.09, 6), '#3b3f42', [0.34, 1.7, 0]),
+  piece(rod(0.09, 0.09, 0.03), '#3b3f42', [0.34, 1.42, 0]),
+]);
+/** Phần kính sáng lên khi thắp */
+export const FLAME = { x: 0.34, y: 1.54 };
+
 /** Miệng ống khói, tính từ tâm nhà khi cửa quay về +X */
 export const CHIMNEY = { x: -0.52, y: 2.25, z: 0.28 };

@@ -10,7 +10,8 @@ import { goDrink, leaveIce } from './ice';
 import { drove } from './lineage';
 import { HAY, TROUGH, YARD, besideYardThing, inYard, restingSpot } from './obstacles';
 import { bestFood, habitOf, seekMate, thirsty, wander } from './needs';
-import { gateOpen, shepherdYear } from './shepherd';
+import { badMemory, gateOpen, shepherdYear } from './shepherd';
+import { lit } from './wary';
 import { flowField, tileAt } from './terrain';
 import { hunterSight } from './water';
 import { State, type Animal, type Flock, type World } from './types';
@@ -79,9 +80,11 @@ export function updateFlock(w: World) {
   // Quanh lán luôn quang đãng.
   clearYard(w, f.fold);
   shepherdYear(w, day);
-  if (day % 24 === 0 && f.repelled + f.lost > 0) {
-    record(w, 'life', `Đàn cừu năm qua: chó đuổi được sói ${f.repelled} lần, mất ${f.lost} con vào tay sói.`);
+  const s = w.shepherd;
+  if (day % 24 === 0 && f.repelled + f.lost + (s?.driven ?? 0) > 0) {
+    record(w, 'life', `Đàn cừu năm qua: chó đuổi được sói ${f.repelled} lần, ${s?.driven ? `${s.name} xua ${s.driven} lần, ` : ''}mất ${f.lost} con vào tay sói.`);
     f.repelled = f.lost = 0;
+    if (s) s.driven = 0;
   }
 }
 
@@ -94,7 +97,7 @@ function pastureLeft(w: World, x: number, y: number) {
 /** Bãi nhiều cỏ, không quá xa lán, và không phải nơi vừa có con bị bắt. */
 function choosePasture(w: World, f: Flock, home: { x: number; y: number }, keep: boolean) {
   const worth = (x: number, y: number) =>
-    pastureLeft(w, x, y) - walk(x, y) * 0.02 - w.danger.deer[tileAt(x, y)] * DREAD.fear;
+    pastureLeft(w, x, y) - walk(x, y) * 0.02 - w.danger.deer[tileAt(x, y)] * DREAD.fear - badMemory(w, x, y);
   // Ra vào chỉ có một cổng, nên bãi ở phía cổng gần hơn hẳn bãi ở sau lưng lán.
   const walk = (x: number, y: number) => {
     const off = Math.atan2(y - home.y, x - home.x) - YARD.gate;
@@ -225,7 +228,8 @@ function threat(w: World, a: Animal, index: Index, f: Flock, light: number): Ani
   let score = Infinity;
   index.near('wolf', a.x, a.y, visionOf(a), (wolf, d2) => {
     // Sói đã lao vào đàn thì ồn ào, ai cũng biết.
-    if (wolf.state !== State.Hunt && Math.sqrt(d2) > visionOf(a) * keen) return;
+    // Đèn canh soi rõ con sói thì đêm cũng như ngày.
+    if (wolf.state !== State.Hunt && Math.sqrt(d2) > visionOf(a) * (lit(w, wolf) ? keen / Math.min(1, light < 0.3 ? FLOCK.nightSight : 1) : keen)) return;
     if (wolf.state === State.Rest || repelled(w, wolf)) return;
     const toFlock = distance(wolf, f);
     // Không để bị dụ đi quá xa đàn.
@@ -256,9 +260,21 @@ function confront(w: World, a: Animal, wolf: Animal, index: Index, f: Flock) {
   // Đang rình mà đầu đàn bị phát hiện thì cả bầy rút; đã lao vào rồi thì chó phải chặn từng con.
   const all = hunt?.phase === 'encircle' && hunt.leader === wolf.id;
   if (all) w.hunts = w.hunts.filter((h) => h !== hunt);
-  let count = 0;
+  const count = scatter(w, f, wolf, all ? 16 : 2.5, FLOCK.scaredFor).length;
+  f.repelled++;
+  drove(w, a);
+  const day = dayOf(w.tick);
+  if (day - f.told > 8) {
+    f.told = day;
+    record(w, 'life', count > 1 ? `Chó chăn cừu đuổi bầy ${count} sói khỏi đàn cừu.` : 'Chó chăn cừu đuổi một con sói rình đàn cừu.', a.id);
+  }
+}
+
+/** Con sói này và đồng bọn quanh nó trong khoảng `r` bỏ chạy, một lúc lâu mới dám quay lại. */
+export function scatter(w: World, f: Flock, wolf: Animal, r: number, scaredFor: number): Animal[] {
+  const gone: Animal[] = [];
   for (const b of w.animals) {
-    if (b.species !== 'wolf' || (b !== wolf && (b.leader !== wolf.leader || distance(b, wolf) > (all ? 16 : 2.5)))) continue;
+    if (b.species !== 'wolf' || (b !== wolf && (b.leader !== wolf.leader || distance(b, wolf) > r))) continue;
     // Sói đang ở trong sân thì phải thoát ra cổng trước.
     const home = centreOf(f.fold);
     const inside = inYard(w, b);
@@ -267,16 +283,10 @@ function confront(w: World, a: Animal, wolf: Animal, index: Index, f: Flock) {
     const to = openWay(w, from, away + w.rng.range(-0.3, 0.3), 12);
     setTarget(b, State.Flee, to.x, to.y, 'repelled');
     b.chase = 0;
-    b.alarmUntil = w.tick + FLOCK.scaredFor;
-    count++;
+    b.alarmUntil = w.tick + scaredFor;
+    gone.push(b);
   }
-  f.repelled++;
-  drove(w, a);
-  const day = dayOf(w.tick);
-  if (day - f.told > 8) {
-    f.told = day;
-    record(w, 'life', count > 1 ? `Chó chăn cừu đuổi bầy ${count} sói khỏi đàn cừu.` : 'Chó chăn cừu đuổi một con sói rình đàn cừu.', a.id);
-  }
+  return gone;
 }
 
 export function decideDog(w: World, a: Animal, index: Index, season: number, light: number) {

@@ -1,12 +1,14 @@
 import { arrived, distance, followField, landBetween, move, setTarget } from './body';
 import { dayOf, daylight, hourFraction, nightsOf, seasonOf } from './calendar';
 import { record } from './chronicle';
-import { DAYS_PER_YEAR, SHEPHERD, SIZE, SUN_DAYS, TICKS_PER_DAY } from './config';
+import { DAYS_PER_YEAR, FLOCK, HUNT, SHEPHERD, SIZE, SUN_DAYS, TICKS_PER_DAY, WARY } from './config';
 import { fleeFire } from './fire';
 import { Zone } from './habits';
+import { repelled, scatter } from './flock';
 import { HAY, HOUSE, VAN, YARD, besideYardThing, bumps, inYard } from './obstacles';
 import { tileAt } from './terrain';
-import { State, type Animal, type Flock, type Shepherd, type World } from './types';
+import { State, type Animal, type Flock, type Kin, type Shepherd, type World } from './types';
+import { fadeTrust, getUsed, lit, shift } from './wary';
 
 /**
  * Người chăn cừu của thảo nguyên: sáng mở cổng dắt cừu ra đồng, chiều cắt cỏ gánh về lán, tối đếm cừu rồi về nhà.
@@ -47,10 +49,13 @@ export function buildHouse(w: World, f: Flock): Shepherd['house'] {
   return { ...best, dir: Math.atan2(gate.y - best.y, gate.x - best.x) };
 }
 
+/** Phần về sói và nỗi lo, lúc mới dọn tới */
+export const calmLife = () => ({ foe: 0, rested: 0, lamp: false, worry: 0, driven: 0, missing: [] as Shepherd['missing'], losses: [] as Shepherd['losses'], lost: 0, told: -99, befriended: false });
+
 /** `body` là thân để đi lại, dùng chung cách bước và tránh vật cản với con vật, nhưng không nằm trong danh sách con vật. */
 export function settleIn(w: World, f: Flock, body: Animal): Shepherd {
   const house = buildHouse(w, f);
-  const s: Shepherd = { name: NAMES[w.seed % NAMES.length], house, body, task: 'sleep', inside: true, opened: false, load: 0, patch: null, van: { x: 0, y: 0, dir: house.dir }, driving: false, stuck: 0, since: w.tick, led: -1, mown: -1, tended: -1, loads: 0 };
+  const s: Shepherd = { name: NAMES[w.seed % NAMES.length], house, body, task: 'sleep', inside: true, opened: false, load: 0, patch: null, van: { x: 0, y: 0, dir: house.dir }, driving: false, stuck: 0, since: w.tick, led: -1, mown: -1, tended: -1, loads: 0, ...calmLife() };
   Object.assign(body, doorOf(s), { heading: house.dir });
   Object.assign(s.van, garageOf(s));
   setTarget(body, State.Rest, body.x, body.y);
@@ -78,13 +83,21 @@ export function updateShepherd(w: World) {
   const { shepherd: s, flock: f } = w;
   if (!s || !f) return;
   const b = s.body;
-  if (w.tick % TICKS_PER_DAY === 0) tidy(w, s);
-  if (w.tick % SHEPHERD.every === 0) decide(w, s, f);
+  if (w.tick % TICKS_PER_DAY === 0) {
+    tidy(w, s);
+    fadeTrust(w);
+    s.worry = s.worry < 0.02 ? 0 : s.worry * SHEPHERD.calms;
+    befriend(w, s);
+  }
+  if (w.tick % SHEPHERD.every === 0) {
+    decide(w, s, f);
+    getUsed(w, SHEPHERD.every);
+  }
   if (s.inside) return;
   if (s.task === 'mow' && s.patch && distance(b, s.patch) < SHEPHERD.swath + 1) mow(w, s);
   if (s.driving) return drive(w, s);
   if (arrived(b)) return face(w, s, f);
-  const pace = s.task === 'fire' ? SHEPHERD.pace.run : s.task === 'mow' && s.load > 0 ? SHEPHERD.pace.mow : s.task === 'lead' ? SHEPHERD.pace.lead : s.load > 0 ? SHEPHERD.pace.laden : SHEPHERD.pace.walk;
+  const pace = s.task === 'fire' || s.task === 'chase' ? SHEPHERD.pace.run : s.task === 'mow' && s.load > 0 ? SHEPHERD.pace.mow : s.task === 'lead' ? SHEPHERD.pace.lead : s.load > 0 ? SHEPHERD.pace.laden : SHEPHERD.pace.walk;
   move(w, b, pace);
 }
 
@@ -92,7 +105,7 @@ export function updateShepherd(w: World) {
 function drive(w: World, s: Shepherd) {
   const b = s.body;
   const from = { x: b.x, y: b.y };
-  let pace = s.task === 'lead' ? SHEPHERD.pace.herd : s.task === 'fire' ? SHEPHERD.pace.drive * 1.2 : SHEPHERD.pace.drive;
+  let pace = s.task === 'lead' ? SHEPHERD.pace.herd : s.task === 'fire' || s.task === 'chase' ? SHEPHERD.pace.drive * 1.2 : SHEPHERD.pace.drive;
   for (const a of w.animals) {
     const dx = a.x - b.x;
     const dy = a.y - b.y;
@@ -144,7 +157,8 @@ function parkingFor(w: World, s: Shepherd, f: Flock, to: Spot) {
 /** Đứng yên thì quay mặt về phía đàn cừu. */
 function face(w: World, s: Shepherd, f: Flock) {
   const b = s.body;
-  const to = s.task === 'tend' ? { x: foldOf(f).x + HAY.x, y: foldOf(f).y + HAY.y } : s.task === 'count' ? foldOf(f) : f;
+  const outward = (s.task === 'guard' || s.task === 'light') && { x: b.x * 2 - foldOf(f).x, y: b.y * 2 - foldOf(f).y };
+  const to = outward ? outward : s.task === 'tend' ? { x: foldOf(f).x + HAY.x, y: foldOf(f).y + HAY.y } : s.task === 'count' ? foldOf(f) : f;
   const off = Math.atan2(to.y - b.y, to.x - b.x) - b.heading;
   b.heading += Math.max(-0.15, Math.min(0.15, Math.atan2(Math.sin(off), Math.cos(off))));
   // Cừu chen tới sát thì nhường một bước.
@@ -163,7 +177,7 @@ function go(w: World, s: Shepherd, f: Flock, task: Shepherd['task'], to: Spot) {
   if (s.driving) {
     if (distance(b, park.spot) >= park.stop) return steer(w, b, f, park.spot);
     getOut(w, s, to);
-  } else if (distance(b, to) > SHEPHERD.worthDriving && distance(b, s.van) < distance(b, to) && distance(s.van, park.spot) > park.stop + 2) {
+  } else if (distance(b, to) > SHEPHERD.worthDriving * (task === 'chase' ? 2.5 : 1) && distance(b, s.van) < distance(b, to) && distance(s.van, park.spot) > park.stop + 2) {
     // Đường xa thì ra xe đã; xe đang đỗ sẵn gần nơi cần tới thì đi bộ nốt.
     if (distance(b, s.van) > VAN.r + 0.6) return steer(w, b, f, s.van);
     s.driving = true;
@@ -190,8 +204,34 @@ function decide(w: World, s: Shepherd, f: Flock) {
   const wet = w.weather.rain >= (s.task === 'shelter' ? 0.4 : 0.6);
   const up = hour > (season === 3 ? SHEPHERD.wakeWinter : SHEPHERD.wake) && hour < SHEPHERD.dusk;
 
+  const night = hour >= SHEPHERD.dusk || hour < SHEPHERD.wake;
+  // Tối nào trời không mưa to cũng thắp đèn ở cổng lán; vừa mất cừu thì thức canh luôn.
+  // Hôm đàn ở lán cả ngày thì đi sớm, để kịp về nhà ngủ.
+  const lampDue = !wet && !s.lamp && hour >= (f.out ? SHEPHERD.dusk : SHEPHERD.lampFrom) && hour < SHEPHERD.lampBy;
+  const vigil = !wet && night && s.worry > SHEPHERD.anxious;
+  // Mưa to thì đèn tắt; sáng ra thì tắt đèn.
+  if (s.lamp && (w.weather.rain >= 0.75 || hour < SHEPHERD.lampFrom && daylight(now) > 0.5)) s.lamp = false;
+
+  if (!wet || !s.inside) {
+    const foe = menace(w, s, f, daylight(now));
+    if (foe) {
+      if (s.inside) Object.assign(b, doorOf(s), { heading: s.house.dir });
+      s.inside = false;
+      return confront(w, s, f, foe);
+    }
+  }
+  if (s.task === 'chase' && s.patch) {
+    // Đuổi xong thì cắt nốt đám cỏ dở.
+    return go(w, s, f, 'mow', s.patch);
+  }
+
   if (s.inside) {
     s.task = up || hour > SHEPHERD.dusk && hour < 0.9 ? 'indoors' : 'sleep';
+    if (lampDue || vigil) {
+      s.inside = false;
+      Object.assign(b, doorOf(s), { heading: s.house.dir });
+      return;
+    }
     // Trong nhà cả ngày rồi thì thôi, trừ khi cừu đang ở ngoài đồng.
     if (!up || wet || (s.tended === today && !f.out)) return;
     s.inside = false;
@@ -216,11 +256,24 @@ function decide(w: World, s: Shepherd, f: Flock) {
     s.opened = false;
     s.patch = null;
     const gate = byAngle(home, YARD.gate - 0.42, SHEPHERD.gate);
+    if (at(s, gate, 2) && !wet && night) {
+      if (lampDue) s.lamp = true;
+      reckon(w, s);
+    }
     if (!wet && hour > 0.5 && hour < SHEPHERD.bed && w.animals.some((a) => a.species === 'sheep' && !inYard(w, a))) return go(w, s, f, 'count', gate);
+    if (lampDue && !s.lamp) return go(w, s, f, 'light', gate);
+    if (vigil) return go(w, s, f, 'guard', gate);
     if (!at(s, doorOf(s))) return go(w, s, f, wet ? 'shelter' : 'home', doorOf(s));
     s.inside = true;
     s.task = 'indoors';
     return;
+  }
+
+  if (lampDue && !f.out) {
+    const gate = byAngle(home, YARD.gate - 0.42, SHEPHERD.gate);
+    if (!at(s, gate, 2)) return go(w, s, f, 'light', gate);
+    s.lamp = true;
+    reckon(w, s);
   }
 
   if (!s.opened) {
@@ -237,7 +290,10 @@ function decide(w: World, s: Shepherd, f: Flock) {
     if (s.tended !== today) {
       if (!at(s, hay)) return go(w, s, f, 'tend', hay);
       if (s.task !== 'tend') return go(w, s, f, 'tend', b);
-      if (w.tick - s.since > SHEPHERD.tending) s.tended = today;
+      if (w.tick - s.since > SHEPHERD.tending) {
+        s.tended = today;
+        reckon(w, s);
+      }
       return;
     }
     if (!at(s, doorOf(s))) return go(w, s, f, 'home', doorOf(s));
@@ -265,6 +321,107 @@ function decide(w: World, s: Shepherd, f: Flock) {
   const post = { x: f.x + ((home.x - f.x) / far) * SHEPHERD.beside, y: f.y + ((home.y - f.y) / far) * SHEPHERD.beside };
   if (distance(b, f) > SHEPHERD.beside + 2 && !inYard(w, post, YARD.rail + 0.6)) return go(w, s, f, 'watch', post);
   if (s.task !== 'watch') go(w, s, f, 'watch', inYard(w, post, YARD.rail + 0.6) ? pasture : post);
+}
+
+// ───────────── Sói ─────────────
+
+/** Con sói đáng đuổi nhất mà người này thấy, hoặc biết nhờ chó sủa */
+function menace(w: World, s: Shepherd, f: Flock, light: number): Animal | null {
+  const b = s.body;
+  const home = foldOf(f);
+  if (w.tick < s.rested) return null;
+  const near = (a: Animal) => Math.min(distance(a, f), distance(a, home));
+  const bad = (a: Animal) => a.species === 'wolf' && a.state !== State.Rest && !repelled(w, a) && near(a) < SHEPHERD.leash;
+  if (s.foe) {
+    const old = w.animals.find((a) => a.id === s.foe);
+    if (old && bad(old) && w.tick - s.since < SHEPHERD.chaseFor && landBetween(w, b, old)) return old;
+    if (old && w.tick - s.since >= SHEPHERD.chaseFor) s.rested = w.tick + SHEPHERD.breather;
+    s.foe = 0;
+    if (w.tick < s.rested) return null;
+  }
+  let best: Animal | null = null;
+  let score = Infinity;
+  const sight = SHEPHERD.seesDark + (SHEPHERD.sees - SHEPHERD.seesDark) * light;
+  for (const a of w.animals) {
+    if (!bad(a)) continue;
+    const d = distance(a, b);
+    const seen = !s.inside && d < (lit(w, a) ? SHEPHERD.sees : sight);
+    // Chó đang sủa con này, hoặc nó đã lao vào đàn.
+    const heard = d < SHEPHERD.hears && (a.state === State.Hunt || w.animals.some((c) => c.species === 'dog' && c.state === State.Guard && c.targetId === a.id && distance(c, a) < FLOCK.bark * 2));
+    if (!seen && !heard) continue;
+    if (d + near(a) >= score || !landBetween(w, b, a)) continue;
+    score = d + near(a);
+    best = a;
+  }
+  if (!best) return null;
+  // Đang ngủ thì chưa chắc đã tỉnh, đang dở tay cũng chưa chắc để ý ngay; mới mất cừu thì tinh hơn.
+  const worried = s.worry > SHEPHERD.anxious;
+  const busy = s.task === 'mow' || s.task === 'carry' || s.driving;
+  const heeds = s.inside ? (worried ? SHEPHERD.wakesWorried : SHEPHERD.wakes) : busy ? SHEPHERD.busy : worried ? 1 : SHEPHERD.heeds;
+  return w.rng.chance(heeds) ? best : null;
+}
+
+/** Chạy hoặc lái xe tới, vừa tới gần vừa hò hét. */
+function confront(w: World, s: Shepherd, f: Flock, foe: Animal) {
+  if (s.foe !== foe.id) s.since = w.tick;
+  s.foe = foe.id;
+  const nerve = foe.energy < HUNT.wolf.desperateBelow ? SHEPHERD.starvingNerve : 1;
+  if (distance(s.body, foe) > SHEPHERD.shout || !w.rng.chance(SHEPHERD.scare * nerve)) {
+    const { since } = s;
+    go(w, s, f, 'chase', foe);
+    s.since = since;
+    return;
+  }
+  // Bầy còn đang rình thì rút cả; đã lao vào rồi thì chỉ những con ở gần chùn lại.
+  const rushing = w.hunts.some((h) => h.leader === foe.leader && h.phase === 'chase');
+  if (!rushing) w.hunts = w.hunts.filter((h) => h.leader !== foe.leader);
+  const gone = scatter(w, f, foe, rushing ? 3 : 16, SHEPHERD.scaredFor);
+  for (const a of gone) shift(a, -WARY.driven);
+  s.foe = 0;
+  s.driven++;
+  s.task = 'chase';
+  setTarget(s.body, State.Alert, s.body.x, s.body.y);
+  const day = dayOf(w.tick);
+  if (day - s.told < 8) return;
+  s.told = day;
+  record(w, 'life', gone.length > 1 ? `${s.name} hò hét, xua bầy ${gone.length} sói khỏi đàn cừu.` : `${s.name} xua một con sói khỏi đàn cừu.`, foe.id);
+}
+
+/** Con cừu này vừa bị bắt; người chăn cừu chỉ biết khi đếm lại đàn. */
+export function grieve(w: World, sheep: Animal) {
+  w.shepherd?.missing.push({ name: nameOf(w.kin.get(sheep.id)), x: sheep.x, y: sheep.y, day: dayOf(w.tick) });
+}
+const nameOf = (k: Kin | undefined) => k?.name ?? k?.given ?? 'một con cừu';
+
+/** Đếm lại đàn: thiếu con nào thì nhớ con đó. */
+function reckon(w: World, s: Shepherd) {
+  const n = s.missing.length;
+  if (!n) return;
+  s.lost += n;
+  s.losses = [...s.losses, ...s.missing].slice(-12);
+  s.worry = Math.min(1, s.worry + SHEPHERD.grief * n);
+  const names = s.missing.map((l) => l.name);
+  record(w, 'life', `${s.name} đếm thiếu ${n} con cừu${n <= 3 ? `: ${names.join(', ')}` : ''}. ${w.weather.rain < 0.6 ? 'Mấy đêm tới người này sẽ thức canh lán.' : ''}`.trim());
+  s.missing = [];
+}
+
+/** Bãi này gần chỗ từng mất cừu tới mức nào */
+export function badMemory(w: World, x: number, y: number) {
+  let bad = 0;
+  for (const l of w.shepherd?.losses ?? []) {
+    const fresh = 1 - (dayOf(w.tick) - l.day) / SHEPHERD.remembers;
+    if (fresh > 0 && Math.hypot(l.x - x, l.y - y) < 5) bad = Math.max(bad, fresh);
+  }
+  return bad * SHEPHERD.shuns;
+}
+
+/** Lần đầu có con hươu quen hẳn với người */
+function befriend(w: World, s: Shepherd) {
+  if (s.befriended) return;
+  const deer = w.animals.find((a) => a.species === 'deer' && a.trust > 0.7);
+  if (!deer) return;
+  s.befriended = true;
+  record(w, 'life', `Hươu ${nameOf(w.kin.get(deer.id))} đã quen ${s.name}, gặm cỏ ở gần mà không bỏ chạy.`, deer.id);
 }
 
 /** Mùa cắt cỏ: từ cuối xuân, khi cỏ đã cao lại, tới hết thu */

@@ -1,4 +1,4 @@
-import { CLIMATE, DECIDE_INTERVAL, FIRE, FLOCK, MARSH, RIDE, SPECIES, STALK, TICKS_PER_DAY, WEATHER, ZONES } from './config';
+import { CLIMATE, DECIDE_INTERVAL, FIRE, FLOCK, MARSH, RIDE, SPECIES, STALK, TICKS_PER_DAY, WARY, WEATHER, ZONES } from './config';
 import { dayOf, daylight, seasonOf } from './calendar';
 import { Zone } from './habits';
 import { Index, arrived, isHunter, jostle, move, zoneOf } from './body';
@@ -56,6 +56,7 @@ export function spawn(w: World, species: Species, x: number, y: number, age: num
     alarmBy: -1,
     alarmUntil: 0,
     veer: 0,
+    trust: 0,
     genes: founder(w, w.nextId - 1),
     sire: null,
   };
@@ -180,6 +181,7 @@ function giveBirth(w: World, a: Animal) {
     child.genes = inherit(w, child.id, a.genes, a.sire);
     child.energy = 0.6;
     child.haunts = taught(a);
+    child.trust = a.trust * WARY.taught;
     child.female = balance < 0 || (balance === 0 && w.rng.chance(0.5));
     balance += child.female ? 1 : -1;
     litter.push(child);

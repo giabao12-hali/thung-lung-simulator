@@ -11,6 +11,7 @@ import { buried, digIn } from './alpine';
 import { inYard } from './obstacles';
 import { herdCaller, stealth } from './ride';
 import { State, type Animal, type World } from './types';
+import { shyAway } from './wary';
 
 /** Thú săn đang rượt thì ai cũng thấy; đang rình thì phải lại gần mới lộ; đang nằm thì coi như vô hại. */
 export function exposure(h: Animal): number {
@@ -205,6 +206,7 @@ export function decideGrazer(w: World, a: Animal, index: Index, season: number, 
 
   if (leaveIce(w, a)) return;
   if (thirsty(w, a) && goDrink(w, a)) return;
+  if (shyAway(w, a)) return;
   if (shelter(w, a) || fording(w, a)) return;
   const habit = habitOf(w, a, season);
   if (herd && heed(w, a)) return;

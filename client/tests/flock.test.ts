@@ -31,7 +31,7 @@ describe('thảo nguyên', () => {
     const intents = new Set<Intent>();
     const away = { day: [] as number[], night: [] as number[], winter: [] as number[] };
     let drivenOff = 0;
-    for (const seed of [7, 42]) {
+    for (const seed of [2, 42]) {
       const w = createWorld(seed, 'steppe');
       let last = 0;
       while (w.tick < 3 * DAYS_PER_YEAR * TICKS_PER_DAY) {

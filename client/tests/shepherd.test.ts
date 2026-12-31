@@ -37,10 +37,11 @@ describe('người chăn cừu', () => {
     let drove = 0;
     until(w, 4 * SUN_DAYS - 0.5, () => {
       const s = w.shepherd!;
-      if (order.at(-1) !== s.task) order.push(s.task);
+      // Sói tới thì bỏ dở việc để ra xua, xong lại làm tiếp.
+      if (s.task !== 'chase' && s.task !== 'light' && order.at(-1) !== s.task) order.push(s.task);
       if (s.driving) drove++;
       const hour = hourFraction(w.tick / TICKS_PER_DAY);
-      if (w.tick > TICKS_PER_DAY && hour > 0.02 && hour < 0.06) asleep.push(s.inside);
+      if (w.tick > TICKS_PER_DAY && hour > 0.07 && hour < 0.1) asleep.push(s.inside);
     });
     expect(order.join(' ')).toContain('gate lead watch count home');
     expect(drove).toBeGreaterThan(50);

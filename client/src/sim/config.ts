@@ -698,6 +698,68 @@ export const SHEPHERD = {
   late: 0.88,
   /** Lán còn trên mức này thì tối nào cũng rải thêm cỏ khô cho đàn */
   spare: 0.7,
+  /** Thấy sói từ bao xa ban ngày và ban đêm; nghe chó sủa từ bao xa; sói cách đàn trong mức này mới đuổi */
+  sees: 11,
+  seesDark: 4,
+  hears: 16,
+  leash: 14,
+  /** Tới gần chừng này thì hò hét, mỗi lần có chừng này khả năng làm sói bỏ chạy, và nó sợ trong bao nhiêu tick */
+  shout: 5,
+  scare: 0.12,
+  /** Sói đói lả thì lì hơn */
+  starvingNerve: 0.3,
+  /** Mỗi lần nhìn quanh có chừng này khả năng để ý thấy sói: lúc rảnh tay, và lúc đang cắt cỏ hay lái xe */
+  heeds: 0.12,
+  busy: 0.03,
+  scaredFor: 350,
+  /** Đuổi lâu quá thì thôi, nghỉ một lúc mới đuổi tiếp */
+  chaseFor: 160,
+  breather: 60,
+  /** Đang ngủ mà chó sủa thì mỗi lần nghe có chừng này khả năng tỉnh dậy; đang lo thì tỉnh ngủ hơn */
+  wakes: 0.02,
+  wakesWorried: 0.12,
+  /** Hôm đàn ở lán thì thắp đèn từ giờ này; muộn hơn `lampBy` thì thôi không ra nữa */
+  lampFrom: 0.66,
+  lampBy: 0.92,
+  /** Mỗi con cừu mất làm lo thêm chừng này, vơi dần mỗi nhịp; lo trên mức `anxious` thì đêm thức canh lán */
+  grief: 0.6,
+  calms: 0.84,
+  anxious: 0.35,
+  /** Nhớ chỗ mất cừu trong bao nhiêu nhịp, và tránh dắt đàn tới đó */
+  remembers: 48,
+  shuns: 0.3,
+};
+
+/** Thú hoang quen hay sợ người chăn cừu; `trust` của mỗi con đi từ -1 (rất sợ) qua 0 (dè chừng) tới 1 (quen) */
+export const WARY = {
+  /** Người tới gần hơn chừng này ô thì tránh, khi chưa quen */
+  flight: { rabbit: 3, deer: 6.5, fox: 5.5, wolf: 6 } as Partial<Record<Species, number>>,
+  most: { rabbit: 1, deer: 1, fox: 0.9, wolf: 0.7 } as Partial<Record<Species, number>>,
+  /** Quen nhanh hay chậm */
+  learns: { rabbit: 1, deer: 1, fox: 0.7, wolf: 0.4 } as Partial<Record<Species, number>>,
+  /** Quen hẳn thì khoảng tránh ngắn đi chừng này phần; sợ hẳn thì dài thêm chừng này phần */
+  calmed: 0.8,
+  spooked: 0.6,
+  louder: 1.3,
+  /** Thấy người ở trong khoảng này mà không sao thì mỗi tick quen thêm `gain`; bị xe hay người đuổi sói lướt sát thì sợ thêm */
+  sees: 11,
+  gain: 0.0015,
+  startle: 4,
+  scare: 0.004,
+  /** Sói bị xua thì sợ thêm chừng này */
+  driven: 0.5,
+  /** Mỗi nhịp còn nhớ chừng này; con non nhận chừng này từ mẹ */
+  memory: 0.97,
+  taught: 0.6,
+  /** Đói tới mức này thì liều lại gần hơn */
+  hungry: 0.35,
+  step: 5,
+  /** Đèn canh soi quanh lán bao xa, và làm sói ngại con mồi trong đó tới đâu */
+  lamp: 8,
+  deter: 0.3,
+  /** Quen hoặc sợ tới mức này thì giao diện mới gọi là quen người, sợ người */
+  tame: 0.5,
+  afraid: -0.25,
 };
 
 /** Năng lượng thu được từ mỗi đơn vị cỏ; hươu to xác nên cần nhiều cỏ hơn hẳn thỏ. */

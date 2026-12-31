@@ -7,9 +7,12 @@ function lost(seed: number, dogs: boolean) {
   const w = createWorld(seed, 'steppe');
   let n = 0;
   let last = 0;
+  // Chỉ đo phần việc của chó: người chăn cừu không xua sói, không thắp đèn.
+  w.shepherd!.rested = Infinity;
   while (w.tick < 2 * DAYS_PER_YEAR * TICKS_PER_DAY) {
     if (!dogs && w.tick % 20 === 0) w.animals = w.animals.filter((a) => a.species !== 'dog');
     step(w);
+    w.shepherd!.lamp = false;
     const now = w.flock!.lost;
     if (now > last) n += now - last;
     last = now;

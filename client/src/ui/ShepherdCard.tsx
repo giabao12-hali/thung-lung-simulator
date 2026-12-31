@@ -1,3 +1,4 @@
+import { inDays } from '../sim/calendar';
 import type { ShepherdTask } from '../sim/types';
 import { sim } from '../worker/client';
 import type { ShepherdFrame } from '../worker/protocol';
@@ -16,7 +17,12 @@ export const TASKS: Record<ShepherdTask, string> = {
   shelter: 'Về trú mưa',
   tend: 'Xới cỏ khô, xem từng con trong lán',
   fire: 'Tránh lửa',
+  chase: 'Chạy ra xua sói',
+  light: 'Đi thắp đèn canh ở cổng lán',
+  guard: 'Thức canh lán bên ngọn đèn',
 };
+
+const ago = (beats: number) => (inDays(beats) < 1 ? 'mới đây' : `${Math.floor(inDays(beats))} ngày trước`);
 
 export function ShepherdCard({ person: p, hay, following }: { person: ShepherdFrame; hay: number; following: boolean }) {
   return (
@@ -27,6 +33,10 @@ export function ShepherdCard({ person: p, hay, following }: { person: ShepherdFr
       <Gauge label="Cỏ khô" value={hay} warn={hay < 0.2} />
       {p.load > 0.004 && <Gauge label={p.driving ? 'Trên xe' : 'Gánh'} value={p.load / p.most} />}
       <p>{p.loads ? `Đã cắt ${p.loads} gánh cỏ cho mùa đông này` : 'Chưa cắt gánh cỏ nào cho mùa đông tới'}</p>
+      <p>{p.lost ? `Đã mất ${p.lost} con cừu vào tay sói${p.last ? `, gần nhất là ${p.last.name}, ${ago(p.last.ago)}` : ''}` : 'Chưa mất con cừu nào vào tay sói'}</p>
+      {p.worried && <p>Đang lo cho đàn, đêm sẽ thức canh</p>}
+      {p.driven > 0 && <p>Năm nay đã xua sói {p.driven} lần</p>}
+      {p.tame > 0 && <p>{p.tame} con thú hoang quanh đây đã quen người</p>}
       <div className="actions">
         <button aria-pressed={following} onClick={() => sim.setFollowing(!following)}>
           {following ? 'Đang dõi theo' : 'Dõi theo'}

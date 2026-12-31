@@ -100,7 +100,8 @@ client/src/
     grazers.ts      Bộ não hươu và thỏ: canh gác, báo động, chạy trốn, tìm chỗ ăn
     needs.ts        Nhu cầu chung: ăn, uống, chuyển vùng, tìm bạn đời
     body.ts         Di chuyển, tránh nước, tìm con vật ở gần
-    shepherd.ts     Người chăn cừu: nếp sống trong ngày, cắt cỏ, trú mưa
+    shepherd.ts     Người chăn cừu: nếp sống trong ngày, cắt cỏ, trú mưa, xua sói, thắp đèn, nhớ cừu đã mất
+    wary.ts         Thú hoang sợ hay quen người, ngại đèn canh
     world.ts        Vòng lặp, thống kê, di cư, biên niên sử
   worker/   Web Worker chạy mô phỏng và cầu nối với giao diện
   scene/    React Three Fiber và GLSL: địa hình, nước, cỏ, cây, động vật, ánh sáng, bóng đổ
@@ -260,9 +261,21 @@ Thảo nguyên có một người chăn cừu, ở ngôi nhà cách lán chừng
 - **Xe:** đường xa mới lái, gần thì đi bộ. Có con vật trước mũi xe thì chạy chậm lại; kẹt lâu thì xuống đi bộ. Trời tối thì bật đèn.
 - Lán còn nhiều cỏ khô thì tối nào đàn cũng được ăn thêm.
 
-Bấm vào người hoặc ngôi nhà để xem đang làm gì, lán còn bao nhiêu cỏ khô. Con vật đi vòng qua nhà nhưng chưa phản ứng với người; người cũng chưa đuổi sói.
+Bấm vào người hoặc ngôi nhà để xem đang làm gì, lán còn bao nhiêu cỏ khô. Con vật đi vòng qua nhà.
 
-Chỉnh ở `config.ts`: `SHEPHERD`. Cỡ nhà và xe để tính va chạm là `HOUSE`, `VAN` trong `obstacles.ts`; đổi cỡ nhà thì sửa cả `HOUSE_SCALE` trong `shepherdModel.ts`.
+**Người và sói**
+
+- Thấy sói gần đàn, hoặc nghe chó sủa, thì chạy hay lái xe ra hò hét. Bầy đang rình thì rút cả; đã lao vào rồi thì chỉ những con ở gần chùn lại, sói đói lả lì hơn. Đang ngủ, đang cắt cỏ hay lái xe thì không phải lúc nào cũng nhận ra.
+- Chập tối ra cổng lán thắp đèn canh, sáng thì tắt. Trong vùng sáng chó thấy sói từ xa như ban ngày, sói ngại chọn con cừu ở đó, cáo và sói không la cà lại gần. Tối nào mưa to thì không có đèn.
+- Cừu bị bắt thì tới lúc đếm đàn người mới biết. Người nhớ tên con đã mất, lo mấy hôm và thức canh ở cổng lán, suốt hai năm ít dắt đàn tới bãi đó, càng lâu càng nguôi.
+
+**Thú quen hay sợ người**
+
+Mỗi con thỏ, hươu, cáo, sói có số `trust` riêng, từ -1 tới 1. Lúc đầu thấy người là tránh. Hay gặp mà không sao thì quen dần và để người tới gần hơn; bị xua hay bị xe lướt sát thì sợ thêm. Lâu không gặp thì quên dần, con non học một phần từ mẹ. Sói thấy đèn mãi mà không thấy người thì cũng bớt ngại đèn.
+
+Đo ở thảo nguyên trong 3 năm: số con từng loài không đổi rõ rệt so với trước (16 thế giới). Số cừu mất vào tay sói giảm từ trung bình 0,8 còn 0,5 con mỗi thế giới (23 thế giới).
+
+Chỉnh ở `config.ts`: `SHEPHERD`, `WARY`. Cỡ nhà và xe để tính va chạm là `HOUSE`, `VAN` trong `obstacles.ts`; đổi cỡ nhà thì sửa cả `HOUSE_SCALE` trong `shepherdModel.ts`.
 
 ## Nhập vai
 

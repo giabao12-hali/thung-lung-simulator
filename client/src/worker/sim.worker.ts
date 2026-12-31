@@ -1,6 +1,8 @@
 import { goodHaunts } from '../sim/ambush';
+import { dayOf } from '../sim/calendar';
 import { shunned } from '../sim/dread';
-import { DAYS_PER_YEAR, SHEPHERD, SIZE, SPECIES, TICKS_PER_DAY, TICKS_PER_SECOND, TILES } from '../sim/config';
+import { DAYS_PER_YEAR, SHEPHERD, SIZE, SPECIES, TICKS_PER_DAY, TICKS_PER_SECOND, TILES, WARY } from '../sim/config';
+import { isWary } from '../sim/wary';
 import { forNeighbours, tileAt } from '../sim/terrain';
 import { ALL_ACTIVITIES } from '../sim/activities';
 import { countActivity, findActivity, forceActivity, ticksUntil } from '../sim/debug';
@@ -98,7 +100,7 @@ function sendFrame(w: World) {
   const flock = w.flock && { out: w.flock.out, hay: w.flock.hay };
   const count = (s: Animal['species']) => w.animals.reduce((n, a) => n + (a.species === s ? 1 : 0), 0);
   const p = w.shepherd;
-  const shepherd = p && { name: p.name, x: p.body.x, y: p.body.y, heading: p.body.heading, task: p.task, inside: p.inside, driving: p.driving, van: { ...p.van }, cutting: p.load > 0 && !p.driving, load: p.load, most: SHEPHERD.most, loads: p.loads, sheep: count('sheep'), dogs: count('dog') };
+  const shepherd = p && { name: p.name, x: p.body.x, y: p.body.y, heading: p.body.heading, task: p.task, inside: p.inside, driving: p.driving, van: { ...p.van }, cutting: p.load > 0 && !p.driving, load: p.load, most: SHEPHERD.most, loads: p.loads, lamp: p.lamp, worried: p.worry > SHEPHERD.anxious, driven: p.driven, lost: p.lost, last: p.losses.length ? { name: p.losses.at(-1)!.name, ago: dayOf(w.tick) - p.losses.at(-1)!.day } : null, tame: w.animals.reduce((n, a) => n + (a.trust >= WARY.tame ? 1 : 0), 0), sheep: count('sheep'), dogs: count('dog') };
   send({ type: 'frame', tick: w.tick, animals: out, hunt: hunt?.leader ?? 0, quarry, weather: weatherOf(w), flock, shepherd, carrion: w.alpine?.carrion.flatMap((c) => [c.x, c.y, c.meat]) ?? [], spirit: w.spirit, spiritPerDay: spiritPerDay(w), miracles: w.miracles, threats: threats(w) }, [out.buffer]);
 }
 
@@ -132,7 +134,7 @@ function sendDetail(w: World, a: Animal, died: DeathCause | null) {
   const ridden = rideOf(w)?.id === id;
   send({
     type: 'detail',
-    detail: { id, species, female, age, adult, energy, water, pregnant: a.pregnant > 0, offspring, state, reserve, food, zone, mired: a.species !== 'frog' && a.species !== 'heron' && mudAt(w, a) > 0.35, intent, target, haunts: goodHaunts(a), shunned: shunned(w, species), mates, leads: a.leader === id, can: !died && ridden ? chances(w, a) : null, love: !died && ridden ? courtship(w, a) : null, beast: !died && ridden ? beastOf(w, a, around.rebuild(w.animals)) : null, heirs: died && ridden ? heirsOf(w, id) : [], genes: a.genes, died },
+    detail: { id, species, female, age, adult, energy, water, pregnant: a.pregnant > 0, offspring, state, reserve, food, zone, mired: a.species !== 'frog' && a.species !== 'heron' && mudAt(w, a) > 0.35, intent, target, haunts: goodHaunts(a), shunned: shunned(w, species), mates, leads: a.leader === id, can: !died && ridden ? chances(w, a) : null, love: !died && ridden ? courtship(w, a) : null, beast: !died && ridden ? beastOf(w, a, around.rebuild(w.animals)) : null, heirs: died && ridden ? heirsOf(w, id) : [], trust: w.shepherd && isWary(a) ? a.trust : null, genes: a.genes, died },
   });
 }
 
@@ -150,7 +152,7 @@ function sendMemory(w: World, id: number) {
     type: 'detail',
     detail: {
       id, species: k.species, female: k.female, age, adult: age >= SPECIES[k.species].adultAge, energy: 0, water: 0, pregnant: false,
-      offspring: k.children.length, state: State.Rest, reserve: 0, food: null, zone: k.zone, mired: false, intent: null, target: null, haunts: [], shunned: [], mates: [], leads: false, can: null, love: null, beast: null, heirs: [], genes: k.genes ?? null, died: k.cause,
+      offspring: k.children.length, state: State.Rest, reserve: 0, food: null, zone: k.zone, mired: false, intent: null, target: null, haunts: [], shunned: [], mates: [], leads: false, can: null, love: null, beast: null, heirs: [], trust: null, genes: k.genes ?? null, died: k.cause,
     },
   });
 }

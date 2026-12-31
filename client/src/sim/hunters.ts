@@ -30,6 +30,8 @@ import { hunterSight } from './water';
 import { record } from './chronicle';
 import { flowField, tileAt } from './terrain';
 import { State, type Animal, type DeathCause, type Hunt, type Reason, type World } from './types';
+import { grieve } from './shepherd';
+import { deterred, shyAway } from './wary';
 
 /** Mùi đàn cừu lẫn mùi chó nên kém hấp dẫn hơn mùi hươu */
 const FLOCK_SMELL = 0.3;
@@ -190,6 +192,7 @@ function chooseDeer(w: World, pack: Animal[], index: Index, season: number): Cho
       if (seen.has(s.id) || warded(w, s) || !landBetween(w, wolf, s)) return;
       seen.add(s.id);
       const choice = judgeSheep(w, s, index, Math.sqrt(d2));
+      choice.score -= deterred(w, wolf, s);
       if (!best || choice.score > best.score) best = choice;
     });
   }
@@ -541,6 +544,7 @@ export function decideHunter(w: World, a: HunterAnimal, index: Index, season: nu
   if (a.state === State.Hunt && a.chase > 0 && !planned) return;
   if (!planned && a.state !== State.Stalk && leaveIce(w, a)) return;
   if (a.state !== State.Hunt && thirsty(w, a) && goDrink(w, a)) return;
+  if (!planned && a.state !== State.Stalk && a.intent !== 'repelled' && shyAway(w, a)) return;
   if (a.chase < 0) {
     // Vừa mất dấu con mồi thì đi hẳn ra chỗ khác rồi mới nghỉ.
     if (a.state === State.Wander && a.intent === 'scent' && !arrived(a)) return;
@@ -662,7 +666,10 @@ export function bite(w: World, a: HunterAnimal, prey: Animal, index: Index, dead
     caught(w, prey, a);
     for (const b of [a, ...pack]) if (b.post?.sprung) learn(w, b, 1);
     mourn(w, prey, index);
-    if (prey.species === 'sheep' && w.flock) w.flock.lost++;
+    if (prey.species === 'sheep' && w.flock) {
+      w.flock.lost++;
+      grieve(w, prey);
+    }
     if (a.species === 'wolf' && prey.species !== 'rabbit') leaveCarrion(w, prey);
     const feast = prey.species === h.prey || prey.species === 'goat' || prey.species === 'sheep' || prey.species === 'buffalo' ? 1 : prey.species === 'frog' ? MARSH.frogForFox : 0.4;
     feed(a, h.meal * feast, habit);

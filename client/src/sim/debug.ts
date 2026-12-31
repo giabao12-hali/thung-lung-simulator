@@ -16,7 +16,7 @@ const BIRTH_IN = 0.3;
 
 const expecting = (species: Species) => (_: World, a: Animal) => a.species === species && a.pregnant > 0;
 /** Việc của người chăn cừu, không phải của con vật */
-const CHORES: Partial<Record<Activity, ShepherdTask[]>> = { shepherdOut: ['gate', 'lead', 'watch'], shepherdMow: ['mow', 'carry'], shepherdCount: ['count'] };
+const CHORES: Partial<Record<Activity, ShepherdTask[]>> = { shepherdOut: ['gate', 'lead', 'watch'], shepherdMow: ['mow', 'carry'], shepherdCount: ['count'], shepherdChase: ['chase'], shepherdGuard: ['light', 'guard'] };
 const atWork = (w: World, activity: Activity) => !!w.shepherd && !!CHORES[activity]?.includes(w.shepherd.task);
 const DOING: Partial<Record<Activity, (w: World, a: Animal) => boolean>> = {
   packHunt: (w, a) => a.species === 'wolf' && w.hunts.some((h) => h.leader === a.id),
@@ -56,6 +56,7 @@ const DOING: Partial<Record<Activity, (w: World, a: Animal) => boolean>> = {
   scavenge: (_, a) => a.intent === 'scavenge' || a.intent === 'tocarrion' || a.intent === 'waitkill',
   tail: (_, a) => a.intent === 'tail',
   goatBirth: expecting('goat'),
+  shy: (_, a) => a.intent === 'shy',
   bunch: (_, a) => a.intent === 'bunch',
   bark: (_, a) => a.intent === 'bark' || a.intent === 'intercept',
   herd: (_, a) => a.intent === 'herd',

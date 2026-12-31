@@ -101,6 +101,8 @@ export interface AnimalDetail {
   beast: Beast | null;
   /** Vừa chết khi đang được nhập vai: những con có thể sống tiếp thay nó */
   heirs: Heir[];
+  /** Quen hay sợ người chăn cừu, -1..1; null nếu nơi này không có người, hoặc là vật nuôi */
+  trust: number | null;
   /** null = con chết từ trước khi có gen */
   genes: Genes | null;
   /** Có giá trị khi con vật vừa chết */
@@ -145,6 +147,15 @@ export interface ShepherdFrame {
   load: number;
   most: number;
   loads: number;
+  /** Đèn canh ở cổng lán đang sáng; đang lo vì mới mất cừu */
+  lamp: boolean;
+  worried: boolean;
+  /** Số lần xua sói năm nay; số cừu đã mất từ trước tới nay, và con mất gần nhất cách đây bao nhiêu nhịp */
+  driven: number;
+  lost: number;
+  last: { name: string; ago: number } | null;
+  /** Số thú hoang đã quen người */
+  tame: number;
   sheep: number;
   dogs: number;
 }

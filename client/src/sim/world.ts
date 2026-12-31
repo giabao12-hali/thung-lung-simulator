@@ -25,7 +25,7 @@ import { createTerrain } from './terrain';
 import { ALL_SPECIES, type DeathCause, type Sample, type Species, type World } from './types';
 import { forget } from './dread';
 import { fadeTrails, tellTrails, TRAIL_CELLS } from './trail';
-import { settleIn } from './shepherd';
+import { calmLife, settleIn } from './shepherd';
 import { updateVegetation } from './vegetation';
 import { updateFire } from './fire';
 import { findSprings, updateIce } from './ice';
@@ -221,6 +221,7 @@ export function upgrade(w: World): World {
   if (w.danger.rabbit.length !== TILES) w.danger = { rabbit: new Float32Array(TILES), deer: new Float32Array(TILES) };
   for (const a of w.animals) {
     a.veer ??= 0;
+    a.trust ??= 0;
     a.genes ??= founder(w, a.id);
     a.sire ??= null;
     a.haunts ??= [];
@@ -238,6 +239,7 @@ export function upgrade(w: World): World {
   }
   // Bản lưu từ lúc nhà còn sát lán và chưa có xe: dời nhà ra xa.
   if (w.flock && w.shepherd && !w.shepherd.van) welcomeShepherd(w);
+  if (w.shepherd) w.shepherd = { ...w.shepherd, ...calmLife(), ...w.shepherd };
   if (w.flock && !w.shepherd) {
     welcomeShepherd(w);
     record(w, 'migration', `${w.shepherd!.name}, người chăn cừu, cất nhà cạnh lán. Từ nay cỏ khô do người này cắt về.`);

@@ -41,7 +41,7 @@ export type Intent =
   | 'openwater' | 'breakice' | 'snow' | 'crossice' | 'thinice' | 'warm' | 'huddle'
   | 'bunch' | 'home' | 'fold' | 'hay' | 'trough' | 'bowl' | 'pasture' | 'driven'
   | 'patrol' | 'watch' | 'herd' | 'intercept' | 'bark'
-  | 'lure' | 'repelled'
+  | 'lure' | 'repelled' | 'shy'
   | 'dive' | 'croak' | 'hibernate' | 'fly' | 'takeoff' | 'roost' | 'stand' | 'wadestalk'
   | 'charge' | 'ring' | 'inside' | 'wallow' | 'towallow' | 'rejoin'
   | 'snowhole' | 'snowbed' | 'plunge' | 'scavenge' | 'waitkill' | 'tocarrion' | 'tail'
@@ -145,8 +145,31 @@ export interface Shepherd {
   tended: number;
   /** Số gánh cỏ năm nay */
   loads: number;
+  /** Con sói đang đuổi, 0 = không; và tới tick này mới đuổi tiếp */
+  foe: number;
+  rested: number;
+  /** Đèn canh ở cổng lán đang sáng */
+  lamp: boolean;
+  /** Nỗi lo sau khi mất cừu, 0..1 */
+  worry: number;
+  /** Số lần xua được sói trong năm nay */
+  driven: number;
+  /** Cừu đã bị bắt mà chưa đếm tới; những con đã biết là mất, mới nhất ở cuối; tổng số từ trước tới nay */
+  missing: Loss[];
+  losses: Loss[];
+  lost: number;
+  /** Ngày biên niên sử kể chuyện xua sói gần nhất, và đã kể chuyện thú quen người */
+  told: number;
+  befriended: boolean;
 }
-export type ShepherdTask = 'sleep' | 'indoors' | 'gate' | 'lead' | 'watch' | 'mow' | 'carry' | 'count' | 'home' | 'shelter' | 'tend' | 'fire';
+/** Một con cừu bị sói bắt */
+export interface Loss {
+  name: string;
+  x: number;
+  y: number;
+  day: number;
+}
+export type ShepherdTask = 'chase' | 'light' | 'guard' | 'sleep' | 'indoors' | 'gate' | 'lead' | 'watch' | 'mow' | 'carry' | 'count' | 'home' | 'shelter' | 'tend' | 'fire';
 
 /** Riêng của đầm lầy */
 export interface Marsh {
@@ -221,6 +244,8 @@ export interface Animal {
   alarmUntil: number;
   /** Đang vòng qua vật cản: dấu là bên trái hay phải, độ lớn là còn nhớ bao nhiêu tick. Nhờ nó mà không ngập ngừng giữa hai bên. */
   veer: number;
+  /** Quen hay sợ người chăn cừu, -1..1; xem wary.ts */
+  trust: number;
   genes: Genes;
   /** Gen của con đực trong lứa đang mang: nó có thể chết trước ngày sinh */
   sire: Genes | null;

@@ -275,6 +275,11 @@ Xong khi: mỗi chuyện trong báo cáo đều dẫn về một cột mốc có
   - [x] Cắt cỏ ngoài đồng gánh về làm cỏ khô cho mùa đông, thay cho cỏ khô tự đầy
   - [x] Mưa to thì về trú, mùa đông ghé chăm đàn, cháy thì chạy
   - [x] Người, nhà, đèn cửa sổ và khói bếp; thẻ thông tin, Debug, biên niên sử; bản lưu cũ mở được
-- [ ] **9.2** Người và sói: đuổi sói, đèn canh ban đêm, nhớ số cừu đã mất, thú sợ hoặc quen dần với người
+- [x] **9.2** Người và sói
+  - [x] Thấy sói hoặc nghe chó sủa thì chạy ra xua; đêm đang ngủ có khi không nghe thấy
+  - [x] Đèn canh ở cổng lán: sói ngại, chó thấy xa hơn; mưa to thì không có đèn
+  - [x] Đếm đàn mới biết mất cừu; nhớ tên, thức canh mấy đêm, tránh bãi đó
+  - [x] Thỏ, hươu, cáo, sói sợ hoặc quen dần với người, truyền một phần cho con
+  - [x] Thẻ thông tin, Debug, biên niên sử; bản lưu cũ mở được
 - [ ] **9.3** Thái độ và điềm báo
 - [ ] **9.4** Tiều phu ở rừng, người đánh cá ở đầm lầy, kiểm lâm ở núi tuyết

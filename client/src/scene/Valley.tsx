@@ -1,6 +1,6 @@
 import { MapControls } from '@react-three/drei';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { PerspectiveCamera } from 'three';
 import { SIZE, isRideable } from '../sim/config';
 import type { Biome } from '../sim/biomes';
@@ -15,6 +15,7 @@ import { Overview } from './Overview';
 import { Details } from './Details';
 import { Plants } from './Plants';
 import { Powers } from './Powers';
+import { Quality, STEPS } from './quality';
 import { Reflection } from './Reflection';
 import { Rider } from './Rider';
 import { RiverWater } from './RiverWater';
@@ -51,6 +52,15 @@ function Environment({ biome }: { biome: Biome }) {
   return null;
 }
 
+/** Máy vẽ không kịp thì giảm độ nét một chút thay vì để hình giật. */
+function KeepSmooth({ onChange }: { onChange: (sharpness: number) => void }) {
+  const quality = useRef(new Quality());
+  useFrame((_, dt) => {
+    if (quality.current.tick(dt)) onChange(STEPS[quality.current.step]);
+  });
+  return null;
+}
+
 /** Sang bản đồ khác thì đưa góc nhìn về vị trí ban đầu. */
 function ResetView({ of }: { of: unknown }) {
   const controls = useThree((s) => s.controls) as { reset?: () => void } | null;
@@ -77,8 +87,16 @@ function MakeRoom() {
 }
 
 export function Valley({ world, overview, riding, species }: { world: WorldInfo; overview: boolean; riding: number | null; species: Species | null }) {
+  const [sharpness, setSharpness] = useState(1);
   return (
-    <Canvas flat dpr={[1, 1.5]} camera={{ position: [0, 74, 98], fov: 36, near: 1, far: 400 }}>
+    <Canvas
+      flat
+      dpr={Math.min(1.5, Math.max(1, window.devicePixelRatio)) * sharpness}
+      camera={{ position: [0, 74, 98], fov: 36, near: 1, far: 400 }}
+      // Hỏi lỗi shader buộc trình duyệt dừng lại chờ card đồ họa, gây khựng khi có vật mới hiện ra.
+      onCreated={({ gl }) => void (gl.debug.checkShaderErrors = import.meta.env.DEV)}
+    >
+      <KeepSmooth onChange={setSharpness} />
       <MakeRoom />
       <Environment biome={world.biome} />
       {overview ? (
@@ -104,7 +122,7 @@ export function Valley({ world, overview, riding, species }: { world: WorldInfo;
           </group>
           {riding !== null && species && isRideable(species) && <Rider key={riding} world={world} id={riding} species={species} />}
           <Shadows />
-          <Reflection />
+          <Reflection world={world} />
         </>
       )}
       <ResetView of={overview ? null : world} />

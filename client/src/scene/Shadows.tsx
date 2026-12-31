@@ -19,8 +19,13 @@ export function Shadows() {
   const { target, blank, sun } = useMemo(() => {
     const target = new THREE.WebGLRenderTarget(RESOLUTION, RESOLUTION);
     target.depthTexture = new THREE.DepthTexture(RESOLUTION, RESOLUTION, THREE.UnsignedIntType);
-    const blank = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+    // Để card đồ họa tự so độ sâu và làm mượt mép bóng ngay khi đọc.
+    const blank = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
     blank.needsUpdate = true;
+    for (const t of [target.depthTexture, blank]) {
+      t.compareFunction = THREE.LessEqualCompare;
+      t.minFilter = t.magFilter = THREE.LinearFilter;
+    }
     const sun = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, REACH * 2);
     sun.layers.set(SHADOW_LAYER);
     return { target, blank, sun };
@@ -40,8 +45,8 @@ export function Shadows() {
     // Khung bóng ôm vừa vùng đang nhìn: nhìn gần thì bóng nét, nhìn xa thì phủ cả thung lũng.
     center.copy(controls?.target ?? center.set(0, 0, 0));
     const extent = THREE.MathUtils.clamp(camera.position.distanceTo(center) * 1.15, 14, 76);
-    // Nhìn toàn cảnh thì bóng nhích rất ít, vẽ lại cách khung hình là đủ.
-    if (extent > 60 && sky.frame % 2 && shared.uShadowMap.value === target.depthTexture) return;
+    // Bóng nhích rất ít giữa hai khung, vẽ lại cách khung hình là đủ.
+    if (sky.frame % 2 && shared.uShadowMap.value === target.depthTexture) return;
     if (extent > 60) center.multiplyScalar(1 - (extent - 60) / 16);
     sun.left = sun.bottom = -extent;
     sun.right = sun.top = extent;

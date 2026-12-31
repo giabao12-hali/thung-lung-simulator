@@ -7,7 +7,7 @@ export const LIGHTING = /* glsl */ `
   uniform float uMist;
   uniform vec3 uMistColor;
 
-  uniform highp sampler2D uShadowMap;
+  uniform highp sampler2DShadow uShadowMap;
   uniform mat4 uShadowMatrix;
   uniform float uShadowTexel;
   uniform float uShadowGrain;
@@ -21,15 +21,10 @@ export const LIGHTING = /* glsl */ `
     vec3 s = (uShadowMatrix * vec4(p + n * (0.03 + uShadowGrain * (1.0 + 2.0 * slant)), 1.0)).xyz;
     if (s.x < 0.0 || s.y < 0.0 || s.x > 1.0 || s.y > 1.0) return 1.0;
     float depth = s.z - 0.0004 - uShadowGrain * 0.004;
-    // Chia phần theo chỗ đứng trong điểm ảnh bóng, để mép bóng mượt chứ không thành bậc thang khi nhìn sát đất.
-    vec2 f = fract(s.xy / uShadowTexel);
-    float lit = 0.0;
-    for (int x = -1; x <= 1; x++) {
-      for (int y = -1; y <= 1; y++) {
-        vec2 part = vec2(x == 0 ? 1.0 : x < 0 ? 1.0 - f.x : f.x, y == 0 ? 1.0 : y < 0 ? 1.0 - f.y : f.y);
-        lit += part.x * part.y * step(depth, textureLod(uShadowMap, s.xy + vec2(x, y) * uShadowTexel, 0.0).r);
-      }
-    }
+    // Mỗi lần đọc, card đồ họa tự so và trộn bốn điểm ảnh cạnh nhau; bốn lần đọc lệch nửa điểm phủ đủ 3 x 3 điểm.
+    float o = uShadowTexel * 0.5;
+    float lit = texture(uShadowMap, vec3(s.xy + vec2(-o, -o), depth)) + texture(uShadowMap, vec3(s.xy + vec2(o, -o), depth))
+              + texture(uShadowMap, vec3(s.xy + vec2(-o, o), depth)) + texture(uShadowMap, vec3(s.xy + vec2(o, o), depth));
     // Mờ dần ở mép bản đồ bóng để bóng phía xa không bị cắt thành đường thẳng.
     vec2 border = abs(s.xy * 2.0 - 1.0);
     return mix(lit / 4.0, 1.0, smoothstep(0.85, 1.0, max(border.x, border.y)));
@@ -40,7 +35,7 @@ export const LIGHTING = /* glsl */ `
     vec3 s = (uShadowMatrix * vec4(p + uSunDir * (0.12 + uShadowGrain * 2.0), 1.0)).xyz;
     if (s.x < 0.0 || s.y < 0.0 || s.x > 1.0 || s.y > 1.0) return 1.0;
     vec2 border = abs(s.xy * 2.0 - 1.0);
-    return mix(step(s.z - 0.0004, textureLod(uShadowMap, s.xy, 0.0).r), 1.0, smoothstep(0.85, 1.0, max(border.x, border.y)));
+    return mix(texture(uShadowMap, vec3(s.xy, s.z - 0.0004)), 1.0, smoothstep(0.85, 1.0, max(border.x, border.y)));
   }
 
   vec3 shade(vec3 albedo, vec3 n, float lit) {
@@ -148,9 +143,9 @@ export const terrainFragment = /* glsl */ `
     color = mix(color, mix(vec3(0.41, 0.29, 0.18), vec3(0.29, 0.195, 0.11), field.b) * (0.8 + 0.4 * grain), path * 0.85);
 
     // Lòng và bờ sông: sỏi cuội ướt.
-    float pebble = noise(vPos.xz * 9.0);
-    vec3 bed = mix(vec3(0.16, 0.14, 0.11), vec3(0.42, 0.38, 0.31), smoothstep(0.35, 0.75, pebble));
-    color = mix(color, bed, smoothstep(0.08, 0.38, vRiver + (grain - 0.5) * 0.18));
+    // Vân sỏi, bùn, vách đá, than hồng và màu vùng chỉ tính ở nơi thật sự có, vì đất phủ gần hết màn hình.
+    float stream = smoothstep(0.08, 0.38, vRiver + (grain - 0.5) * 0.18);
+    if (stream > 0.0) color = mix(color, mix(vec3(0.16, 0.14, 0.11), vec3(0.42, 0.38, 0.31), smoothstep(0.35, 0.75, noise(vPos.xz * 9.0))), stream);
 
     // Hang thỏ: vành đất đùn quanh một miệng hang tròn ở giữa ô.
     vec2 tile = floor(vPos.xz) + 0.5;
@@ -166,12 +161,16 @@ export const terrainFragment = /* glsl */ `
     float mire = (1.0 - uAlpine) * smoothstep(0.22, 0.7, scar.a + (grain - 0.5) * 0.45);
     // Núi tuyết: kênh này là vách đá, có vân lớp và ít đọng tuyết.
     float cliff = uAlpine * smoothstep(0.3, 0.62, scar.a + (grain - 0.5) * 0.3);
-    float strata = noise(vec2((vPos.x - vPos.z) * 0.9 + grain, vPos.y * 1.7)) * 0.4 + grain * 0.35 + pebble * 0.25;
-    color = mix(color, mix(vec3(0.17, 0.168, 0.175), vec3(0.35, 0.34, 0.335), smoothstep(0.25, 0.75, strata)), cliff * 0.9);
-    vec3 mud = vec3(0.135, 0.09, 0.055) * (0.75 + 0.5 * pebble);
-    float puddle = smoothstep(0.62, 0.72, noise(vPos.xz * 1.1 + 31.0) * (0.55 + 0.5 * scar.a));
-    mud = mix(mud, uSkyColor * 0.42 + vec3(0.03, 0.045, 0.045), puddle * 0.8);
-    color = mix(color, mud, mire * 0.85);
+    if (cliff > 0.0) {
+      float strata = noise(vec2((vPos.x - vPos.z) * 0.9 + grain, vPos.y * 1.7)) * 0.4 + grain * 0.35 + noise(vPos.xz * 9.0) * 0.25;
+      color = mix(color, mix(vec3(0.17, 0.168, 0.175), vec3(0.35, 0.34, 0.335), smoothstep(0.25, 0.75, strata)), cliff * 0.9);
+    }
+    if (mire > 0.0) {
+      vec3 mud = vec3(0.135, 0.09, 0.055) * (0.75 + 0.5 * noise(vPos.xz * 9.0));
+      float puddle = smoothstep(0.62, 0.72, noise(vPos.xz * 1.1 + 31.0) * (0.55 + 0.5 * scar.a));
+      mud = mix(mud, uSkyColor * 0.42 + vec3(0.03, 0.045, 0.045), puddle * 0.8);
+      color = mix(color, mud, mire * 0.85);
+    }
     color = mix(color, vec3(0.035, 0.032, 0.03) * (0.6 + grain), smoothstep(0.05, 0.7, scar.g + (grain - 0.5) * 0.3) * 0.88);
     color *= 1.0 - 0.32 * uRain;
 
@@ -192,17 +191,18 @@ export const terrainFragment = /* glsl */ `
     color = mix(color, white, snow * step(0.0, vPos.y) * 0.92);
 
     // Phủ màu nhạt theo vùng sống và kẻ đậm ở ranh giới.
-    vec2 zuv = vPos.xz / uSize;
-    vec4 zone = texture2D(uZones, zuv);
-    vec2 e = vec2(0.55 / uSize, 0.0);
-    float edge = length(texture2D(uZones, zuv + e.xy).rgb - texture2D(uZones, zuv - e.xy).rgb)
-               + length(texture2D(uZones, zuv + e.yx).rgb - texture2D(uZones, zuv - e.yx).rgb);
-    float border = smoothstep(0.12, 0.4, edge);
-    color = mix(color, zone.rgb * 0.8, uZoneMix * zone.a * mix(0.2, 0.75, border));
+    if (uZoneMix > 0.0) {
+      vec2 zuv = vPos.xz / uSize;
+      vec4 zone = texture2D(uZones, zuv);
+      vec2 e = vec2(0.55 / uSize, 0.0);
+      float edge = length(texture2D(uZones, zuv + e.xy).rgb - texture2D(uZones, zuv - e.xy).rgb)
+                 + length(texture2D(uZones, zuv + e.yx).rgb - texture2D(uZones, zuv - e.yx).rgb);
+      float border = smoothstep(0.12, 0.4, edge);
+      color = mix(color, zone.rgb * 0.8, uZoneMix * zone.a * mix(0.2, 0.75, border));
+    }
 
     gl_FragColor = vec4(shade(color, n, sunlight(vPos, n)), 1.0);
-    float ember = smoothstep(0.35, 0.75, noise(vPos.xz * 6.0 + uTime * 0.8));
-    gl_FragColor.rgb += vec3(1.5, 0.36, 0.05) * scar.r * ember * 0.8;
+    if (scar.r > 0.0) gl_FragColor.rgb += vec3(1.5, 0.36, 0.05) * scar.r * smoothstep(0.35, 0.75, noise(vPos.xz * 6.0 + uTime * 0.8)) * 0.8;
     ${MIST}
     ${OUTPUT}
   }

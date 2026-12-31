@@ -236,8 +236,9 @@ export function Animals({ world }: { world: WorldInfo }) {
     meshes.current.forEach((mesh, k) => {
       if (!mesh) return;
       mesh.count = count[k];
-      mesh.instanceMatrix.needsUpdate = true;
-      for (const a of [parts[k].now, parts[k].old, parts[k].coat, parts[k].glow, parts[k].build]) {
+      if (!count[k]) return;
+      // Chỉ gửi phần đang dùng: bảng vị trí chừa chỗ cho hàng nghìn con.
+      for (const a of [mesh.instanceMatrix, parts[k].now, parts[k].old, parts[k].coat, parts[k].glow, parts[k].build]) {
         a.clearUpdateRanges();
         a.addUpdateRange(0, count[k] * a.itemSize);
         a.needsUpdate = true;

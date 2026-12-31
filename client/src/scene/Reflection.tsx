@@ -2,12 +2,15 @@ import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { SIZE } from '../sim/config';
-import { sim } from '../worker/client';
+import { sim, type WorldInfo } from '../worker/client';
+import { tileY } from './ground';
 import { SHADOW_LAYER, shared, sky } from './atmosphere';
 
 /** Ảnh soi bóng nhỏ hơn màn hình nhiều: mặt nước gợn nên không cần nét. */
 const SCALE = 0.34;
 const WIDEST = 640;
+/** Mặt hồ không bao giờ dâng cao hơn mức này */
+const SHORE = 0.6;
 const toUv = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 const valleyOffset = new THREE.Matrix4().makeTranslation(-SIZE / 2, 0, -SIZE / 2);
 const buffer = new THREE.Vector2();
@@ -17,6 +20,19 @@ const oldClear = new THREE.Color();
 const plane = new THREE.Plane();
 const clip = new THREE.Vector4();
 const corner = new THREE.Vector4();
+const view = new THREE.Frustum();
+const toClip = new THREE.Matrix4();
+
+/** Khung bao quanh phần đất thấp hơn mặt hồ lúc đầy nhất, theo tọa độ của cảnh */
+function lakeBox(world: WorldInfo) {
+  const box = new THREE.Box3();
+  const at = new THREE.Vector3();
+  for (let i = 0; i < SIZE * SIZE; i++) {
+    const [x, y] = [i % SIZE, Math.floor(i / SIZE)];
+    if (tileY(world, x, y) < SHORE) box.expandByPoint(at.set(x - SIZE / 2, 0, y - SIZE / 2));
+  }
+  return box.isEmpty() ? box : box.expandByVector(at.set(2, SHORE, 2));
+}
 
 /** Cắt bỏ mọi thứ nằm dưới mặt nước bằng cách nghiêng mặt cắt gần của camera (cách của Lengyel). */
 function clipBelow(camera: THREE.PerspectiveCamera, level: number) {
@@ -37,7 +53,8 @@ function clipBelow(camera: THREE.PerspectiveCamera, level: number) {
  * Vẽ núi, cây và con vật nhìn từ dưới mặt hồ lên vào một ảnh nhỏ để mặt nước soi bóng.
  * Dùng chung lớp với những thứ đổ bóng; trời và mây do shader của nước tự tính.
  */
-export function Reflection() {
+export function Reflection({ world }: { world: WorldInfo }) {
+  const lake = useMemo(() => lakeBox(world), [world]);
   const { target, mirror } = useMemo(() => {
     const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
     const mirror = new THREE.PerspectiveCamera();
@@ -56,6 +73,9 @@ export function Reflection() {
   useFrame(({ gl, scene, camera }) => {
     // Hồ đóng băng kín thì không còn gì để soi.
     if (sim.live.weather.ice > 0.97) return void (shared.uMirrorOn.value = 0);
+    // Hồ nằm ngoài khung nhìn thì khỏi vẽ.
+    camera.updateMatrixWorld();
+    if (!view.setFromProjectionMatrix(toClip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsBox(lake)) return void (shared.uMirrorOn.value = 0);
     // Vẽ thưa và chỉ ở khung hình lẻ, vì khung chẵn dành cho bóng đổ. Ma trận đi kèm ảnh
     // nên bóng soi vẫn nằm đúng chỗ khi xoay camera.
     if (sky.frame % (camera.position.y > 40 ? 4 : 2) !== 1 && shared.uMirrorOn.value) return;
@@ -65,7 +85,6 @@ export function Reflection() {
     if (target.width !== w || target.height !== h) target.setSize(w, h);
 
     const level = shared.uLake.value;
-    camera.updateMatrixWorld();
     eye.setFromMatrixPosition(camera.matrixWorld);
     camera.getWorldDirection(ahead).add(eye);
     mirror.position.set(eye.x, 2 * level - eye.y, eye.z);

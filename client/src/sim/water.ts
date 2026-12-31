@@ -1,6 +1,7 @@
 import { dayOf, hourFraction } from './calendar';
 import { record } from './chronicle';
-import { FOG, TICKS_PER_DAY, WATER, WEATHER } from './config';
+import { FOG, SPIRIT, TICKS_PER_DAY, WATER, WEATHER } from './config';
+import { misty } from './omens';
 import type { World } from './types';
 import { setWeather } from './weather';
 
@@ -57,9 +58,13 @@ function updateFog(w: World, dt: number) {
 }
 
 /** Tầm nhìn còn lại của con mồi: mưa át tiếng động, sương che mắt */
-export const preySight = (w: World) => (1 - w.weather.rain * WEATHER.rainSight) * (1 - w.weather.fog * FOG.preySight);
+export const preySight = (w: World, at?: Spot) => (1 - w.weather.rain * WEATHER.rainSight) * (1 - fogAt(w, at) * FOG.preySight);
 /** Sương che mắt cả thú săn, nhưng không xóa mùi như mưa nên chúng vẫn lần được tới bầy mồi */
-export const hunterSight = (w: World) => 1 - w.weather.fog * FOG.hunterSight;
+export const hunterSight = (w: World, at?: Spot) => 1 - fogAt(w, at) * FOG.hunterSight;
+
+type Spot = { x: number; y: number };
+/** Sương của trời, hoặc sương người chơi gọi xuống đúng chỗ này */
+const fogAt = (w: World, at?: Spot) => (at && w.miracles.length && misty(w, at) ? Math.max(w.weather.fog, SPIRIT.mistThick) : w.weather.fog);
 
 /** Gọi sương từ bảng Debug */
 export function forceFog(w: World, days: number) {

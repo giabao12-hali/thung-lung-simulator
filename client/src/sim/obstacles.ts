@@ -68,7 +68,12 @@ export const HOUSE = { r: 1.95, door: 2.5 };
 export const VAN = { r: 0.8 };
 function houseGap(w: World, x: number, y: number) {
   const s = w.shepherd;
-  if (!s) return 9;
+  if (!s) {
+    if (!w.settler) return 9;
+    const dx = x - w.settler.house.x;
+    const dy = y - w.settler.house.y;
+    return dx > 5 || dx < -5 || dy > 5 || dy < -5 ? 9 : Math.sqrt(dx * dx + dy * dy) - HOUSE.r;
+  }
   const house = Math.hypot(x - s.house.x, y - s.house.y) - HOUSE.r;
   return s.driving ? house : Math.min(house, Math.hypot(x - s.van.x, y - s.van.y) - VAN.r);
 }
@@ -185,7 +190,7 @@ export function routeTo(w: World, a: { x: number; y: number }, x: number, y: num
 
 /** Đường kẻ sẵn theo ô không biết có rào; nếu nó xuyên qua sân thì nhắm luôn ô ở phía bên kia. */
 export function beyondYard(w: World, next: Int32Array, tile: number): number {
-  if (!w.flock) return tile;
+  if (!w.flock && !w.settler) return tile;
   for (let k = 0; k < 16; k++) {
     const at = { x: (tile % SIZE) + 0.5, y: Math.floor(tile / SIZE) + 0.5 };
     if (!inYard(w, at, YARD.rail + 0.5) && houseGap(w, at.x, at.y) > 0.5) break;

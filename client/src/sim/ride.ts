@@ -165,7 +165,7 @@ export function threats(w: World): Threat[] {
   const foes = me && FOES[me.species];
   if (!me || !foes) return [];
   const { hear } = RIDE;
-  const reach = (me.state === State.Flee ? hear.run : me.state === State.Wander ? hear.walk : hear.still) * preySight(w);
+  const reach = (me.state === State.Flee ? hear.run : me.state === State.Wander ? hear.walk : hear.still) * preySight(w, me);
   const out: Threat[] = [];
   for (const h of w.animals) {
     if (!foes.includes(h.species)) continue;

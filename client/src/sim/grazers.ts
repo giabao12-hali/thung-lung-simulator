@@ -23,7 +23,7 @@ export function exposure(h: Animal): number {
 }
 
 export function spotEnemy(w: World, a: Animal, index: Index, sight: number): Animal | null {
-  const clear = preySight(w);
+  const clear = preySight(w, a);
   const seen = (h: Animal) => distance(a, h) < sight * clear * exposure(h) * stealth(w, h) * w.rng.range(0.8, 1.2);
   return (
     index.nearest('wolf', a.x, a.y, sight, seen) ??

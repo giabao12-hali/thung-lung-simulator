@@ -7,6 +7,7 @@ import { endBlaze, flammable, ignite } from './fire';
 import { Zone } from './habits';
 import { blessed, enroll } from './lineage';
 import { inYard } from './obstacles';
+import { heed } from './omens';
 import { powerOf, type Power } from './powerlist';
 import { tileAt } from './terrain';
 import type { Animal, DeathCause, Species, World } from './types';
@@ -48,7 +49,7 @@ export function refusal(w: World, power: Power, aim: Aim): string | null {
   if (!(aim.x >= 0 && aim.y >= 0 && aim.x < SIZE && aim.y < SIZE)) return 'Hãy chọn một chỗ trong bản đồ';
   const tile = tileAt(aim.x, aim.y);
   if (power === 'rain') return w.weather.temp < 0 ? 'Trời đang đóng băng, mưa không rơi được' : null;
-  if (power === 'ward') return null;
+  if (power === 'ward' || power === 'mist') return null;
   if (w.terrain.water[tile] || w.terrain.river[tile]) return 'Hãy chọn một chỗ trên đất liền';
   if (power !== 'call') return null;
   if (!aim.species || !residents(w.biome).includes(aim.species)) return 'Hãy chọn loài muốn gọi';
@@ -74,6 +75,9 @@ export function cast(w: World, power: Power, aim: Aim, spawn: Spawn): string | n
   } else if (power === 'ward') {
     w.miracles.push({ kind: 'ward', x, y, r: radius, until: w.tick + SPIRIT.wardDays * day });
     record(w, 'power', `Bạn dựng kết giới ở ${wet ? 'mặt hồ' : spot()}.`);
+  } else if (power === 'mist') {
+    w.miracles.push({ kind: 'mist', x, y, r: radius, until: w.tick + SPIRIT.mistDays * day });
+    record(w, 'power', `Bạn thả sương mù xuống ${wet ? 'mặt hồ' : spot()}.`);
   } else if (power === 'meteor') {
     w.miracles.push({ kind: 'meteor', x, y, r: radius, until: w.tick + SPIRIT.meteorTicks });
   } else if (power === 'sow') {
@@ -87,6 +91,8 @@ export function cast(w: World, power: Power, aim: Aim, spawn: Spawn): string | n
   } else if (power === 'bolt') {
     callBolt(w, x, y, tile);
   } else callHerd(w, x, y, aim.species!, spawn);
+  const patient = power === 'heal' ? w.animals.find((b) => b.id === aim.id) : undefined;
+  heed(w, power, patient ? { ...aim, x: patient.x, y: patient.y } : aim, patient?.species);
   return null;
 }
 

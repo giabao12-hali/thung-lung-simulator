@@ -14,6 +14,18 @@ it.each([['steppe', 7], ['steppe', 42], ['marsh', 7], ['forest', 42]] as const)(
   if (biome === 'steppe') expect(m.gate).toBeGreaterThan(100);
 });
 
+it('con vật sinh ra ở sát mép bản đồ thì đi được vào trong', () => {
+  for (const [biome, seed] of [['marsh', 7], ['forest', 1]] as const) {
+    const w = createWorld(seed, biome);
+    const out = (a: { x: number; y: number }) => a.x < 1 || a.y < 1 || a.x > SIZE - 1 || a.y > SIZE - 1;
+    const began = new Set(w.animals.filter(out).map((a) => a.id));
+    if (biome === 'marsh') expect(began.size).toBeGreaterThan(0);
+    for (let k = 0; k < TICKS_PER_DAY * 4; k++) step(w);
+    const left = w.animals.filter((a) => began.has(a.id) && out(a));
+    expect(left.length).toBeLessThanOrEqual(began.size / 4);
+  }
+});
+
 it('vào sân, ra sân và đi ngang đều có đường vòng tới đích', () => {
   for (const seed of [1, 7, 42, 99, 2024, 31337]) {
     const w = createWorld(seed, 'steppe');

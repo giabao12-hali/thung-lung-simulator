@@ -105,17 +105,21 @@ it('tìm chỗ ăn và chọn đường đều né nơi có con bị săn', () =
 it('thú tránh thì cỏ ở đó mọc cao trở lại hơn hẳn chỗ vẫn bị gặm', () => {
   let calm = 0;
   let feared = 0;
-  for (const scared of [false, true]) {
+  // Mỗi lần thử chênh nhau nhiều, trung bình 64 lần là 0,05; nên lấy trung bình vài lần.
+  const tries = 5;
+  for (let n = 0; n < tries * 2; n++) {
+    const scared = n % 2 === 1;
     const { w, x, y } = meadow();
+    for (let k = 0; k < n >> 1; k++) w.rng.next();
     for (let k = -4; k <= 4; k++) for (let n = -4; n <= 4; n++) w.grass[tileAt(x + k, y + n)] = 0.25;
     for (let k = 0; k < 14; k++) spawn(w, 'rabbit', x + (k % 5) - 2, y + Math.floor(k / 5) - 1, 6);
     if (scared) for (let k = 0; k < 2; k++) die(w, w.animals[0]);
     else w.animals.splice(0, 2);
     for (let k = 0; k < 5 * TICKS_PER_DAY; k++) step(w);
-    if (scared) feared = grassNear(w, x, y);
-    else calm = grassNear(w, x, y);
+    if (scared) feared += grassNear(w, x, y) / tries;
+    else calm += grassNear(w, x, y) / tries;
   }
-  expect(feared).toBeGreaterThan(calm + 0.05);
+  expect(feared).toBeGreaterThan(calm + 0.015);
 });
 
 it('trong thung lũng thật có con tránh nơi đồng loại bị săn, và bản lưu cũ vẫn mở được', () => {

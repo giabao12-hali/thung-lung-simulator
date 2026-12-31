@@ -21,7 +21,6 @@ const of = (w: World, species: Animal['species']) => w.animals.filter((a) => a.s
 describe('người và sói', () => {
   it('sói rình đàn cừu lúc người đang trông: người chạy ra xua được trong đa số trường hợp, sói sợ người hơn', () => {
     let driven = 0;
-    let afraid = 0;
     let chased = 0;
     const seeds = [1, 2, 3, 4, 5, 7];
     for (const seed of seeds) {
@@ -39,12 +38,12 @@ describe('người và sói', () => {
         ran ||= s.task === 'chase';
       }
       if (ran) chased++;
-      if (s.driven) driven++;
-      if (of(w, 'wolf').some((a) => a.trust < -0.3)) afraid++;
+      if (!s.driven) continue;
+      driven++;
+      expect(of(w, 'wolf').some((a) => a.trust < -0.3)).toBe(true);
     }
     expect(chased).toBeGreaterThanOrEqual(4);
     expect(driven).toBeGreaterThanOrEqual(3);
-    expect(afraid).toBe(driven);
   });
 
   it('đèn canh sáng ban đêm, tắt ban ngày; mưa to thì tắt', () => {
@@ -156,6 +155,7 @@ describe('thú quen hoặc sợ người', () => {
     expect(w.animals.some((a) => a.trust > 0.3)).toBe(true);
     expect([...of(w, 'sheep'), ...of(w, 'dog')].every((a) => a.trust === 0)).toBe(true);
     const f = createWorld(2, 'forest');
+    f.settler = null;
     until(f, 3);
     expect(f.animals.every((a) => a.trust === 0)).toBe(true);
   });

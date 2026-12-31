@@ -1,4 +1,4 @@
-import { CLIMATE, DECIDE_INTERVAL, FIRE, FLOCK, MARSH, RIDE, SPECIES, STALK, TICKS_PER_DAY, WARY, WEATHER, ZONES } from './config';
+import { CLIMATE, DECIDE_INTERVAL, FIRE, FLOCK, MARSH, RIDE, SHEPHERD, SPECIES, STALK, TICKS_PER_DAY, WARY, WEATHER, ZONES } from './config';
 import { dayOf, daylight, seasonOf } from './calendar';
 import { Zone } from './habits';
 import { Index, arrived, isHunter, jostle, move, zoneOf } from './body';
@@ -16,8 +16,10 @@ import { eat } from './needs';
 import { updatePowers } from './powers';
 import { control } from './prowl';
 import { rideOf } from './ride';
+import { updateSettler } from './settlers';
 import { updateShepherd } from './shepherd';
 import { flowField, tileAt } from './terrain';
+import { fadeTrust, getUsed } from './wary';
 import { State, type Animal, type DeathCause, type Species, type World } from './types';
 
 const index = new Index();
@@ -86,6 +88,9 @@ export function updateAnimals(w: World) {
   updateHunts(w, index);
   updateFlock(w);
   updateShepherd(w);
+  updateSettler(w);
+  if (w.tick % TICKS_PER_DAY === 0) fadeTrust(w);
+  if (w.tick % SHEPHERD.every === 0) getUsed(w, SHEPHERD.every);
   updateMarsh(w);
   updateAlpine(w);
   updatePowers(w, dead);

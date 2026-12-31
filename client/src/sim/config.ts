@@ -294,6 +294,9 @@ export const SPIRIT = {
   thriving: 6,
   lush: 0.5,
   rainDays: 0.5,
+  /** Sương mù gọi xuống: kéo dài bao nhiêu nhịp, và che mắt thú ở trong đó tới đâu so với sương dày nhất của trời */
+  mistDays: 2,
+  mistThick: 1,
   /** Độ ẩm mà mưa lành đưa đất tới */
   soaked: 0.75,
   wardDays: 2,
@@ -356,9 +359,9 @@ export const SPECIES = {
     litter: [2, 3],
     /** Ngừng sinh khi quanh đây đã có quá chừng này con trưởng thành; đây là nút chỉnh số thỏ mạnh nhất */
     crowdRadius: 6,
-    crowdLimit: 6,
+    crowdLimit: 4,
     breedSeasons: [true, true, false, false],
-    start: 110,
+    start: 77,
     /** Đầu xuân và đầu thu, nếu còn ít hơn `rescueBelow` con thì có thể có `migrate` con từ ngoài núi tới */
     rescueBelow: 12,
     migrate: 14,
@@ -730,18 +733,117 @@ export const SHEPHERD = {
   shuns: 0.3,
 };
 
+/** Tiều phu, người đánh cá và kiểm lâm. Giờ là phần của một ngày, 0 = nửa đêm. */
+export const SETTLER = {
+  every: 4,
+  wake: 0.25,
+  wakeWinter: 0.29,
+  dusk: 0.66,
+  /** Phải về tới nhà trước giờ này; mỗi ô đường về tính chừng này của một ngày */
+  homeBy: 0.93,
+  perTile: { woodcutter: 0.024, fisher: 0.017, ranger: 0.03 },
+  /** Quá giờ này mà chưa ra khỏi nhà thì để mai */
+  lastStart: 0.45,
+  pace: { woodcutter: 0.14, fisher: 0.13, ranger: 0.17, laden: 0.13, run: 0.18, row: 0.16 },
+  /** Củi hoặc cá trong nhà: mỗi nhịp dùng chừng này, lạnh dưới `coldFrom` độ thì mỗi độ tốn thêm chừng này; đủ mức này thì nghỉ */
+  eats: 0.015,
+  coldFrom: 8,
+  warms: 0.0025,
+  enough: 0.95,
+  /** Điềm lạ làm một chỗ thành thiêng trong bao nhiêu nhịp, rộng thêm bao nhiêu ô */
+  sacredFor: 24,
+  sacredBy: 3,
+  wood: {
+    /** Khoảnh rừng cách nhà bao xa, rộng chừng nào, có ít nhất chừng này gỗ mới đáng chặt, và chừa lại mấy cây */
+    at: [6, 13],
+    coupe: 3.6,
+    worth: 5,
+    spare: 3,
+    /** Cây lớn từ mức này mới chặt; mỗi chuyến mấy cây; mỗi cây mất bao nhiêu tick, thành bao nhiêu phần kho củi */
+    ripe: 0.6,
+    trees: 3,
+    chop: 18,
+    log: 0.03,
+    saplings: 5,
+    dig: 8,
+  },
+  fish: {
+    /** Quãng thuyền đi từ bến */
+    reach: [6, 12],
+    cast: 60,
+    /** Một mẻ lưới vớt chừng này phần cá quanh đó, thành bao nhiêu phần kho; mỗi nhịp cá mọc lại; diệc bắt được một con thì bớt chừng này */
+    share: 0.3,
+    worth: 0.35,
+    regrow: 0.07,
+    byHeron: 0.004,
+  },
+  care: {
+    /** Đi tuần cách nhà chừng này, và không theo con nào ra xa hơn chừng này */
+    at: [9, 16],
+    range: 18,
+    /** Thấy con yếu từ bao xa, và lần theo dấu chân trên tuyết từ bao xa */
+    sees: 8,
+    tracks: 15,
+    weak: 0.2,
+    /** Con to dễ nhận ra và đáng cứu trước */
+    size: { rabbit: 0.4, fox: 0.7, deer: 1, wolf: 0.9, goat: 1.1 } as Partial<Record<Species, number>>,
+    /** Cho ăn tới mức này, mất bao nhiêu tick; con được cứu quen người thêm chừng này */
+    meal: 0.6,
+    tend: 16,
+    /** Đang cứu dở thì ở lại muộn nhất tới giờ này */
+    latest: 0.73,
+    trust: 0.35,
+  },
+};
+
+/** Thái độ của người chăn cừu với sói: `grudge` từ 0 (hiền hòa) tới 1 (căm ghét), và sức nặng của các điềm báo */
+export const OMEN = {
+  /** Tính khí riêng của mỗi người: mức giận lúc bình thường */
+  temper: [0.12, 0.42],
+  wary: 0.35,
+  hateful: 0.65,
+  /** Mỗi nhịp trở về mức thường chừng này phần */
+  fades: 0.018,
+  /** Giận thêm khi biết mất một con cừu, khi phải đi xua sói một lần, và khi chó phải đuổi sói một lần */
+  perSheep: 0.32,
+  perChase: 0.08,
+  perBark: 0.02,
+  /** Thấy điềm từ bao xa; điềm ở đồng cỏ và ở lán phải gần chừng nào */
+  sees: 14,
+  pasture: 9,
+  /** Mỗi điềm làm nguôi đi bao nhiêu */
+  calms: { sow: 0.2, rain: 0.15, wolf: 0.25, heal: 0.15, ward: 0.12, mist: 0.05, dread: 0.25 },
+  /** Cùng một điềm trong chừng này nhịp thì mỗi lần sau chỉ còn chừng này sức nặng; từ lần thứ mấy thì hết thiêng */
+  remembers: 24,
+  wears: 0.5,
+  dull: 3,
+  /** Sét đánh gần thì trốn trong nhà bao nhiêu nhịp; sao băng thì gấp đôi */
+  hides: 2,
+  /** Khi hiền thì sói phải vào gần đàn chừng này mới đuổi; khi căm ghét thì đuổi xa thêm chừng này */
+  tooClose: 5,
+  reach: 4,
+  /** Hiền thì thú mau quen người hơn, căm ghét thì chậm hơn */
+  gain: { gentle: 1.25, wary: 1, hateful: 0.6 },
+  /** Đi tìm sói: xa nhất bao nhiêu ô, cách mấy ngày một lần, phải về trước giờ nào, sói sợ bao lâu */
+  raid: { far: 45, every: 2, until: 0.6, scare: 0.25, scaredFor: 700, reach: 9 },
+  /** Hiếm khi giết: khả năng mỗi lần tới nơi, nhiều nhất mỗi năm một con, và không bao giờ khi bầy còn ít thế này */
+  cull: { chance: 0.25, spares: 5, relief: 0.4 },
+};
+
 /** Thú hoang quen hay sợ người chăn cừu; `trust` của mỗi con đi từ -1 (rất sợ) qua 0 (dè chừng) tới 1 (quen) */
 export const WARY = {
   /** Người tới gần hơn chừng này ô thì tránh, khi chưa quen */
-  flight: { rabbit: 3, deer: 6.5, fox: 5.5, wolf: 6 } as Partial<Record<Species, number>>,
-  most: { rabbit: 1, deer: 1, fox: 0.9, wolf: 0.7 } as Partial<Record<Species, number>>,
+  flight: { rabbit: 3, deer: 6.5, fox: 5.5, wolf: 6, heron: 5.5 } as Partial<Record<Species, number>>,
+  most: { rabbit: 1, deer: 1, fox: 0.9, wolf: 0.7, heron: 0.9 } as Partial<Record<Species, number>>,
   /** Quen nhanh hay chậm */
-  learns: { rabbit: 1, deer: 1, fox: 0.7, wolf: 0.4 } as Partial<Record<Species, number>>,
+  learns: { rabbit: 1, deer: 1, fox: 0.7, wolf: 0.4, heron: 1 } as Partial<Record<Species, number>>,
   /** Quen hẳn thì khoảng tránh ngắn đi chừng này phần; sợ hẳn thì dài thêm chừng này phần */
   calmed: 0.8,
   spooked: 0.6,
   louder: 1.3,
   /** Thấy người ở trong khoảng này mà không sao thì mỗi tick quen thêm `gain`; bị xe hay người đuổi sói lướt sát thì sợ thêm */
+  /** Ếch lặn khi người hay thuyền tới gần chừng này */
+  frog: 2.2,
   sees: 11,
   gain: 0.0015,
   startle: 4,

@@ -1,5 +1,6 @@
 import { distance, openWay, setTarget } from './body';
-import { SIZE, WARY } from './config';
+import { SETTLER, OMEN, SIZE, WARY } from './config';
+import { stanceOf } from './omens';
 import { tileAt } from './terrain';
 import { State, type Animal, type World } from './types';
 
@@ -13,8 +14,17 @@ const shyOf = (a: Animal) => WARY.flight[a.species] ?? 0;
 export const isWary = (a: Animal) => shyOf(a) > 0;
 const foldOf = (w: World) => ({ x: (w.flock!.fold % SIZE) + 0.5, y: Math.floor(w.flock!.fold / SIZE) + 0.5 });
 
-/** Đang chạy, đang lái xe hay đang la hét thì con vật nào cũng ngại hơn */
-const loud = (w: World) => w.shepherd!.driving || w.shepherd!.task === 'chase' || w.shepherd!.task === 'fire';
+/** Người của bản đồ này, dù làm nghề gì */
+const personOf = (w: World) => w.shepherd ?? w.settler;
+/** Người đang ở ngoài trời và ở gần đây hơn `r` */
+export function personNear(w: World, at: { x: number; y: number }, r: number) {
+  const p = personOf(w);
+  return p && !p.inside && distance(p.body, at) < r ? p.body : null;
+}
+
+/** Đang chạy, đang lái xe, đang la hét hay đang đốn cây thì con vật nào cũng ngại hơn */
+const loud = (w: World) =>
+  w.settler ? w.settler.task === 'fell' && w.settler.body.state === State.Alert : w.shepherd!.driving || w.shepherd!.task === 'chase' || w.shepherd!.task === 'raid' || w.shepherd!.task === 'fire';
 
 /** 1 = chưa quen chút nào; nhỏ dần khi đã quen, lớn hơn 1 khi từng bị xua đuổi */
 export const nerves = (a: Animal) => (a.trust > 0 ? 1 - a.trust * WARY.calmed : 1 - a.trust * WARY.spooked);
@@ -36,17 +46,19 @@ export function shift(a: Animal, by: number) {
 
 /** Gọi mỗi `ticks` tick: con nào đang thấy người, hoặc thấy đèn, thì quen thêm hay sợ thêm một chút. */
 export function getUsed(w: World, ticks: number) {
-  const s = w.shepherd;
-  if (!s || (s.inside && !s.lamp)) return;
+  const s = personOf(w);
+  const lamp = !!w.shepherd?.lamp;
+  if (!s || (s.inside && !lamp)) return;
   const noisy = loud(w);
-  const fold = foldOf(w);
+  const fold = lamp ? foldOf(w) : null;
+  const mood = w.shepherd ? OMEN.gain[stanceOf(w.shepherd)] : 1;
   for (const a of w.animals) {
     if (!isWary(a)) continue;
-    const pace = WARY.learns[a.species] ?? 1;
+    const pace = (WARY.learns[a.species] ?? 1) * mood;
     const d = s.inside ? Infinity : distance(a, s.body);
     if (noisy && d < WARY.startle) shift(a, -WARY.scare * ticks);
     else if (!noisy && d < WARY.sees) shift(a, WARY.gain * pace * ticks);
-    else if (s.lamp && (a.species === 'wolf' || a.species === 'fox') && distance(a, fold) < WARY.lamp + 4) shift(a, WARY.gain * pace * 0.5 * ticks);
+    else if (fold && (a.species === 'wolf' || a.species === 'fox') && distance(a, fold) < WARY.lamp + 4) shift(a, WARY.gain * pace * 0.5 * ticks);
   }
 }
 
@@ -57,23 +69,30 @@ export function fadeTrust(w: World) {
 
 /** Người đang ở quá gần thì tránh ra. */
 export function shyAway(w: World, a: Animal): boolean {
-  const s = w.shepherd;
+  const s = personOf(w);
   if (!s || !isWary(a)) return false;
+  // Con lả thì không chạy khỏi kiểm lâm đang tới cứu, lại gần rồi thì nằm yên chờ.
+  if (w.settler?.kind === 'ranger' && w.settler.patient === a.id) {
+    if (s.inside || distance(a, s.body) > SETTLER.care.sees) return false;
+    setTarget(a, State.Rest, a.x, a.y);
+    return true;
+  }
   const bold = nerves(a) * (a.energy < WARY.hungry ? 0.5 : 1);
   const reach = shyOf(a) * bold * (!s.inside && loud(w) ? WARY.louder : 1);
   let from: { x: number; y: number } | null = null;
   let near = Infinity;
   if (!s.inside && distance(a, s.body) < reach) [from, near] = [s.body, distance(a, s.body)];
   // Thú săn không la cà trong vùng sáng của đèn.
-  if (!from && s.lamp && (a.species === 'wolf' || a.species === 'fox') && distance(a, foldOf(w)) < WARY.lamp * bold) [from, near] = [foldOf(w), Infinity];
+  if (!from && w.shepherd?.lamp && (a.species === 'wolf' || a.species === 'fox') && distance(a, foldOf(w)) < WARY.lamp * bold) [from, near] = [foldOf(w), Infinity];
   if (!from) return false;
   if (a.species === 'rabbit' && w.burrow[tileAt(a.x, a.y)]) {
     setTarget(a, State.Hide, a.x, a.y, 'shy');
     return true;
   }
-  const to = openWay(w, a, Math.atan2(a.y - from.y, a.x - from.x), WARY.step);
+  const to = openWay(w, a, Math.atan2(a.y - from.y, a.x - from.x), a.species === 'heron' ? WARY.step * 2 : WARY.step);
   // Không còn lối tránh thì cứ làm việc của mình.
   if (distance(to, from) <= distance(a, from)) return false;
-  setTarget(a, near < reach * 0.45 ? State.Flee : State.Wander, to.x, to.y, 'shy');
+  // Diệc thì bay hẳn sang chỗ khác.
+  setTarget(a, a.species === 'heron' || near < reach * 0.45 ? State.Flee : State.Wander, to.x, to.y, 'shy');
   return true;
 }

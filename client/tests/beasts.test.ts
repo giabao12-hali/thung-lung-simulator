@@ -45,8 +45,9 @@ it('cáo nhắm con thỏ trước mặt, tới gần mới vồ được, bắt
   rest[0].x = a.x + 1.2;
   expect(look(w, a).quarry).toMatchObject({ reach: true, mood: 'calm' });
   expect(chances(w, a).strike).toBe(true);
+  // Đo trên 480 lần thì trúng chừng 30%.
   let caught = 0;
-  for (let n = 0; n < 12; n++) {
+  for (let n = 0; n < 36; n++) {
     const s = scene('fox', [['rabbit', 1.2], ['rabbit', -6], ['rabbit', -6, 1], ['rabbit', -6, 2], ['rabbit', -6, 3], ['rabbit', -6, 4]]);
     s.w.rng.state = n * 7919 + 13;
     const before = s.a.energy;
@@ -59,7 +60,7 @@ it('cáo nhắm con thỏ trước mặt, tới gần mới vồ được, bắt
     expect(s.a.energy).toBeGreaterThan(before + 0.2);
   }
   expect(caught).toBeGreaterThan(3);
-  expect(caught).toBeLessThan(12);
+  expect(caught).toBeLessThan(30);
 });
 
 /** Dấu báo vào tầm rồi thì vồ phải có cơ hội trúng, dù cáo chậm hay thỏ nhanh hơn thường */

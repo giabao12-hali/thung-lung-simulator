@@ -1,13 +1,14 @@
 import type { Genes } from './genes';
 import type { Biome } from './biomes';
 import type { Books } from './ledger';
+import type { Power } from './powerlist';
 import type { Rivers } from './rivers';
 import type { Rng } from './rng';
 
 export const ALL_SPECIES = ['rabbit', 'fox', 'deer', 'wolf', 'sheep', 'dog', 'frog', 'heron', 'buffalo', 'goat'] as const;
 export type Species = (typeof ALL_SPECIES)[number];
 export type Hunter = 'fox' | 'wolf';
-export type DeathCause = 'hunger' | 'thirst' | 'hunted' | 'age' | 'fire' | 'ice' | 'meteor';
+export type DeathCause = 'hunger' | 'thirst' | 'hunted' | 'age' | 'fire' | 'ice' | 'meteor' | 'culled';
 
 export const enum State {
   Wander,
@@ -161,7 +162,22 @@ export interface Shepherd {
   /** Ngày biên niên sử kể chuyện xua sói gần nhất, và đã kể chuyện thú quen người */
   told: number;
   befriended: boolean;
+  /** Giận bầy sói tới đâu, 0..1; thái độ mà biên niên sử kể gần nhất */
+  grudge: number;
+  toldStance: Stance;
+  /** Các điềm gần đây, và điều người này nghĩ về điềm mới nhất */
+  signs: { power: Power; day: number }[];
+  sign: { text: string; day: number } | null;
+  /** Trốn trong nhà tới tick này */
+  hideUntil: number;
+  /** Ngày gần nhất đi tìm sói; số lần đi trong đời; năm gần nhất đã giết sói, và tổng số */
+  raided: number;
+  raids: number;
+  culledIn: number;
+  culled: number;
 }
+/** Thái độ với sói */
+export type Stance = 'gentle' | 'wary' | 'hateful';
 /** Một con cừu bị sói bắt */
 export interface Loss {
   name: string;
@@ -169,7 +185,53 @@ export interface Loss {
   y: number;
   day: number;
 }
-export type ShepherdTask = 'chase' | 'light' | 'guard' | 'sleep' | 'indoors' | 'gate' | 'lead' | 'watch' | 'mow' | 'carry' | 'count' | 'home' | 'shelter' | 'tend' | 'fire';
+export type ShepherdTask = 'raid' | 'hide' | 'chase' | 'light' | 'guard' | 'sleep' | 'indoors' | 'gate' | 'lead' | 'watch' | 'mow' | 'carry' | 'count' | 'home' | 'shelter' | 'tend' | 'fire';
+
+/** Tiều phu, người đánh cá hoặc kiểm lâm; đi lại bằng `body` nhưng không phải một con vật */
+export interface Settler {
+  kind: 'woodcutter' | 'fisher' | 'ranger';
+  name: string;
+  house: { x: number; y: number; dir: number };
+  body: Animal;
+  /** Bến thuyền: chỗ đứng trên bờ và chỗ neo thuyền */
+  pier: { x: number; y: number; bx: number; by: number } | null;
+  task: SettlerTask;
+  inside: boolean;
+  since: number;
+  /** Ngày gần nhất đã xong việc */
+  done: number;
+  /** Đang mang về, và trong nhà còn bao nhiêu củi hay cá, 0..1 */
+  load: number;
+  stock: number;
+  /** Số cây đã chặt, số chuyến thuyền hoặc số con đã cứu: trong năm nay, và từ trước tới nay */
+  count: number;
+  total: number;
+  /** Đã mấy lần nghĩ mà không nhích được; đang lách ra hướng khác tới tick nào; chỗ đứng lần nghĩ trước */
+  stuck: number;
+  dodge: number;
+  was: { x: number; y: number };
+  /** Nơi đang tới và đường tới đó; đường về nhà, về bến */
+  goal: { x: number; y: number } | null;
+  way: Int32Array | null;
+  toHome: Int32Array;
+  toPier: Int32Array | null;
+  /** Khoảnh rừng đang chặt, chọn từ năm nào; khoảnh đã chặt đang trồng lại */
+  patch: { x: number; y: number } | null;
+  patchYear: number;
+  bare: { x: number; y: number } | null;
+  afloat: boolean;
+  boat: { x: number; y: number; dir: number } | null;
+  /** Kiểm lâm: con đang tới cứu; tiều phu: số cây đã trồng trong ngày */
+  patient: number;
+  last: { name: string; species: Species; day: number } | null;
+  told: number;
+  /** Những chỗ coi là thiêng vì điềm lạ, không chặt cây hay thả lưới ở đó */
+  taboo: { x: number; y: number; r: number; until: number }[];
+  signs: { power: Power; day: number }[];
+  sign: { text: string; day: number } | null;
+  hideUntil: number;
+}
+export type SettlerTask = 'sleep' | 'indoors' | 'hide' | 'home' | 'shelter' | 'fire' | 'fell' | 'plant' | 'haul' | 'launch' | 'row' | 'fish' | 'rowback' | 'mend' | 'patrol' | 'track' | 'aid';
 
 /** Riêng của đầm lầy */
 export interface Marsh {
@@ -177,6 +239,8 @@ export interface Marsh {
   mud: Float32Array;
   /** Ô nước nông sát bờ */
   shallow: Uint8Array;
+  /** Cá trong từng khúc hồ, theo ô lớn, 1 = đầy */
+  fish: Float32Array;
   /** Số ếch diệc bắt được trong năm nay */
   eaten: number;
   /** Ngày biên niên sử kể chuyện trâu húc sói gần nhất; năm gần nhất đã kể chuyện ếch kêu */
@@ -406,7 +470,7 @@ export interface Blaze {
 
 /** Phép của người chơi đang có hiệu lực tại một chỗ, tới tick `until`. Sao băng: `until` là lúc chạm đất. */
 export interface Miracle {
-  kind: 'rain' | 'ward' | 'meteor';
+  kind: 'rain' | 'ward' | 'meteor' | 'mist';
   x: number;
   y: number;
   r: number;
@@ -464,6 +528,7 @@ export interface World {
   hunts: Hunt[];
   flock: Flock | null;
   shepherd: Shepherd | null;
+  settler: Settler | null;
   marsh: Marsh | null;
   alpine: Alpine | null;
   /** Ký ức về nơi đồng loại bị săn, theo ô đất; phai dần mỗi ngày */

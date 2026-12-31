@@ -172,7 +172,7 @@ function burnt(inside: Row[], others: Row[]) {
   return { now, usual: rest ? ((others.reduce((n, r) => n + r.climate.burnt, 0) / TILES) * days(inside)) / rest : 0 };
 }
 
-const CAUSES: DeathCause[] = ['hunger', 'thirst', 'age', 'fire', 'ice', 'meteor'];
+const CAUSES: DeathCause[] = ['hunger', 'thirst', 'age', 'fire', 'ice', 'meteor', 'culled'];
 
 /** Nguyên nhân làm một loài giảm (down) hoặc tăng trong khoảng [from, to] */
 function change(rows: Row[], s: Species, from: number, to: number, down: boolean, arrivals = false): Explanation | null {

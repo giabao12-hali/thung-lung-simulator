@@ -5,7 +5,7 @@ import type { Activity, SkipTo } from '../sim/activities';
 import type { Deed, Threat } from '../sim/ride';
 import type { Power } from '../sim/powerlist';
 import type { ChronicleEntry, Miracle, Sample, Sky, Species } from '../sim/types';
-import type { FlockFrame, ShepherdFrame, AnimalDetail, FromWorker, LandPulse, LandShape, LovedOne, Saving, Stats, ToWorker, WeatherFrame } from './protocol';
+import type { FlockFrame, SettlerFrame, SettlerPlace, ShepherdFrame, AnimalDetail, FromWorker, LandPulse, LandShape, LovedOne, Saving, Stats, ToWorker, WeatherFrame } from './protocol';
 import type { ValleyInfo } from './storage';
 
 export interface WorldInfo {
@@ -23,6 +23,7 @@ export interface WorldInfo {
   fold: number | null;
   /** Nhà người chăn cừu, nếu có */
   house: { x: number; y: number; dir: number } | null;
+  settler: SettlerPlace | null;
 }
 
 export interface News {
@@ -143,6 +144,8 @@ class SimClient {
     flock: null as FlockFrame | null,
     shepherd: null as ShepherdFrame | null,
     shepherdBefore: null as ShepherdFrame | null,
+    settler: null as SettlerFrame | null,
+    settlerBefore: null as SettlerFrame | null,
     carrion: [] as number[],
     miracles: [] as Miracle[],
     /** Thú săn mà con đang nhập vai nghe thấy, nguy hiểm nhất đứng trước */
@@ -424,6 +427,8 @@ class SimClient {
       live.flock = msg.flock;
       live.shepherdBefore = live.shepherd;
       live.shepherd = msg.shepherd;
+      live.settlerBefore = live.settler;
+      live.settler = msg.settler;
       live.carrion = msg.carrion;
       live.miracles = msg.miracles;
       live.threats = msg.threats;
@@ -445,13 +450,14 @@ class SimClient {
     } else if (msg.type === 'world') {
       live.previous = live.current = new Float32Array(0);
       live.tick = live.previousTick = 0;
-      const { biome, fresh, seed, height, waterLevel, land, zone, river, riverTop, downstream, fold, house } = msg;
+      const { biome, fresh, seed, height, waterLevel, land, zone, river, riverTop, downstream, fold, house, settler } = msg;
       this.selectedId = null;
       live.goTo = null;
       live.miracles = [];
       live.shepherd = live.shepherdBefore = null;
+      live.settler = live.settlerBefore = null;
       live.casts = [];
-      this.set({ world: { biome, seed, height, waterLevel, land, zone, river, riverTop, downstream, fold, house }, aiming: null, calling: null, refused: null, selected: null, person: false, life: null, following: false, riding: null });
+      this.set({ world: { biome, seed, height, waterLevel, land, zone, river, riverTop, downstream, fold, house, settler }, aiming: null, calling: null, refused: null, selected: null, person: false, life: null, following: false, riding: null });
       if (fresh) this.setOverview(true);
       if (this.waiting !== null) this.select(this.waiting);
       this.waiting = null;

@@ -63,7 +63,7 @@ export function quarryOf(w: World, a: Animal): Animal | null {
   const kinds: readonly Species[] = PREY[a.species];
   const plan = a.species === 'wolf' ? w.hunts.find((h) => h.leader === a.leader) : undefined;
   const chosen = plan && w.animals.find((b) => b.id === plan.prey);
-  const vision = visionOf(a) * hunterSight(w);
+  const vision = visionOf(a) * hunterSight(w, a);
   let best: Animal | null = null;
   let score = Infinity;
   for (const p of w.animals) {

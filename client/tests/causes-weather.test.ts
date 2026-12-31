@@ -16,7 +16,7 @@ describe('tìm đúng nguyên nhân chính trong tình huống dựng sẵn', ()
   });
 
   it('cháy', () => {
-    const x = staged(8, 'forest', 'deer', 54, 12, (w, k) => {
+    const x = staged(104, 'forest', 'deer', 54, 12, (w, k) => {
       if (!daily(k) || k >= 4 * TICKS_PER_DAY) return;
       setWeather(w, 'clear', 2);
       for (let n = 0; n < 4; n++) forceFire(w);

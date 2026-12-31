@@ -9,7 +9,8 @@ export type Activity =
   | 'ford'
   | 'openWater' | 'breakIce' | 'eatSnow' | 'onIce' | 'warm'
   | 'sheepHunt' | 'bunch' | 'bark' | 'herd' | 'lure' | 'atFold' | 'sheepBirth' | 'dogBirth'
-  | 'shepherdOut' | 'shepherdMow' | 'shepherdCount' | 'shepherdChase' | 'shepherdGuard' | 'shy'
+  | 'shepherdOut' | 'shepherdMow' | 'shepherdCount' | 'shepherdChase' | 'shepherdRaid' | 'shepherdGuard' | 'shy'
+  | 'woodFell' | 'woodPlant' | 'fisherRow' | 'fisherNet' | 'rangerPatrol' | 'rangerAid'
   | 'buffaloHunt' | 'charge' | 'ring' | 'wallow' | 'heronFish' | 'heronFly' | 'dive' | 'croak' | 'hibernate' | 'mired'
   | 'frogBirth' | 'heronBirth' | 'buffaloBirth'
   | 'goatHunt' | 'climb' | 'perch' | 'duel' | 'snowhole' | 'plunge' | 'scavenge' | 'tail' | 'goatBirth'
@@ -37,6 +38,7 @@ export const ACTIVITY_GROUPS: { title: string; only?: Biome; items: Entry[] }[] 
       { key: 'shepherdMow', label: 'Người cắt, gánh cỏ', forced: false },
       { key: 'shepherdCount', label: 'Người đếm cừu ở cổng', forced: false },
       { key: 'shepherdChase', label: 'Người xua sói', forced: false },
+      { key: 'shepherdRaid', label: 'Người đi tìm sói để xua', forced: true },
       { key: 'shepherdGuard', label: 'Người thắp đèn, thức canh', forced: false },
       { key: 'shy', label: 'Thú tránh người, tránh đèn', forced: false },
       { key: 'sheepBirth', label: 'Cừu sắp sinh con', forced: true },
@@ -44,9 +46,21 @@ export const ACTIVITY_GROUPS: { title: string; only?: Biome; items: Entry[] }[] 
     ],
   },
   {
+    title: 'Tiều phu',
+    only: 'forest',
+    items: [
+      { key: 'woodFell', label: 'Đi chặt cây già', forced: false },
+      { key: 'woodPlant', label: 'Trồng cây non', forced: false },
+      { key: 'shy', label: 'Thú tránh người', forced: false },
+    ],
+  },
+  {
     title: 'Đầm lầy',
     only: 'marsh',
     items: [
+      { key: 'fisherRow', label: 'Người chèo thuyền', forced: false },
+      { key: 'fisherNet', label: 'Người thả lưới', forced: false },
+      { key: 'shy', label: 'Thú tránh người', forced: false },
       { key: 'buffaloHunt', label: 'Sói vây đàn trâu', forced: true },
       { key: 'charge', label: 'Trâu húc sói', forced: false },
       { key: 'ring', label: 'Trâu đứng vòng che con', forced: false },
@@ -66,6 +80,9 @@ export const ACTIVITY_GROUPS: { title: string; only?: Biome; items: Entry[] }[] 
     title: 'Núi tuyết',
     only: 'snow',
     items: [
+      { key: 'rangerPatrol', label: 'Kiểm lâm đi tuần', forced: false },
+      { key: 'rangerAid', label: 'Kiểm lâm cứu con yếu', forced: true },
+      { key: 'shy', label: 'Thú tránh người', forced: false },
       { key: 'goatHunt', label: 'Sói săn dê núi', forced: true },
       { key: 'climb', label: 'Dê leo vách tránh sói', forced: false },
       { key: 'perch', label: 'Dê đứng trên vách canh sói', forced: false },

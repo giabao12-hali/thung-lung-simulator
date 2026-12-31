@@ -27,6 +27,7 @@ const DIED: Record<DeathCause, string> = {
   fire: 'chết cháy',
   ice: 'chết vì sụt băng',
   meteor: 'chết vì sao băng rơi trúng',
+  culled: 'bị người chăn cừu giết',
 };
 const lower = (w: World, s: Species) => nameIn(s, w.biome).toLowerCase();
 const upperFirst = (s: string) => s[0].toUpperCase() + s.slice(1);
@@ -123,6 +124,8 @@ export const drove = (w: World, dog: Animal) => note(w, lifeOf(w, dog), 'guard',
 export const climbedOut = (w: World, a: Animal) => note(w, lifeOf(w, a), 'ice', 'Sụt băng nhưng ngoi lên được', 0.1);
 
 export const blessed = (w: World, a: Animal) => note(w, lifeOf(w, a), 'blessing', 'Được bạn chữa lành', 0.1);
+
+export const rescued = (w: World, a: Animal, who: string) => note(w, lifeOf(w, a), 'blessing', `Kiệt sức, được ${who} cứu`, 0.1);
 
 /** Gọi sau khi đàn con đã sinh xong và đã biết con nào đực, con nào cái. */
 export function gaveBirth(w: World, mother: Animal, litter: Animal[]) {

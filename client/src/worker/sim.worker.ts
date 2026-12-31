@@ -2,6 +2,7 @@ import { goodHaunts } from '../sim/ambush';
 import { dayOf } from '../sim/calendar';
 import { shunned } from '../sim/dread';
 import { DAYS_PER_YEAR, SHEPHERD, SIZE, SPECIES, TICKS_PER_DAY, TICKS_PER_SECOND, TILES, WARY } from '../sim/config';
+import { fishLeft } from '../sim/settlers';
 import { isWary } from '../sim/wary';
 import { forNeighbours, tileAt } from '../sim/terrain';
 import { ALL_ACTIVITIES } from '../sim/activities';
@@ -14,6 +15,7 @@ import { forceFog } from '../sim/water';
 import { setWeather } from '../sim/weather';
 import { leap } from '../sim/alpine';
 import { mudAt } from '../sim/marsh';
+import { stanceOf } from '../sim/omens';
 import { cast, spiritPerDay } from '../sim/powers';
 import { spawn } from '../sim/animals';
 import { Index, arrived } from '../sim/body';
@@ -100,8 +102,10 @@ function sendFrame(w: World) {
   const flock = w.flock && { out: w.flock.out, hay: w.flock.hay };
   const count = (s: Animal['species']) => w.animals.reduce((n, a) => n + (a.species === s ? 1 : 0), 0);
   const p = w.shepherd;
-  const shepherd = p && { name: p.name, x: p.body.x, y: p.body.y, heading: p.body.heading, task: p.task, inside: p.inside, driving: p.driving, van: { ...p.van }, cutting: p.load > 0 && !p.driving, load: p.load, most: SHEPHERD.most, loads: p.loads, lamp: p.lamp, worried: p.worry > SHEPHERD.anxious, driven: p.driven, lost: p.lost, last: p.losses.length ? { name: p.losses.at(-1)!.name, ago: dayOf(w.tick) - p.losses.at(-1)!.day } : null, tame: w.animals.reduce((n, a) => n + (a.trust >= WARY.tame ? 1 : 0), 0), sheep: count('sheep'), dogs: count('dog') };
-  send({ type: 'frame', tick: w.tick, animals: out, hunt: hunt?.leader ?? 0, quarry, weather: weatherOf(w), flock, shepherd, carrion: w.alpine?.carrion.flatMap((c) => [c.x, c.y, c.meat]) ?? [], spirit: w.spirit, spiritPerDay: spiritPerDay(w), miracles: w.miracles, threats: threats(w) }, [out.buffer]);
+  const shepherd = p && { name: p.name, x: p.body.x, y: p.body.y, heading: p.body.heading, task: p.task, inside: p.inside, driving: p.driving, van: { ...p.van }, cutting: p.load > 0 && !p.driving, load: p.load, most: SHEPHERD.most, loads: p.loads, lamp: p.lamp, worried: p.worry > SHEPHERD.anxious, driven: p.driven, grudge: p.grudge, stance: stanceOf(p), sign: p.sign && { text: p.sign.text, ago: dayOf(w.tick) - p.sign.day }, culled: p.culled, lost: p.lost, last: p.losses.length ? { name: p.losses.at(-1)!.name, ago: dayOf(w.tick) - p.losses.at(-1)!.day } : null, tame: w.animals.reduce((n, a) => n + (a.trust >= WARY.tame ? 1 : 0), 0), sheep: count('sheep'), dogs: count('dog') };
+  const e = w.settler;
+  const settler = e && { kind: e.kind, name: e.name, x: e.body.x, y: e.body.y, heading: e.body.heading, task: e.task, inside: e.inside, afloat: e.afloat, boat: e.boat && { ...e.boat }, load: e.load, stock: e.stock, fish: fishLeft(w), count: e.count, total: e.total, last: e.last && { name: e.last.name, species: e.last.species, ago: dayOf(w.tick) - e.last.day }, sign: e.sign && { text: e.sign.text, ago: dayOf(w.tick) - e.sign.day }, taboo: e.taboo.length, tame: w.animals.reduce((n, a) => n + (a.trust >= WARY.tame ? 1 : 0), 0) };
+  send({ type: 'frame', tick: w.tick, animals: out, hunt: hunt?.leader ?? 0, quarry, weather: weatherOf(w), flock, shepherd, settler, carrion: w.alpine?.carrion.flatMap((c) => [c.x, c.y, c.meat]) ?? [], spirit: w.spirit, spiritPerDay: spiritPerDay(w), miracles: w.miracles, threats: threats(w) }, [out.buffer]);
 }
 
 function sendFields(w: World) {
@@ -134,7 +138,7 @@ function sendDetail(w: World, a: Animal, died: DeathCause | null) {
   const ridden = rideOf(w)?.id === id;
   send({
     type: 'detail',
-    detail: { id, species, female, age, adult, energy, water, pregnant: a.pregnant > 0, offspring, state, reserve, food, zone, mired: a.species !== 'frog' && a.species !== 'heron' && mudAt(w, a) > 0.35, intent, target, haunts: goodHaunts(a), shunned: shunned(w, species), mates, leads: a.leader === id, can: !died && ridden ? chances(w, a) : null, love: !died && ridden ? courtship(w, a) : null, beast: !died && ridden ? beastOf(w, a, around.rebuild(w.animals)) : null, heirs: died && ridden ? heirsOf(w, id) : [], trust: w.shepherd && isWary(a) ? a.trust : null, genes: a.genes, died },
+    detail: { id, species, female, age, adult, energy, water, pregnant: a.pregnant > 0, offspring, state, reserve, food, zone, mired: a.species !== 'frog' && a.species !== 'heron' && mudAt(w, a) > 0.35, intent, target, haunts: goodHaunts(a), shunned: shunned(w, species), mates, leads: a.leader === id, can: !died && ridden ? chances(w, a) : null, love: !died && ridden ? courtship(w, a) : null, beast: !died && ridden ? beastOf(w, a, around.rebuild(w.animals)) : null, heirs: died && ridden ? heirsOf(w, id) : [], trust: (w.shepherd || w.settler) && isWary(a) ? a.trust : null, genes: a.genes, died },
   });
 }
 
@@ -254,7 +258,7 @@ function show(w: World, fresh = false) {
   watched = null;
   const { seed } = w;
   const { height, waterLevel, land, zone, river, riverTop, downstream } = world.terrain;
-  send({ type: 'world', fresh, biome: w.biome, seed, height, waterLevel, land: Int32Array.from(land), zone, river, riverTop, downstream, fold: w.flock?.fold ?? null, house: w.shepherd?.house ?? null });
+  send({ type: 'world', fresh, biome: w.biome, seed, height, waterLevel, land: Int32Array.from(land), zone, river, riverTop, downstream, fold: w.flock?.fold ?? null, house: w.shepherd?.house ?? null, settler: w.settler && { kind: w.settler.kind, house: w.settler.house, pier: w.settler.pier } });
   sendFields(world);
   sendFrame(world);
   sendDay(world);

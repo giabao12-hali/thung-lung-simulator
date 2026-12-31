@@ -141,6 +141,9 @@ export function footing(w: World, a: Animal) {
   return 1 - w.alpine.cliff[here] * ALPINE.slow[a.species] - deep;
 }
 
+/** Bước ra ngoài rìa bản đồ? Con lỡ đứng sẵn ngoài rìa thì vẫn được bước dần vào trong. */
+const offMap = (a: Animal, x: number, y: number) => (x < 1 && x <= a.x) || (y < 1 && y <= a.y) || (x > SIZE - 1 && x >= a.x) || (y > SIZE - 1 && y >= a.y);
+
 /** Đi về phía đích, tự lách sang bên khi gặp nước hoặc mép bản đồ. */
 export function move(w: World, a: Animal, speed: number) {
   const dx = a.tx - a.x;
@@ -158,7 +161,7 @@ export function move(w: World, a: Animal, speed: number) {
   for (const turn of TURNS) {
     const x = a.x + Math.cos(want + turn) * step;
     const y = a.y + Math.sin(want + turn) * step;
-    if (x < 1 || y < 1 || x > SIZE - 1 || y > SIZE - 1 || shut(w, a, tileAt(x, y))) {
+    if (offMap(a, x, y) || shut(w, a, tileAt(x, y))) {
       wet = true;
       continue;
     }
@@ -195,7 +198,7 @@ export function stride(w: World, a: Animal, angle: number, speed: number, flying
   for (const slide of SLIDES) {
     const x = a.x + Math.cos(angle + slide) * step;
     const y = a.y + Math.sin(angle + slide) * step;
-    if (x < 1 || y < 1 || x > SIZE - 1 || y > SIZE - 1 || shut(w, a, tileAt(x, y)) || (!flying && bumps(w, a, x, y))) continue;
+    if (offMap(a, x, y) || shut(w, a, tileAt(x, y)) || (!flying && bumps(w, a, x, y))) continue;
     a.x = x;
     a.y = y;
     if (!flying) tread(w, a, step);

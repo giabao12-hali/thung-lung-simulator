@@ -1,23 +1,26 @@
 import type { Activity, SkipTo } from './activities';
 import { Index, distance, isAdult, landBetween, setTarget, type HunterAnimal } from './body';
-import { dayOf, hourFraction, seasonOf } from './calendar';
-import { AMBUSH, DAYS_PER_YEAR, SHEPHERD_ID, SUN_DAYS, SIZE, TICKS_PER_DAY } from './config';
+import { dayOf, hourFraction, nightsOf, seasonOf } from './calendar';
+import { AMBUSH, DAYS_PER_YEAR, SETTLER, SHEPHERD_ID, SUN_DAYS, SIZE, TICKS_PER_DAY } from './config';
 import { onIce } from './ice';
+import { kept, resent, stanceOf } from './omens';
+import { raid } from './shepherd';
 import { mudAt } from './marsh';
 import { buried, canBury, digIn, leap, startDuel } from './alpine';
 import { judgeBuffalo, judgeDeer, judgeGoat, judgeRabbit, judgeSheep, organisePacks, packOf, pickDecoy, smellOf } from './hunters';
 import { layAmbush, lieBeside, lurking } from './ambush';
 import { wornTile } from './trail';
 import { tileAt } from './terrain';
-import { State, type Animal, type Hunt, type ShepherdTask, type Species, type World } from './types';
+import { State, type Animal, type Hunt, type SettlerTask, type ShepherdTask, type Species, type World } from './types';
 
 /** Thời gian mang thai còn lại khi bấm "Tạo", đủ để camera kịp tới nơi */
 const BIRTH_IN = 0.3;
 
 const expecting = (species: Species) => (_: World, a: Animal) => a.species === species && a.pregnant > 0;
 /** Việc của người chăn cừu, không phải của con vật */
-const CHORES: Partial<Record<Activity, ShepherdTask[]>> = { shepherdOut: ['gate', 'lead', 'watch'], shepherdMow: ['mow', 'carry'], shepherdCount: ['count'], shepherdChase: ['chase'], shepherdGuard: ['light', 'guard'] };
-const atWork = (w: World, activity: Activity) => !!w.shepherd && !!CHORES[activity]?.includes(w.shepherd.task);
+const CHORES: Partial<Record<Activity, ShepherdTask[]>> = { shepherdOut: ['gate', 'lead', 'watch'], shepherdMow: ['mow', 'carry'], shepherdCount: ['count'], shepherdChase: ['chase'], shepherdRaid: ['raid'], shepherdGuard: ['light', 'guard'] };
+const JOBS: Partial<Record<Activity, SettlerTask[]>> = { woodFell: ['fell', 'haul'], woodPlant: ['plant'], fisherRow: ['row', 'rowback'], fisherNet: ['fish'], rangerPatrol: ['patrol'], rangerAid: ['track', 'aid'] };
+const atWork = (w: World, activity: Activity) => (!!w.settler && !!JOBS[activity]?.includes(w.settler.task)) || !!w.shepherd && !!CHORES[activity]?.includes(w.shepherd.task);
 const DOING: Partial<Record<Activity, (w: World, a: Animal) => boolean>> = {
   packHunt: (w, a) => a.species === 'wolf' && w.hunts.some((h) => h.leader === a.id),
   foxHunt: (_, a) => a.species === 'fox' && !lurking(a) && (a.state === State.Stalk || a.state === State.Hunt),
@@ -103,6 +106,8 @@ export function forceActivity(w: World, activity: Activity): number | null {
     if (hunt) hunt.phase = 'chase';
     return hunt?.prey ?? null;
   }
+  if (activity === 'rangerAid') return forceAid(w);
+  if (activity === 'shepherdRaid') return forceRaid(w);
   if (activity === 'sheepHunt') return forcePackHunt(w, index, 'sheep')?.leader ?? null;
   if (activity === 'buffaloHunt') return forcePackHunt(w, index, 'buffalo')?.leader ?? null;
   if (activity === 'goatHunt') return forcePackHunt(w, index, 'goat')?.leader ?? null;
@@ -122,6 +127,29 @@ export function forceActivity(w: World, activity: Activity): number | null {
   if (activity === 'deerBirth') return forceBirth(w, 'deer');
   if (activity === 'wolfBirth') return forceBirth(w, 'wolf');
   return null;
+}
+
+/** Làm người chăn cừu căm ghét sói và lên đường ngay; ban đêm, mưa hay đàn không ra đồng thì không đi. */
+function forceRaid(w: World): number | null {
+  const { shepherd: s, flock: f } = w;
+  if (!s || !f?.out || s.inside || kept(w, s)) return null;
+  if (stanceOf(s) !== 'hateful') resent(w, s, 1);
+  Object.assign(s, { raided: -1, mown: -1, load: 0, patch: null });
+  for (const a of w.animals) if (a.species === 'wolf') a.alarmUntil = Math.min(a.alarmUntil, w.tick);
+  return raid(w, s, f, nightsOf(dayOf(w.tick)), hourFraction(dayOf(w.tick))) ? SHEPHERD_ID : null;
+}
+
+/** Để một con ở gần kiệt sức, cho kiểm lâm đi cứu ngay; ban đêm hay lúc phải ở nhà thì không đi. */
+function forceAid(w: World): number | null {
+  const s = w.settler;
+  const hour = hourFraction(dayOf(w.tick));
+  if (s?.kind !== 'ranger' || hour < SETTLER.wakeWinter || hour > SETTLER.lastStart + 0.1 || kept(w, s)) return null;
+  const near = w.animals.filter((a) => (a.species === 'deer' || a.species === 'goat' || a.species === 'fox') && a.state !== State.Hide && distance(a, s.body) < SETTLER.care.tracks && landBetween(w, s.body, a));
+  if (!near.length) return null;
+  const weak = closest(near, s.body)!;
+  weak.energy = SETTLER.care.weak * 0.6;
+  Object.assign(s, { inside: false, done: -1, goal: null, patient: weak.id, task: 'track', since: w.tick });
+  return SHEPHERD_ID;
 }
 
 const closest = <T extends Animal>(list: T[], to: { x: number; y: number }) =>

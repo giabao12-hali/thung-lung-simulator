@@ -281,5 +281,14 @@ Xong khi: mỗi chuyện trong báo cáo đều dẫn về một cột mốc có
   - [x] Đếm đàn mới biết mất cừu; nhớ tên, thức canh mấy đêm, tránh bãi đó
   - [x] Thỏ, hươu, cáo, sói sợ hoặc quen dần với người, truyền một phần cho con
   - [x] Thẻ thông tin, Debug, biên niên sử; bản lưu cũ mở được
-- [ ] **9.3** Thái độ và điềm báo
-- [ ] **9.4** Tiều phu ở rừng, người đánh cá ở đầm lầy, kiểm lâm ở núi tuyết
+- [x] **9.3** Thái độ và điềm báo
+  - [x] Mỗi người một tính khí; giận sói tăng khi mất cừu, nguôi dần khi yên ổn; ba mức hiền hòa, dè chừng, căm ghét
+  - [x] Căm ghét thì đi tìm bầy sói mà xua, hiếm khi giết, không làm sói tuyệt chủng
+  - [x] Người hiểu quyền năng của người chơi thành điềm; lặp lại nhiều thì mất thiêng
+  - [x] Quyền năng mới: Sương mù
+- [x] **9.4** Tiều phu ở rừng, người đánh cá ở đầm lầy, kiểm lâm ở núi tuyết
+  - [x] Tiều phu chặt cây già, vác củi, trồng cây non; đống củi cạnh nhà cao thấp theo kho
+  - [x] Người đánh cá chèo thuyền, thả lưới; cá vơi và mọc lại; diệc, ếch tránh thuyền
+  - [x] Kiểm lâm đi tuần, theo dấu chân cứu con vật kiệt sức
+  - [x] Điềm lạ ở chỗ đang làm thì thành chốn thiêng, một năm không đụng tới
+  - [x] Nhà, thẻ thông tin, Debug, biên niên sử; bản lưu cũ mở được

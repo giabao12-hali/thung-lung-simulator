@@ -6,9 +6,9 @@ import type { DeathCause, Species } from './types';
 
 /** Lời giải thích viết sẵn từ bằng chứng; mọi con số đều lấy thẳng từ `explain` */
 
-export const DEATHS: Record<DeathCause, string> = { hunted: 'bị săn', hunger: 'đói', thirst: 'khát', age: 'già', fire: 'cháy', ice: 'sụt băng', meteor: 'sao băng' };
+export const DEATHS: Record<DeathCause, string> = { hunted: 'bị săn', hunger: 'đói', thirst: 'khát', age: 'già', fire: 'cháy', ice: 'sụt băng', meteor: 'sao băng', culled: 'bị người giết' };
 /** Viết liền sau "vì" */
-const DYING: Record<DeathCause, string> = { hunted: 'bị săn', hunger: 'chết đói', thirst: 'chết khát', age: 'già yếu', fire: 'chết cháy', ice: 'sụt băng', meteor: 'sao băng' };
+const DYING: Record<DeathCause, string> = { hunted: 'bị săn', hunger: 'chết đói', thirst: 'chết khát', age: 'già yếu', fire: 'chết cháy', ice: 'sụt băng', meteor: 'sao băng', culled: 'bị người giết' };
 
 const vn = (v: number, digits = 0) => v.toLocaleString('vi', { maximumFractionDigits: digits });
 const few = (v: number) => vn(v, v < 10 ? 1 : 0);

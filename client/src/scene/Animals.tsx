@@ -109,6 +109,7 @@ export function Animals({ world }: { world: WorldInfo }) {
     const count = parts.map(() => 0);
     const half = SIZE / 2;
     drawn.count = 0;
+    if (drawn.person) drawn.data.set(drawn.person, drawn.count++ * 4);
     const { riding } = sim.getState();
     const eyes = sim.seeing();
     const sight = eyes && sim.getState().view === 'own' ? SIGHTS[eyes] : null;

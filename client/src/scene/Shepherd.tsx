@@ -1,19 +1,19 @@
 import { useFrame } from '@react-three/fiber';
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { daylight } from '../sim/calendar';
 import { SHEPHERD_ID, SIZE, TICKS_PER_DAY } from '../sim/config';
 import { sim, type WorldInfo } from '../worker/client';
 import { animalMaterial } from './Animals';
 import { SHADOW_LAYER, shared } from './atmosphere';
+import { Cottage, at, floorOf } from './Cottage';
 import { drawn } from './drawn';
 import { groundY, riverY } from './ground';
-import { CHIMNEY, HIP, HOUSE_SCALE, SHOULDER, WHEELS, WHEEL_R, armGeometry, bundleGeometry, crookGeometry, heapGeometry, houseGeometry, lampGeometry, legGeometry, paneGeometry, scytheGeometry, torsoGeometry, vanGeometry, wheelGeometry } from './shepherdModel';
+import { HIP, SHOULDER, WHEELS, WHEEL_R, armGeometry, bundleGeometry, crookGeometry, heapGeometry, houseGeometry, lampGeometry, legGeometry, scytheGeometry, torsoGeometry, vanGeometry, wheelGeometry } from './shepherdModel';
 
 const PARTS = { torso: torsoGeometry, legL: legGeometry, legR: legGeometry, armL: armGeometry, armR: armGeometry, crook: crookGeometry, scythe: scytheGeometry, bundle: bundleGeometry };
 type Part = keyof typeof PARTS;
 const NAMES = Object.keys(PARTS) as Part[];
-const PUFFS = 6;
 const LAYERS = 1 | (1 << SHADOW_LAYER);
 /** Mỗi ô đi được thì chân đổi pha chừng này */
 const CADENCE = 5.2;
@@ -22,17 +22,10 @@ const root = new THREE.Matrix4();
 const chest = new THREE.Matrix4();
 const local = new THREE.Matrix4();
 const car = new THREE.Matrix4();
-const turn = new THREE.Euler();
-const spin = new THREE.Quaternion();
-const spot = new THREE.Vector3();
-const size = new THREE.Vector3();
-const at = (m: THREE.Matrix4, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, s = 1) => m.compose(spot.set(x, y, z), spin.setFromEuler(turn.set(rx, ry, rz)), size.setScalar(s));
 
 /** Người chăn cừu và ngôi nhà cạnh lán */
 export function Shepherd({ world, house }: { world: WorldInfo; house: { x: number; y: number; dir: number } }) {
   const parts = useRef<Partial<Record<Part, THREE.InstancedMesh | null>>>({});
-  const smoke = useRef<THREE.InstancedMesh>(null);
-  const panes = useRef<THREE.Mesh>(null);
   const van = useRef<THREE.InstancedMesh>(null);
   const wheels = useRef<THREE.InstancedMesh>(null);
   const heap = useRef<THREE.InstancedMesh>(null);
@@ -41,8 +34,9 @@ export function Shepherd({ world, house }: { world: WorldInfo; house: { x: numbe
   const walk = useRef({ phase: 0, stride: 0, mowing: 0, x: 0, z: 0 });
   const { x: hx, y: hz, dir } = house;
   const yaw = useRef(dir);
-  const floor = Math.min(...[-1.4, 1.4].flatMap((dx) => [-1.4, 1.4].map((dz) => groundY(world, hx + dx, hz + dz))));
+  const floor = floorOf(world, house);
 
+  useEffect(() => () => void (drawn.person = null), []);
   useFrame(({ camera }, dt) => {
     const now = sim.live.shepherd;
     if (!now) return;
@@ -64,7 +58,7 @@ export function Shepherd({ world, house }: { world: WorldInfo; house: { x: numbe
     // Ở trong nhà thì bấm vào nhà cũng là chọn người.
     const tile = Math.floor(z) * SIZE + Math.floor(x);
     const y = world.river[tile] === 1 ? Math.max(groundY(world, x, z), riverY(world, x, z) + shared.uRiver.value) : groundY(world, x, z);
-    drawn.data.set(now.inside ? [SHEPHERD_ID, hx, floor, hz] : [SHEPHERD_ID, x, y, z], drawn.count++ * 4);
+    drawn.person = now.inside ? [SHEPHERD_ID, hx, floor, hz] : [SHEPHERD_ID, x, y, z];
 
     const half = SIZE / 2;
     const close = sim.getState().riding !== null && Math.hypot(x - half - camera.position.x, y + 1 - camera.position.y, z - half - camera.position.z) < 1.4;
@@ -147,51 +141,17 @@ export function Shepherd({ world, house }: { world: WorldInfo; house: { x: numbe
     put('scythe', chest, holding && !driving);
     at(local, -0.36, 1.02, 0, 0, 0, 0.1, 0.45 + laden * 0.75);
     put('bundle', chest, now.load > 0.004 && !driving);
-
-    if (panes.current) panes.current.visible = now.inside && now.task !== 'sleep' && light < 0.6;
-    const mesh = smoke.current;
-    if (!mesh) return;
-    // Có người ở nhà và trời lạnh hay tối thì bếp đỏ lửa.
-    const lit = now.inside && now.task !== 'sleep' && (light < 0.6 || sim.live.weather.temp < 10);
-    mesh.visible = lit;
-    if (!lit) return;
-    const shade = 0.3 + 0.6 * light;
-    (mesh.material as THREE.MeshBasicMaterial).color.setRGB(shade, shade, shade * 1.03);
-    const wind = 0.5 + sim.live.weather.wind * 1.6;
-    const mouth = { x: hx + (CHIMNEY.x * Math.cos(dir) - CHIMNEY.z * Math.sin(dir)) * HOUSE_SCALE, z: hz + (CHIMNEY.x * Math.sin(dir) + CHIMNEY.z * Math.cos(dir)) * HOUSE_SCALE };
-    for (let k = 0; k < PUFFS; k++) {
-      const age = (time * 0.16 + k / PUFFS) % 1;
-      const drift = age * age * wind;
-      at(local, mouth.x + Math.cos(sim.live.weather.angle) * drift + Math.sin(k * 5 + time) * 0.05, floor + CHIMNEY.y * HOUSE_SCALE + age * 2, mouth.z + Math.sin(sim.live.weather.angle) * drift, 0, k, 0, (0.13 + age * 0.3) * Math.min(1, (1 - age) * 3));
-      mesh.setMatrixAt(k, local);
-    }
-    mesh.instanceMatrix.needsUpdate = true;
   });
 
   return (
     <>
-      <instancedMesh
-        ref={(m) => {
-          m?.setMatrixAt(0, at(local, hx, floor, hz, 0, -dir, 0, HOUSE_SCALE));
-        }}
-        layers-mask={LAYERS}
-        args={[houseGeometry, animalMaterial, 1]}
-        frustumCulled={false}
-        dispose={null}
-      />
-      <mesh ref={panes} geometry={paneGeometry} position={[hx, floor, hz]} rotation-y={-dir} scale={HOUSE_SCALE} visible={false} dispose={null}>
-        <meshBasicMaterial color="#ffce73" />
-      </mesh>
+      <Cottage world={world} house={house} geometry={houseGeometry} awake={() => !!sim.live.shepherd?.inside && sim.live.shepherd.task !== 'sleep'} />
       <instancedMesh ref={van} layers-mask={LAYERS} args={[vanGeometry, animalMaterial, 1]} frustumCulled={false} dispose={null} />
       <instancedMesh ref={wheels} layers-mask={LAYERS} args={[wheelGeometry, animalMaterial, 4]} frustumCulled={false} dispose={null} />
       <instancedMesh ref={heap} layers-mask={LAYERS} args={[heapGeometry, animalMaterial, 1]} frustumCulled={false} dispose={null} />
       <mesh ref={lamps} geometry={lampGeometry} matrixAutoUpdate={false} frustumCulled={false} visible={false} dispose={null}>
         <meshBasicMaterial color="#fff0b8" />
       </mesh>
-      <instancedMesh ref={smoke} args={[undefined, undefined, PUFFS]} frustumCulled={false} visible={false}>
-        <icosahedronGeometry args={[1, 1]} />
-        <meshBasicMaterial transparent opacity={0.4} depthWrite={false} />
-      </instancedMesh>
       {NAMES.map((name) => (
         <instancedMesh
           key={name}

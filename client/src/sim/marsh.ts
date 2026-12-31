@@ -1,4 +1,4 @@
-import { FOOD, MARSH, SIZE, TICKS_PER_DAY, TILES } from './config';
+import { FOOD, MARSH, SETTLER, SIZE, WARY, TICKS_PER_DAY, TILES } from './config';
 import { visionOf } from './genes';
 import { arrived, distance, followField, isAdult, landBetween, openWay, setTarget, warded, zoneOf, type Index } from './body';
 import { dayOf, hourFraction, seasonOf } from './calendar';
@@ -11,8 +11,10 @@ import { goDrink, keepWarm, leaveIce, onIce } from './ice';
 import { caught, escaped } from './lineage';
 import { bestFood, fording, habitOf, seekMate, shelter, thirsty, travel, wander } from './needs';
 import { rideOf } from './ride';
+import { fishAt, noFishYet, spawnFish, takeFish } from './settlers';
 import { tileAt } from './terrain';
 import { State, type Animal, type DeathCause, type Marsh, type World } from './types';
+import { personNear, shyAway } from './wary';
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const centreOf = (tile: number) => ({ x: (tile % SIZE) + 0.5, y: Math.floor(tile / SIZE) + 0.5 });
@@ -32,7 +34,7 @@ export function buildMarsh(w: World): Marsh {
       if (water[j] && !river[j]) shallow[j] = 1;
     }
   }
-  const marsh: Marsh = { mud: new Float32Array(TILES), shallow, eaten: 0, told: -99, sang: -1 };
+  const marsh: Marsh = { mud: new Float32Array(TILES), shallow, fish: noFishYet(), eaten: 0, told: -99, sang: -1 };
   w.marsh = marsh;
   soak(w, marsh);
   return marsh;
@@ -52,6 +54,7 @@ export function updateMarsh(w: World) {
   const m = w.marsh;
   if (!m || w.tick % MARSH.every) return;
   soak(w, m);
+  if (w.tick % TICKS_PER_DAY === 0) spawnFish(w);
   const day = dayOf(w.tick);
   const year = Math.floor(day / 24);
   if (m.sang < year && seasonOf(day) === 0 && w.weather.rain > 0.4 && w.animals.some((a) => a.species === 'frog')) {
@@ -98,7 +101,7 @@ export function decideFrog(w: World, a: Animal, index: Index, season: number, li
   // Diệc đứng im như khúc cây thì ếch khó nhận ra.
   const seen = (still: number) => (h: Animal) =>
     h.state !== State.Rest && distance(a, h) < sight * (h.state === State.Alert ? still : h.state === State.Stalk ? still * 2 : 1) * w.rng.range(0.6, 1.2);
-  const enemy = index.nearest('heron', a.x, a.y, sight, seen(MARSH.stillness)) ?? index.nearest('fox', a.x, a.y, sight, seen(1));
+  const enemy = index.nearest('heron', a.x, a.y, sight, seen(MARSH.stillness)) ?? index.nearest('fox', a.x, a.y, sight, seen(1)) ?? personNear(w, a, WARY.frog);
   if (enemy) {
     a.alarmUntil = w.tick + 50;
     if (w.terrain.water[tile] && w.blocked[tile]) return setTarget(a, State.Hide, a.x, a.y, 'dive');
@@ -170,6 +173,7 @@ export function decideHeron(w: World, a: Animal, index: Index, season: number, l
     return setTarget(a, State.Flee, to.x, to.y, 'takeoff');
   }
   if (flying && !arrived(a)) return;
+  if (shyAway(w, a)) return;
   // Đang bay mà tới nơi là mặt nước sâu thì tìm chỗ đậu trên bờ.
   if (w.terrain.water[tile] && !w.marsh!.shallow[tile]) return fly(a, centreOf(w.terrain.toLand[tile]));
   if (light < 0.2 || (w.weather.kind === 'storm' && w.weather.rain > 0.5)) {
@@ -208,7 +212,8 @@ export function strike(w: World, a: Animal, index: Index, dead: Map<number, Deat
   if (a.state !== State.Alert && a.state !== State.Stalk) return;
   const tile = tileAt(a.x, a.y);
   // Mặt nước đóng băng thì chỉ còn mạch nước ấm là có cá.
-  if (wet(w, tile) && (!w.iceShare || w.weather.temp > 0 || w.rng.chance(0.5)) && w.rng.chance(MARSH.fishChance)) {
+  if (wet(w, tile) && (!w.iceShare || w.weather.temp > 0 || w.rng.chance(0.5)) && w.rng.chance(MARSH.fishChance * fishAt(w, a))) {
+    takeFish(w, a, SETTLER.fish.byHeron);
     a.food = 'fish';
     a.energy = Math.min(1, a.energy + MARSH.fish);
   }

@@ -25,6 +25,7 @@ import { createTerrain } from './terrain';
 import { ALL_SPECIES, type DeathCause, type Sample, type Species, type World } from './types';
 import { forget } from './dread';
 import { fadeTrails, tellTrails, TRAIL_CELLS } from './trail';
+import { JOB_NAMES, noFishYet, welcome } from './settlers';
 import { calmLife, settleIn } from './shepherd';
 import { updateVegetation } from './vegetation';
 import { updateFire } from './fire';
@@ -41,6 +42,7 @@ const noDeaths = (): Record<DeathCause, number> => ({
   fire: 0,
   ice: 0,
   meteor: 0,
+  culled: 0,
 });
 
 const NONE_EXTINCT: Record<Species, boolean> = { rabbit: false, fox: false, deer: false, wolf: false, sheep: false, dog: false, frog: false, heron: false, buffalo: false, goat: false };
@@ -88,6 +90,7 @@ export function emptyWorld(seed: number, biome: Biome = 'forest'): World {
     hunts: [],
     flock: null,
     shepherd: null,
+    settler: null,
     marsh: null,
     alpine: null,
     danger: { rabbit: new Float32Array(TILES), deer: new Float32Array(TILES) },
@@ -151,6 +154,7 @@ export function createWorld(seed: number, biome: Biome = 'forest', tick = 0): Wo
   if (b.start.sheep) settleFlock(w);
   if (b.start.frog) settleMarsh(w);
   if (b.start.goat) settleAlpine(w);
+  w.settler = welcome(w, SHEPHERD_ID);
   for (const a of w.animals) enroll(w, a, 'start');
   w.books = openBooks(w);
   w.history.push(sample(w));
@@ -239,7 +243,7 @@ export function upgrade(w: World): World {
   }
   // Bản lưu từ lúc nhà còn sát lán và chưa có xe: dời nhà ra xa.
   if (w.flock && w.shepherd && !w.shepherd.van) welcomeShepherd(w);
-  if (w.shepherd) w.shepherd = { ...w.shepherd, ...calmLife(), ...w.shepherd };
+  if (w.shepherd) w.shepherd = { ...w.shepherd, ...calmLife(w), ...w.shepherd };
   if (w.flock && !w.shepherd) {
     welcomeShepherd(w);
     record(w, 'migration', `${w.shepherd!.name}, người chăn cừu, cất nhà cạnh lán. Từ nay cỏ khô do người này cắt về.`);
@@ -253,6 +257,11 @@ export function upgrade(w: World): World {
     settleAlpine(w);
     for (const a of w.animals) if (a.species === 'goat') enroll(w, a, 'migrant');
     record(w, 'migration', 'Hai đàn dê núi tới sống trên các vách đá. Thỏ và cáo ở đây giờ đổi lông theo mùa.');
+  }
+  if (w.marsh) w.marsh.fish ??= noFishYet();
+  if (!w.settler && w.animals.length) {
+    w.settler = welcome(w, SHEPHERD_ID);
+    if (w.settler) record(w, 'migration', `${w.settler.name}, ${JOB_NAMES[w.settler.kind]}, dọn tới sống ở ${BIOMES[w.biome].place}.`);
   }
   startTelling(w);
   return w;
@@ -332,6 +341,7 @@ export const CAUSES: Record<DeathCause, string> = {
   fire: 'chết cháy',
   ice: 'sụt băng',
   meteor: 'sao băng rơi trúng',
+  culled: 'bị người chăn cừu giết',
 };
 
 function endOfDay(w: World) {

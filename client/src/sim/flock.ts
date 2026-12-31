@@ -1,4 +1,4 @@
-import { DREAD, FLOCK, FOOD, SIZE, TICKS_PER_DAY, SHEPHERD } from './config';
+import { DREAD, FLOCK, FOOD, SIZE, TICKS_PER_DAY, SHEPHERD, OMEN } from './config';
 import { visionOf } from './genes';
 import { arrived, distance, followField, isAdult, landBetween, openWay, setTarget, type Index } from './body';
 import { dayOf, daylight, seasonOf } from './calendar';
@@ -11,6 +11,7 @@ import { drove } from './lineage';
 import { HAY, TROUGH, YARD, besideYardThing, inYard, restingSpot } from './obstacles';
 import { bestFood, habitOf, seekMate, thirsty, wander } from './needs';
 import { badMemory, gateOpen, shepherdYear } from './shepherd';
+import { resent } from './omens';
 import { lit } from './wary';
 import { flowField, tileAt } from './terrain';
 import { hunterSight } from './water';
@@ -223,7 +224,7 @@ export const repelled = (w: World, wolf: Animal) => wolf.alarmUntil > w.tick;
 /** Con sói đáng lo nhất: ở gần đàn, chưa bị đuổi, và chưa có chó khác lo. */
 function threat(w: World, a: Animal, index: Index, f: Flock, light: number): Animal | null {
   // Đêm tối và mưa che mắt, át mùi: chó chỉ phát hiện sói khi nó đã tới gần.
-  const keen = (light < 0.3 ? FLOCK.nightSight : 1) * (1 - w.weather.rain * 0.4) * hunterSight(w) * (a.state === State.Rest ? 0.6 : 1);
+  const keen = (light < 0.3 ? FLOCK.nightSight : 1) * (1 - w.weather.rain * 0.4) * hunterSight(w, a) * (a.state === State.Rest ? 0.6 : 1);
   let best: Animal | null = null;
   let score = Infinity;
   index.near('wolf', a.x, a.y, visionOf(a), (wolf, d2) => {
@@ -262,6 +263,7 @@ function confront(w: World, a: Animal, wolf: Animal, index: Index, f: Flock) {
   if (all) w.hunts = w.hunts.filter((h) => h !== hunt);
   const count = scatter(w, f, wolf, all ? 16 : 2.5, FLOCK.scaredFor).length;
   f.repelled++;
+  if (w.shepherd) resent(w, w.shepherd, OMEN.perBark);
   drove(w, a);
   const day = dayOf(w.tick);
   if (day - f.told > 8) {

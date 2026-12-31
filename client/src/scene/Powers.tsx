@@ -87,6 +87,33 @@ function rainCloud() {
   return { group, cloud, drops, seed };
 }
 
+const WISPS = 26;
+/** Các mảng sương mờ là là mặt đất, trôi chậm quanh chỗ người chơi thả xuống */
+function mistBank(map: THREE.Texture) {
+  const group = new THREE.Group();
+  const paint = new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false });
+  for (let k = 0; k < WISPS; k++) {
+    const m = new THREE.Sprite(paint);
+    m.renderOrder = 4;
+    group.add(m);
+  }
+  group.visible = false;
+  return { group, paint };
+}
+
+function softDot() {
+  const n = 64;
+  const data = new Uint8Array(n * n * 4);
+  for (let i = 0; i < n * n; i++) {
+    const far = Math.hypot((i % n) - 31.5, Math.floor(i / n) - 31.5) / 31.5;
+    data.set([255, 255, 255, Math.max(0, 1 - far) ** 1.5 * 255], i * 4);
+  }
+  const t = new THREE.DataTexture(data, n, n);
+  t.magFilter = t.minFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
 /** Quả cầu lửa và vệt đuôi; đuôi hướng về phía sao băng bay tới. */
 function fireball() {
   const group = new THREE.Group();
@@ -114,9 +141,12 @@ function build() {
   });
   const rains = Array.from({ length: MAX }, rainCloud);
   const balls = Array.from({ length: MAX }, fireball);
+  const dot = softDot();
+  const mists = Array.from({ length: MAX }, () => mistBank(dot));
+  for (const m of mists) root.add(m.group);
   for (const r of rains) root.add(r.group, r.drops);
   root.add(aim, ...bursts, ...marks, ...domes, ...balls);
-  return { root, aim, bursts, marks, domes, rains, balls };
+  return { root, aim, bursts, marks, domes, rains, balls, mists, dot };
 }
 
 function release(root: THREE.Object3D) {
@@ -131,7 +161,10 @@ function release(root: THREE.Object3D) {
 export function Powers({ world }: { world: WorldInfo }) {
   const { gl } = useThree();
   const scene = useMemo(build, []);
-  useEffect(() => () => release(scene.root), [scene]);
+  useEffect(() => () => {
+    release(scene.root);
+    scene.dot.dispose();
+  }, [scene]);
   const pointer = useRef<{ x: number; y: number } | null>(null);
   const time = useRef(0);
 
@@ -152,9 +185,11 @@ export function Powers({ world }: { world: WorldInfo }) {
 
   useFrame(({ camera }, dt) => {
     time.current += Math.min(0.1, dt) * sim.motionRate();
-    const { aim, bursts, marks, domes, rains, balls } = scene;
+    const { aim, bursts, marks, domes, rains, balls, mists } = scene;
     for (const o of [aim, ...bursts, ...marks, ...domes, ...balls]) o.visible = false;
     for (const r of rains) r.group.visible = r.drops.visible = false;
+
+    for (const m of mists) m.group.visible = false;
 
     const { aiming } = sim.getState();
     const { miracles, casts, tick, previousTick } = sim.live;
@@ -171,7 +206,7 @@ export function Powers({ world }: { world: WorldInfo }) {
     miracles.slice(0, MAX).forEach((m: Miracle, k) => {
       const left = m.until - now;
       if (left <= 0) return;
-      const whole = (m.kind === 'rain' ? SPIRIT.rainDays : SPIRIT.wardDays) * TICKS_PER_DAY;
+      const whole = (m.kind === 'rain' ? SPIRIT.rainDays : m.kind === 'mist' ? SPIRIT.mistDays : SPIRIT.wardDays) * TICKS_PER_DAY;
       const strength = Math.min(1, left / FADE, (whole - left) / 8 + 0.1);
       const base = Math.max(0, groundY(world, m.x, m.y));
       const paint = marks[k].material as THREE.MeshBasicMaterial;
@@ -190,6 +225,18 @@ export function Powers({ world }: { world: WorldInfo }) {
         domes[k].scale.setScalar(m.r);
         (domes[k].material as THREE.MeshBasicMaterial).opacity = (0.12 + Math.sin(time.current * 1.6) * 0.025) * strength;
         domes[k].visible = true;
+      } else if (m.kind === 'mist') {
+        const { group, paint: fog } = mists[k];
+        fog.opacity = 0.62 * strength;
+        fog.color.copy(shared.uSunColor.value).multiplyScalar(0.45).add(shared.uSkyColor.value).multiplyScalar(0.8);
+        group.children.forEach((wisp, n) => {
+          const a = n * 2.4 + time.current * 0.02 * (n % 2 ? 1 : -1);
+          const r = Math.sqrt((n + 0.5) / WISPS) * m.r * 0.9;
+          const [x, z] = [m.x + Math.cos(a) * r, m.y + Math.sin(a) * r];
+          wisp.position.set(x, Math.max(0, groundY(world, x, z)) + 1 + Math.sin(time.current * 0.3 + n) * 0.25, z);
+          wisp.scale.set(m.r * 0.85, m.r * 0.42, 1);
+        });
+        group.visible = true;
       } else {
         const { group, cloud, drops, seed } = rains[k];
         group.position.set(m.x, base + CLOUD, m.y);

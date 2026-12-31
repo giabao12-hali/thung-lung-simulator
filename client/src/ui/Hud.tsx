@@ -8,6 +8,7 @@ import { Guide, HowTo, guideSeen } from './Guide';
 import { AimHint, PowerPanel } from './PowerPanel';
 import { RegionMap } from './RegionMap';
 import { MenuBar, Sidebar } from './Sidebar';
+import { SettlerCard } from './SettlerCard';
 import { ShepherdCard } from './ShepherdCard';
 import { fireCause } from './SkyPanel';
 import { StatsPanel } from './StatsPanel';
@@ -67,6 +68,7 @@ export function Hud({ state }: { state: UiState }) {
         {region && world && <RegionMap state={state} small={overview} />}
 
         {state.selected && <AnimalCard detail={state.selected} biome={world!.biome} life={life} following={state.following} />}
+        {state.person && sim.live.settler && <SettlerCard person={sim.live.settler} following={state.following} />}
         {state.person && sim.live.shepherd && <ShepherdCard person={sim.live.shepherd} hay={sim.live.flock?.hay ?? 0} following={state.following} />}
       </div>
 

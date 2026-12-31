@@ -101,6 +101,8 @@ client/src/
     needs.ts        Nhu cầu chung: ăn, uống, chuyển vùng, tìm bạn đời
     body.ts         Di chuyển, tránh nước, tìm con vật ở gần
     shepherd.ts     Người chăn cừu: nếp sống trong ngày, cắt cỏ, trú mưa, xua sói, thắp đèn, nhớ cừu đã mất
+    settlers.ts     Tiều phu, người đánh cá, kiểm lâm; cá trong hồ đầm lầy
+    omens.ts        Người giận sói tới đâu, hiểu quyền năng của người chơi thành điềm gì
     wary.ts         Thú hoang sợ hay quen người, ngại đèn canh
     world.ts        Vòng lặp, thống kê, di cư, biên niên sử
   worker/   Web Worker chạy mô phỏng và cầu nối với giao diện
@@ -275,7 +277,15 @@ Mỗi con thỏ, hươu, cáo, sói có số `trust` riêng, từ -1 tới 1. L�
 
 Đo ở thảo nguyên trong 3 năm: số con từng loài không đổi rõ rệt so với trước (16 thế giới). Số cừu mất vào tay sói giảm từ trung bình 0,8 còn 0,5 con mỗi thế giới (23 thế giới).
 
-Chỉnh ở `config.ts`: `SHEPHERD`, `WARY`. Cỡ nhà và xe để tính va chạm là `HOUSE`, `VAN` trong `obstacles.ts`; đổi cỡ nhà thì sửa cả `HOUSE_SCALE` trong `shepherdModel.ts`.
+**Thái độ và điềm báo**
+
+Người chăn cừu có mức **giận sói** riêng, hiện trên thẻ. Mỗi người một tính khí: có người vốn hiền, có người vốn dè chừng. Mất cừu, phải đi xua sói hay nghe chó đuổi sói thì giận thêm, yên ổn thì nguôi dần.
+
+- **Hiền hòa:** chỉ đuổi khi sói vào sát đàn. **Dè chừng:** thấy gần đàn là đuổi. **Căm ghét:** vào tận nơi bầy sói nằm mà xua, và lâu lâu có thể giết một con. Mỗi năm nhiều nhất một con, và chỉ khi còn trên năm con sói.
+- Người chơi không ra lệnh được, nhưng người thấy quyền năng dùng ở gần thì hiểu thành điềm: gieo cỏ hay mưa lành ở bãi, chữa cho sói, kết giới làm nguôi giận; sét và sao băng làm sợ, trốn trong nhà. Dùng mãi một điềm trong một năm thì mất thiêng.
+- **Sương mù** giữ người ở trong nhà cho tới khi tan; thú trong sương nhìn gần hơn.
+
+Chỉnh ở `config.ts`: `SHEPHERD`, `OMEN`, `WARY`. Cỡ nhà và xe để tính va chạm là `HOUSE`, `VAN` trong `obstacles.ts`; đổi cỡ nhà thì sửa cả `HOUSE_SCALE` trong `shepherdModel.ts`.
 
 ## Nhập vai
 
@@ -336,6 +346,17 @@ Các luật này chỉ áp dụng cho con đang nhập vai, những con khác s�
 
 Luật chung nằm ở `client/src/sim/ride.ts`, phần đi săn, gọi bầy và bay ở `prowl.ts`, số liệu ở `RIDE` trong `config.ts`, camera và phím ở `client/src/scene/Rider.tsx`, bảng trên màn hình ở `client/src/ui/RideHud.tsx`.
 
+## Tiều phu, người đánh cá, kiểm lâm
+
+Ba bản đồ còn lại mỗi nơi có một người, sáng đi làm, tối về ngủ, mưa bão thì ở nhà. Bấm vào người hoặc ngôi nhà để xem.
+
+- **Tiều phu (rừng):** mỗi năm chọn một khoảnh nhiều cây già, mỗi chuyến chặt ba cây rồi vác củi về. Chỗ trống có nắng nên cỏ mọc. Xuân và thu thì trồng cây non lại ở khoảnh đã chặt.
+- **Người đánh cá (đầm lầy):** ra bến chèo thuyền tới khúc hồ còn nhiều cá rồi thả lưới. Cá vơi đi thật và mọc lại dần; chỗ vơi thì diệc cũng khó bắt cá. Diệc bay đi, ếch lặn khi thuyền tới gần. Hồ đóng băng thì ở nhà vá lưới.
+- **Kiểm lâm (núi tuyết):** ngày nào cũng đi tuần. Trên tuyết thì lần theo dấu chân nên biết con yếu từ xa hơn. Tới nơi thì cho con vật kiệt sức ăn, con đó quen người thêm.
+- Kết giới, sét hay sao băng rơi đúng chỗ họ đang làm thì chỗ đó thành **chốn thiêng**, một năm không ai chặt cây hay thả lưới ở đó. Sương mù giữ họ ở nhà.
+
+Thỏ, hươu, cáo, sói và diệc cũng sợ hoặc quen dần với họ. Mỗi người có bộ may rủi riêng, tính từ hạt giống và thời điểm. Bản lưu cũ mở ra sẽ có người dọn tới. Chỉnh ở `SETTLER` trong `config.ts`.
+
 ## Linh Khí và quyền năng
 
 Nút **Linh Khí** mở bảng quyền năng. Chọn một cái rồi bấm vào chỗ muốn dùng trên bản đồ; Esc hoặc **Thôi** để bỏ.
@@ -347,6 +368,7 @@ Nút **Linh Khí** mở bảng quyền năng. Chọn một cái rồi bấm vào
 | **Chữa lành** | 8 | Một con vật no và hết khát |
 | **Kết giới** | 25 | Một ngày đêm không con mồi nào trong vòng bị săn |
 | **Gọi đàn** | 35 | Một đàn nhỏ của loài đã chọn; loài đang đông thì không gọi thêm được |
+| **Sương mù** | 12 | Một ngày đêm sương dày tại một chỗ: người ở yên trong nhà, thú nhìn gần hơn |
 | **Gọi sét** | 12 | Chỗ khô có cây cỏ thì bốc cháy, trừ mùa đông |
 | **Sao băng** | 50 | San phẳng tâm, đốt vành ngoài, để lại tro màu mỡ |
 
@@ -401,7 +423,7 @@ Cây lấy từ [Stylized Nature MegaKit](https://quaternius.com/packs/stylizedn
 
 ## Muốn chỉnh thử
 
-Muốn nhiều hay ít thỏ hơn: chỉnh `SPECIES.rabbit.crowdLimit` (mạnh nhất), rồi `litter` và `birthCooldown`.
+Muốn nhiều hay ít thỏ hơn: chỉnh `SPECIES.rabbit.crowdLimit` (mạnh nhất, đang là 4; xuống 3 thì cáo dễ thiếu ăn), rồi `litter` và `birthCooldown`.
 
 Mở `client/src/sim/config.ts`, ví dụ tăng `SPECIES.wolf.start` hoặc giảm `VEG.grassGrowth`, rồi chạy `npm run balance`.
 Cùng một hạt giống luôn cho ra cùng một lịch sử, nên so sánh trước và sau được chính xác.

@@ -157,7 +157,7 @@ function chooseDeer(w: World, pack: Animal[], index: Index, season: number): Cho
   const seen = new Set<number>();
   const player = rideOf(w)?.id;
   for (const wolf of pack) {
-    const vision = visionOf(wolf) * hunterSight(w);
+    const vision = visionOf(wolf) * hunterSight(w, wolf);
     index.near('deer', wolf.x, wolf.y, vision, (d) => {
       if (seen.has(d.id) || warded(w, d)) return;
       const far = distance(wolf, d);
@@ -404,7 +404,7 @@ export function judgeRabbit(w: World, r: Animal, far: number): Choice {
 
 function chooseRabbit(w: World, a: HunterAnimal, index: Index): Choice | null {
   let best: Choice | null = null;
-  const vision = visionOf(a) * hunterSight(w);
+  const vision = visionOf(a) * hunterSight(w, a);
   const ride = rideOf(w);
   index.near('rabbit', a.x, a.y, vision * (ride ? RIDE.notice.run : 1), (r, d2) => {
     const ridden = r.id === ride?.id;

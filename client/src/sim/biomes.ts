@@ -109,7 +109,7 @@ export const BIOMES: Record<Biome, BiomeSettings> = {
     stormAt: [19.5, 15, 18, NEVER],
     droughtAt: [NEVER, 7, 12, NEVER],
     heatStorm: 0.14,
-    start: { rabbit: 100, fox: 10, deer: 50, wolf: 7, sheep: 24, dog: 3, frog: 0, heron: 0, buffalo: 0, goat: 0 },
+    start: { rabbit: 70, fox: 10, deer: 50, wolf: 7, sheep: 24, dog: 3, frog: 0, heron: 0, buffalo: 0, goat: 0 },
   },
   marsh: {
     name: 'Đầm lầy',
@@ -139,7 +139,7 @@ export const BIOMES: Record<Biome, BiomeSettings> = {
     stormAt: [20.5, 24, 28, NEVER],
     droughtAt: [NEVER, 15, 15, NEVER],
     heatStorm: 0.2,
-    start: { rabbit: 80, fox: 9, deer: 36, wolf: 6, sheep: 0, dog: 0, frog: 70, heron: 7, buffalo: 14, goat: 0 },
+    start: { rabbit: 56, fox: 9, deer: 36, wolf: 6, sheep: 0, dog: 0, frog: 70, heron: 7, buffalo: 14, goat: 0 },
   },
   snow: {
     name: 'Núi tuyết',
@@ -169,7 +169,7 @@ export const BIOMES: Record<Biome, BiomeSettings> = {
     stormAt: [23, 19, 21.5, NEVER],
     droughtAt: [NEVER, NEVER, NEVER, NEVER],
     heatStorm: 0.05,
-    start: { rabbit: 90, fox: 9, deer: 40, wolf: 6, sheep: 0, dog: 0, frog: 0, heron: 0, buffalo: 0, goat: 16 },
+    start: { rabbit: 63, fox: 9, deer: 40, wolf: 6, sheep: 0, dog: 0, frog: 0, heron: 0, buffalo: 0, goat: 16 },
   },
 };
 
